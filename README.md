@@ -6,7 +6,7 @@ Every match is a real simulation: 22 players and a ball with spin, drag and boun
 
 ## Play
 
-- **Online:** https://moniversity23.github.io/gaffer/ (see *Publishing* if this shows a 404)
+- **Online:** https://moniversity23.github.io/Gaffer/ (see *Publishing* if this shows a 404)
 - **On your computer:** `npm install`, then `npm run dev`
 
 On Android, open the link in Chrome and choose *Install app*. On iPhone, use Safari's *Add to Home Screen*. The first visit downloads about 11 MB, then the game no longer needs the network.

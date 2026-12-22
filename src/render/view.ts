@@ -126,7 +126,8 @@ export class MatchView {
           const y = w.yaw + 0.55; this.orbit = this.snap ? y : this.orbit + angDiff(this.orbit, y) * Math.min(1, dt * 1.6); const a = this.orbit + Math.sin(S.t * 0.25) * 0.3, d = 3.7 + S.t * 0.12; P.set(w.x + Math.cos(a) * d, 1.6, w.z + Math.sin(a) * d); T.set(w.x, tall ? 1.12 : 1.4, w.z); hf = tall ? 24 : 28; k = kp = 60 }
         else if (S.kind === 'low') { P.set(sd * 57.5, tall ? 2.4 : 1.25, -11 - S.t * 0.3); T.set(lerp(b[0], sd * 46, 0.25), (tall ? 0.2 : 1) + b[1] * 0.5, b[2]); hf = tall ? 25 : 38; k = 7; kp = 9 }
         else if (S.kind === 'goalcam') { P.set(sd * 54.9, 2.9, 1.2); T.set(b[0], 0.8 + b[1] * 0.4, b[2] * 0.9); hf = tall ? 46 : 74; k = 8; kp = 9 }
-        else if (S.kind === 'behind') { P.set(b[0] - sd * (tall ? 12 : 13), tall ? 6.2 : 4.4, b[2] * 0.72 + 2.5); T.set(tall ? lerp(b[0], sd * 52, 0.35) : sd * 52, tall ? 0.4 : 1.2, tall ? b[2] * 0.72 : b[2] * 0.2); hf = tall ? 30 : 44; k = 4; kp = 3 }
+        else if (S.kind === 'behind') { // over the shoulder of the move: the ball stays in the middle, the goal opens up beyond it
+          const gx = sd * 60 - b[0], gz = -b[2], gl = Math.hypot(gx, gz) || 1, ux = gx / gl, uz = gz / gl, d = tall ? 13 : 14; P.set(b[0] - ux * d, tall ? 6 : 4.6, b[2] - uz * d); T.set(b[0] + ux * 7, 0.5 + b[1] * 0.35, b[2] + uz * 7); hf = tall ? 31 : 46; k = 6; kp = 3.6 }
         else if (S.kind === 'reverse') { P.set(bx * 0.8, 13, -46); T.set(bx, 0.6, bz); hf = tall ? 25 : 32; k = 4; kp = 3 }
         else { P.set(sd * 40, 27, 26); T.set(bx, 0, bz); hf = tall ? 24 : 32; k = 4; kp = 3 }
         break

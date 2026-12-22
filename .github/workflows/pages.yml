@@ -2,7 +2,7 @@ name: Test and publish
 on:
   push: { branches: [main] }
   workflow_dispatch:
-permissions: { contents: write }
+permissions: { contents: write, pages: write }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   build:
@@ -21,3 +21,6 @@ jobs:
           cd dist && touch .nojekyll && git init -q -b gh-pages && git add -A
           git -c user.name=gaffer-bot -c user.email=actions@users.noreply.github.com commit -qm "Build ${GITHUB_SHA::7}"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+      - name: Ask GitHub Pages to rebuild
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "::warning::Pages is not switched on yet. Settings, Pages, Deploy from a branch, gh-pages, / (root)."

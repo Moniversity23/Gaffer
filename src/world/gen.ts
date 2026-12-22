@@ -68,10 +68,12 @@ export function makeWorld(seed: number, yr = 2026): World {
       const gk = pick(r, ['#e6d81c', '#1fbf62', '#ff7a1a', '#d94fd0', '#20c5d8'].filter(k => dist(k, c1[0]) > 150)), mgr = makeManager(r, nat, rep, yr - int(r, 0, 4))
       const rich = Math.exp((rep - 50) * 0.055) * info.tv ** 0.5
       w.C.push({ id, nat, tier: t, name, code: code(name), rep, cash: Math.round(rich * 9e6), budget: Math.round((rich * 7e6) / 1e5) * 1e5, wageCap: 0, cap, ground: name.split(' ')[0] + ' ' + pick(r, ['Park', 'Arena', 'Stadium', 'Ground', 'Road', 'Field']), seed: hash(seed, id, 77), fac: { train: clamp(Math.round(rep / 11 + gauss(r)), 1, 10), youth: clamp(Math.round(rep / 12 + gauss(r) * 1.4), 1, 10), med: clamp(Math.round(rep / 12 + gauss(r)), 1, 10), stad: clamp(Math.round(rep / 12 + gauss(r)), 1, 10), scout: clamp(Math.round(rep / 12 + gauss(r)), 1, 10) }, kit, kit2, gk: { a: gk, b: '#14181f', c: '#14181f', pat: 0, shorts: gk, socks: gk, num: '#14181f' }, tac: styleTactics(r, mgr.lvl), xi: [], bench: [], mgr, fans: 62, board: 60, aim: 0, rival: -1, form: [], str: lv, fin: { wk: [], season: {}, last: {} }, hon: [], ticket: Math.round(clamp(8 + rep * 0.5, 4, 60) * (nat === 'NGA' ? 0.22 : 1)), build: null, debt: 0 })
+      const used = new Set<string>() // no two men in a starting squad share a surname while the name pool allows it
       SQUAD.forEach((pos, k) => {
         const depth = SQUAD.slice(0, k).filter(x => x === pos).length, age = clamp(Math.round(25.6 + gauss(r) * 4.2 - (depth > 1 ? 2.5 : 0)), 17, 37)
         const o = lv + gauss(r) * 2.4 - depth * 2.7 - (age < 20 ? 6 : age < 22 ? 2.5 : 0) + (chance(r, 0.04) ? 3.5 : 0) + 1.1
-        w.P.push(makePlayer(w, { grp: weighted(r, info.grps, x => x[1])[0], pos, ovr: o, age, club: id, rep, sq: k > 22 && t === 1 ? 0 : 0 }))
+        const pl = makePlayer(w, { grp: weighted(r, info.grps, x => x[1])[0], pos, ovr: o, age, club: id, rep, sq: k > 22 && t === 1 ? 0 : 0 })
+        const L = NAMES[pl.grp].last; for (let t = 0; t < L.length && used.has(pl.l); t++) { pl.li = (pl.li + 1) % L.length; pl.l = L[pl.li] } used.add(pl.l); w.P.push(pl)
       })
       if (t === 1 || i < 6) for (let k = 0; k < 4; k++) { const age = int(r, 16, 18), pt = clamp(info.lv[0] + gauss(r) * 7 + rep * 0.05, 50, 93); w.P.push(makePlayer(w, { grp: chance(r, 0.8) ? info.grps[0][0] : weighted(r, info.grps, x => x[1])[0], pos: pick(r, SQUAD), ovr: pt - 14 - rnd(r) * 9, age, club: id, rep: rep * 0.4, pot: pt, sq: 2 })) }
     })
