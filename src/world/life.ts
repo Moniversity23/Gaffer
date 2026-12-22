@@ -1,0 +1,151 @@
+import { clamp } from '../core/math'
+import { chance, gauss, int, pick, range, rnd, shuffle, weighted } from '../core/rng'
+import { ATTRS, type AttrKey, type Pos } from '../engine/types'
+import { makeManager, makePlayer, SQUAD, styleTactics } from './gen'
+import { mail, news } from './mail'
+import { askPrice, eur, nm } from './market'
+import { at, GKA, rate, value, weights } from './ratings'
+import { attendance, money, sortTable, squad } from './season'
+import { type Club, GRP_NAME, NATS, type Player, type Staff, type World } from './types'
+
+export const FOCUS: Record<string, { name: string; k: AttrKey[] }> = {
+  balanced: { name: 'Balanced', k: [] }, attack: { name: 'Attacking play', k: ['fin', 'sho', 'dri', 'cro', 'lon', 'vis'] }, defend: { name: 'Defending', k: ['tac', 'pos', 'ant', 'hea', 'con'] }, possession: { name: 'Possession', k: ['pas', 'fir', 'ctl', 'vis', 'dec', 'com'] },
+  physical: { name: 'Physical', k: ['pac', 'acc', 'str', 'sta', 'jum', 'agi', 'bal'] }, tactical: { name: 'Tactical', k: ['pos', 'dec', 'tea', 'ant', 'con', 'wor'] }, set: { name: 'Set pieces', k: ['fk', 'cro', 'hea', 'jum'] }, keeper: { name: 'Goalkeeping', k: ['ref', 'han', 'gkp', 'div', 'aer', 'one', 'dis'] }, recovery: { name: 'Recovery', k: [] },
+}
+const PHYS = new Set<AttrKey>(['pac', 'acc', 'str', 'sta', 'agi', 'bal', 'jum', 'nat']), MENT = new Set<AttrKey>(['vis', 'dec', 'com', 'pos', 'ant', 'con', 'lea', 'tea'])
+const coach = (w: World, c: Club, k: Staff['kind']) => (c.id === w.user ? Math.max(25, ...w.staff.filter(s => s.kind === k).map(s => s.skill)) : 30 + c.rep * 0.55)
+
+/** weekly growth and decline. Room to grow × age × minutes × facilities × character; old legs go before old heads. */
+export function develop(w: World, p: Player, c: Club | null) {
+  const r = w.rng, mine = c?.id === w.user, tr = c ? c.fac.train : 2, yth = c ? c.fac.youth : 1, load = mine ? w.training.load : 1, room = p.pot - p.ovr
+  const age = p.age, ageK = age < 18 ? 1.25 : age < 21 ? 1.15 : age < 24 ? 0.8 : age < 27 ? 0.42 : age < 30 ? 0.14 : 0
+  const min = p.st.ap ? clamp(p.st.min / Math.max(1, (w.day / 7 - 3) * 60), 0, 1.15) : 0, pro = [1.18, 1.08, 1, 0.88, 0.8, 1.04, 1.14, 0.94][p.pers]
+  const ment = mine && age < 22 && w.P.some(q => q && q.club === c!.id && q.age > 28 && q.pos === p.pos && (q.pers === 0 || q.pers === 5)) ? 1.1 : 1
+  let g = 0
+  if (room > 0 && p.inj <= 0) g = 0.045 * ageK * clamp(room / 9, 0.18, 1.35) * (0.62 + (age < 20 ? yth : tr) * 0.062) * (0.55 + 0.6 * min + (p.sq === 2 ? 0.25 : 0)) * pro * ment * (0.8 + (coach(w, c ?? w.C[0], age < 20 ? 'youth' : 'coach') / 100) * 0.4) * [0.72, 1, 1.22][load] * (0.85 + p.mor / 330) * clamp(1 - (p.ovr - 83) / 13, 0.12, 1)
+  let dec = age >= 30 ? 0.011 * (age - 29) ** 1.28 * (1.35 - at(p, 'nat') / 160) : 0; if (p.pos === 'GK') dec *= age < 34 ? 0.15 : 0.6
+  if (p.inj > 40) dec += 0.02
+  const foc = mine ? FOCUS[p.tr || w.training.focus] ?? FOCUS.balanced : FOCUS.balanced, W = weights(p.pos), n = W.length
+  if (g > 0) for (const [i, wt] of W) { const k = ATTRS[i], f = foc.k.length ? (foc.k.includes(k) ? 1.75 : 0.72) : 1; p.a[i] = Math.min(98, p.a[i] + g * f * (0.6 + rnd(r) * 0.8) * (0.7 + (wt * n) * 0.3) * (PHYS.has(k) && age > 26 ? 0.3 : 1)) }
+  if (mine && foc.k.length && room > -3) for (const k of foc.k) if (!GKA.has(k) || p.pos === 'GK') { const i = ATTRS.indexOf(k); p.a[i] = Math.min(98, p.a[i] + 0.012 * (0.6 + tr * 0.06) * pro) }
+  if (dec > 0) ATTRS.forEach((k, i) => { if (GKA.has(k) && p.pos !== 'GK') return; p.a[i] = Math.max(8, p.a[i] - dec * (PHYS.has(k) ? 1.75 : MENT.has(k) ? -0.12 : 0.5) * (0.6 + rnd(r) * 0.8)) })
+  p.ovr = Math.round(rate(p.a, p.pos)); if (p.ovr > p.pot) p.pot = p.ovr
+}
+export function weekly(w: World) {
+  const wk = Math.floor(w.day / 7), r = w.rng
+  w.P.forEach(p => {
+    if (!p) return; const c = p.club >= 0 ? w.C[p.club] : null
+    if (c?.id === w.user || (p.id + wk) % 4 === 0) { const n = c?.id === w.user ? 1 : 4; for (let i = 0; i < n; i++) develop(w, p, c) }
+    if (wk % 4 === 0) { p.val = value(p.ovr, p.age, p.pot, p.until - w.yr); if (c?.id === w.user) p.log.push(p.ovr) }
+    p.mor += (62 - p.mor) * 0.035; if (p.sharp > 40 && p.inj <= 0) p.sharp -= 2.5
+  })
+  for (const c of w.C) { // the books
+    const info = NATS[c.nat], base = Math.exp((c.rep - 50) * 0.052) * Math.sqrt(info.tv), L = {} as Record<string, number>
+    const rs = squad(w, c.id), wages = rs.reduce((s, p) => s + p.wage * (p.loan ? 1 - p.loan.share : 1), 0) + w.P.reduce((s, p) => (p && p.loan && p.loan.from === c.id ? s + p.wage * p.loan.share : s), 0)
+    L['Television'] = info.tv * (c.tier === 1 ? 1.15e6 : 1.5e5) * (0.7 + c.rep / 150); L['Sponsorship'] = base * 3.5e5; L['Merchandise'] = base * 1.0e5 * (0.5 + c.fans / 100); L['Wages'] = -wages
+    L['Staff'] = -(c.id === w.user ? w.staff.reduce((s, x) => s + x.wage, 0) + 4000 : base * 60000); L['Upkeep'] = -(Object.values(c.fac).reduce((a, b) => a + b * b, 0) * 260 + c.cap * 0.75) * Math.sqrt(info.tv + 0.05); L['Operations'] = -0.3 * (L['Television'] + L['Sponsorship'] + L['Merchandise']); if (c.debt) { const x = Math.min(c.debt, Math.max(20000, c.debt * 0.012)); L['Loan repayments'] = -x; c.debt -= x }
+    let net = 0; for (const k in L) { money(w, c, k, L[k]); net += L[k] } c.fin.wk.push([wk, Math.round(net), Math.round(c.cash)]); if (c.fin.wk.length > 60) c.fin.wk.shift()
+    if (c.id !== w.user) { if (c.cash < -4e6) { c.cash += 6e6 * base; c.budget = Math.max(0, c.budget * 0.5) } }
+  }
+  scouts(w); academy(w); userWeek(w)
+  for (const c of w.C) if (c.build && w.day >= c.build.day) { finishBuild(w, c) }
+  if (wk % 3 === 1) managers(w)
+  for (const c of w.C) if (c.id !== w.user && chance(r, 0.004)) improve(w, c)
+}
+function improve(w: World, c: Club) { const k = pick(w.rng, ['train', 'youth', 'med', 'stad', 'scout'] as const); if (c.fac[k] < 10 && c.cash > 2e7 * (c.fac[k] / 5)) { c.cash -= 4e6 * c.fac[k]; c.fac[k]++ } }
+export const facCost = (c: Club, k: string) => (k === 'cap' ? Math.round((c.cap * 0.12 * 3400 * Math.sqrt(NATS[c.nat].tv + 0.1)) / 1e5) * 1e5 : Math.round((9e5 * Math.pow(1.62, c.fac[k as keyof Club['fac']]) * Math.sqrt(NATS[c.nat].tv + 0.08)) / 1e5) * 1e5)
+export function startBuild(w: World, k: string): string { const c = w.C[w.user]; if (c.build) return 'The builders are already on site.'; const x = facCost(c, k); if (c.cash < x) return `The club needs ${eur(x)} in the bank.`; if (k !== 'cap' && c.fac[k as 'train'] >= 10) return 'Already world class.'; money(w, c, 'Facilities', -x); c.build = { k, day: w.day + (k === 'cap' ? 154 : 56 + c.fac[k as 'train'] * 7) }; return '' }
+function finishBuild(w: World, c: Club) { const b = c.build!; c.build = null; if (b.k === 'cap') c.cap = Math.round((c.cap * 1.12) / 100) * 100; else c.fac[b.k as 'train'] = Math.min(10, c.fac[b.k as 'train'] + 1); if (c.id === w.user) mail(w, 'club', b.k === 'cap' ? `${c.ground} now holds ${c.cap.toLocaleString()}` : 'Building work finished', b.k === 'cap' ? 'The new seats are ready for the next home game.' : `Your ${({ train: 'training ground', youth: 'youth facilities', med: 'medical centre', stad: 'matchday facilities', scout: 'recruitment centre' } as any)[b.k]} have been upgraded to level ${c.fac[b.k as 'train']}.`, {}) }
+
+// ───────── scouting: you only know what somebody has seen ─────────
+export const known = (w: World, p: Player) => (p.club === w.user || p.loan?.from === w.user ? 100 : clamp(Math.max(w.know[p.id] ?? 0, (p.ovr - 66) * 3.4 + (p.club >= 0 && w.C[p.club].nat === w.C[w.user]?.nat ? 26 : 6) + (p.caps ? 8 : 0)), 5, 96))
+/** what your reports say a number is: exact when he is fully scouted, a range when he is not */
+export function seen(w: World, p: Player, i: number, v: number): [number, number] { const k = known(w, p); if (k >= 92) return [Math.round(v), Math.round(v)]; const e = (100 - k) * 0.115, h = (((p.id * 9301 + i * 49297) % 233280) / 233280 - 0.5) * e; return [Math.max(1, Math.round(v + h - e / 2)), Math.min(99, Math.round(v + h + e / 2))] }
+function scouts(w: World) {
+  const r = w.rng, me = w.C[w.user]; if (!me) return
+  for (const s of w.staff) {
+    if (s.kind !== 'scout' || !s.job) continue; const j = s.job; j.wk++; const q = (s.skill / 100) * (0.6 + me.fac.scout * 0.05)
+    if (j.pid > 0) { const p = w.P[j.pid]; if (!p) { s.job = null; continue } w.know[p.id] = clamp((w.know[p.id] ?? known(w, p)) + 26 + q * 26, 0, 100); if (w.know[p.id] >= 92) { report(w, s, p); s.job = null } continue }
+    const L = w.P.filter(p => p && p.club !== w.user && !p.loan && (j.grp === '' || p.grp === j.grp) && (j.pos === '' || p.pos === j.pos) && p.age >= j.min && p.age <= j.max)
+    for (const p of shuffle(r, L).slice(0, 14)) w.know[p.id] = clamp((w.know[p.id] ?? 0) + 8 + q * 16, 0, 100)
+    // a good scout hears about the right names sooner
+    const lv = me.str, c = L.filter(p => (w.know[p.id] ?? 0) < 88 && p.pot + gauss(r) * (11 - (s.pot / 100) * 9) > lv + 3 && p.ovr > lv - 22 && askPrice(w, p, me) < me.budget * 1.4 + 1e6)
+    if (c.length && chance(r, 0.24 + q * 0.5)) { const p = weighted(r, c, x => Math.max(0.1, x.pot - lv) * (x.age < 22 ? 1.6 : 1)); w.know[p.id] = clamp((w.know[p.id] ?? 0) + 42 + q * 30, 0, 100); report(w, s, p) }
+  }
+}
+function report(w: World, s: Staff, p: Player) {
+  const me = w.C[w.user], [lo, hi] = seen(w, p, 90, p.ovr), e = Math.max(1, Math.round((100 - s.pot) / 12)), po = clamp(p.pot + Math.round(gauss(w.rng) * e), p.ovr, 97), best = ATTRS.map((k, i) => [k, p.a[i]] as const).filter(([k]) => p.pos === 'GK' || !GKA.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => ({ pac: 'pace', dri: 'dribbling', fin: 'finishing', pas: 'passing', tac: 'tackling', str: 'strength', vis: 'vision', hea: 'heading', ref: 'reflexes', han: 'handling' } as any)[x[0]] ?? ATTRN(x[0]))
+  mail(w, 'scout', `${s.name}: ${nm(p)}, ${p.age}, ${p.pos}`, `Current ability ${lo === hi ? lo : `${lo}–${hi}`}, could reach about ${po}. Stands out for ${best[0]} and ${best[1]}. ${p.club >= 0 ? `At ${w.C[p.club].name}, who would want around ${eur(askPrice(w, p, me))}.` : 'Out of contract, so he would only cost wages.'} ${po > me.str + 8 ? 'I would move quickly on this one.' : po > me.str + 3 ? 'He would improve us in time.' : 'A useful squad option.'}`, { who: p.id, from: s.name })
+}
+const ATTRN = (k: AttrKey) => ({ fir: 'his first touch', sho: 'shot power', cro: 'crossing', ctl: 'ball control', lon: 'long shots', fk: 'free kicks', dec: 'decision-making', com: 'composure', pos: 'positioning', ant: 'anticipation', con: 'concentration', lea: 'leadership', wor: 'work rate', agg: 'aggression', tea: 'teamwork', acc: 'acceleration', sta: 'stamina', agi: 'agility', bal: 'balance', jum: 'jumping', nat: 'natural fitness', gkp: 'positioning', div: 'diving', aer: 'command of his area', dis: 'distribution', one: 'one-on-ones' } as Record<string, string>)[k] ?? k
+
+// ───────── academies ─────────
+export const ACADS: Record<string, { name: string; grps: [string, number][]; bias: Pos[]; note: string }> = {
+  home: { name: 'Home academy', grps: [], bias: SQUAD, note: 'Local lads. Fans love a home-grown player.' }, waf: { name: 'West Africa', grps: [['nga', 50], ['waf', 50]], bias: ['ST', 'LW', 'RW', 'DM', 'CB', 'CM', 'RB'], note: 'Lagos and Accra. Strong street-football culture and deep numbers.' },
+  sam: { name: 'South America', grps: [['por', 50], ['spa', 50]], bias: ['AM', 'LW', 'RW', 'ST', 'CM', 'LB'], note: 'São Paulo and Buenos Aires. Futsal schooling, close control.' }, eur: { name: 'Europe', grps: [['fra', 22], ['ger', 18], ['nld', 16], ['sla', 18], ['nor', 12], ['ita', 14]], bias: ['CB', 'CM', 'GK', 'DM', 'LB', 'RB', 'AM'], note: 'Paris and Rotterdam. Tactically schooled early.' }, eas: { name: 'East Asia', grps: [['jpn', 62], ['kor', 38]], bias: ['CM', 'AM', 'LW', 'RB', 'LB', 'RW'], note: 'Osaka and Seoul. Technique and discipline through school football.' },
+}
+export const acadCost = (w: World, k: string) => { const l = w.acad[k] ?? 0; return Math.round((6e5 * Math.pow(1.9, l) * Math.sqrt(NATS[w.C[w.user].nat].tv + 0.08)) / 5e4) * 5e4 }
+export function buildAcad(w: World, k: string): string { const c = w.C[w.user], x = acadCost(w, k); if ((w.acad[k] ?? 0) >= 5) return 'Already at the highest level.'; if (c.cash < x) return `The club needs ${eur(x)} in the bank.`; money(w, c, 'Academies', -x); w.acad[k] = (w.acad[k] ?? 0) + 1; return '' }
+/** one youngster: potential has a long tail, so once in a while an academy finds somebody special. No nation is better or worse, only different. */
+export function prospect(w: World, club: number, grp: string, pos: Pos, lvl: number, age = 15): Player {
+  const r = w.rng, c = w.C[club], q = lvl * 1.25 + c.fac.youth * 0.75, pot = clamp(58.5 + q * 1.06 + gauss(r) * 6 + (chance(r, 0.05 + lvl * 0.008) ? range(r, 5, 12) : 0), 45, 95), p = makePlayer(w, { grp, pos, ovr: pot - range(r, 17, 28), age, club, rep: 10, pot, sq: 2 }); p.wage = 250; p.until = w.yr + 3; p.home = club; w.P[p.id] = p; return p
+}
+function academy(w: World) {
+  const c = w.C[w.user], r = w.rng; if (!c) return; const ys = w.staff.filter(s => s.kind === 'youth').reduce((a, s) => Math.max(a, s.skill), 30)
+  for (const k in w.acad) { const l = w.acad[k]; if (!l) continue; money(w, c, 'Academies', -(5500 * l * l * Math.sqrt(NATS[c.nat].tv + 0.08))); if (!chance(r, 0.035 + l * 0.012 + ys * 0.0003)) continue; const A = ACADS[k], grp = k === 'home' ? NATS[c.nat].grps[0][0] : weighted(r, A.grps, x => x[1])[0], p = prospect(w, c.id, grp, pick(r, A.bias), l, int(r, 15, 17)); if (squad(w, c.id, 2).length > 22) { w.P[p.id].club = -1; continue } mail(w, 'youth', `${A.name} recommends ${nm(p)}`, `A ${p.age}-year-old ${posName(p.pos)} from ${GRP_NAME[p.grp]}. The coaches say his ceiling is ${stars(w, p)}. He has joined your youth team.`, { who: p.id }) }
+}
+export const posName = (p: Pos) => ({ GK: 'goalkeeper', CB: 'centre-back', LB: 'left-back', RB: 'right-back', DM: 'defensive midfielder', CM: 'midfielder', AM: 'playmaker', LM: 'left midfielder', RM: 'right midfielder', LW: 'left winger', RW: 'right winger', ST: 'striker' })[p]
+export function stars(w: World, p: Player) { const e = (((p.id * 7919) % 97) / 97 - 0.5) * (p.age < 18 ? 7 : p.age < 21 ? 4 : 1.5), v = p.pot + e; void w; return v > 87 ? 'world class' : v > 81 ? 'the very top level' : v > 75 ? 'a strong first-division player' : v > 69 ? 'a solid professional' : v > 62 ? 'the lower leagues' : 'hard to see as a professional' }
+export function intake(w: World) { const c = w.C[w.user]; if (!c) return; const l = w.acad.home ?? 1, n = 3 + Math.floor(l / 2), out: Player[] = []; for (let i = 0; i < n; i++) out.push(prospect(w, c.id, chance(w.rng, 0.82) ? NATS[c.nat].grps[0][0] : weighted(w.rng, NATS[c.nat].grps, x => x[1])[0], pick(w.rng, SQUAD), l + 1, 15)); const b = out.sort((a, z) => z.pot - a.pot)[0]; mail(w, 'youth', `Youth intake: ${n} new boys`, `The pick of them is ${nm(b)}, a ${posName(b.pos)} whose ceiling the coaches call ${stars(w, b)}. All ${n} are in your academy.`, { who: b.id }) }
+
+// ───────── board, dressing room, press ─────────
+export function position(w: World, c: Club) { const l = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id)); return l ? sortTable(l.table).findIndex(r => r.t === c.id) + 1 : 0 }
+function userWeek(w: World) {
+  const c = w.C[w.user], r = w.rng; if (!c) return; const wk = Math.floor(w.day / 7), pos = position(w, c), lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, pl = lg.table.find(x => x.t === c.id)!.p
+  if (pl > 3) { const d = c.aim - pos; c.board = clamp(c.board + clamp(d * 0.17, -1.3, 1) * [0.75, 0.9, 1, 1.1, 1.2][w.me.diff - 1] + (c.cash < 0 ? -1 : 0) + (c.fans - 55) * 0.012, 0, 100) }
+  if (pl > 8 && c.board < 10 && wk % 2 === 0) { sack(w, `The board of ${c.name} have lost patience. You are ${pos}${ord(pos)} and they expected better than that.`); return }
+  if (pl > 6 && c.board < 26 && wk % 4 === 0) mail(w, 'board', 'The chairman wants a word', `Position ${pos} is not what we agreed. We expected to be around ${c.aim}${ord(c.aim)}. Results need to change soon.`, { from: 'Chairman' })
+  // jobs come looking for managers who are winning
+  if (pl > 8 && chance(r, 0.02 + Math.max(0, c.aim - pos) * 0.008 + (w.me.rep > c.rep ? 0.03 : 0))) { const o = w.C.filter(x => x.id !== c.id && x.rep > c.rep - 4 && x.rep < Math.max(c.rep + 12, w.me.rep + 8)); if (o.length) offer(w, pick(r, o)) }
+  event(w)
+}
+export const ord = (n: number) => (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+export function offer(w: World, c: Club) { if (w.msg.some(m => m.k === 'job' && m.act && !m.act.done)) return; mail(w, 'job', `${c.name} want you as manager`, `${NATS[c.nat].name}, ${c.tier === 1 ? NATS[c.nat].l1 : NATS[c.nat].l2}. ${c.cap.toLocaleString()} seats, ${eur(c.budget)} to spend. They finished talks with their current manager and you are first choice.`, { club: c.id, from: c.name, act: { k: 'job', d: { club: c.id }, done: '', opts: [{ t: 'Take the job', e: 'yes' }, { t: 'Stay loyal', e: 'no' }] } }) }
+export function sack(w: World, why: string) { w.over = 1; w.me.sacked++; w.me.rep = clamp(w.me.rep - 9, 1, 100); mail(w, 'board', 'You have been dismissed', why, { from: 'Chairman' }) }
+function managers(w: World) { for (const c of w.C) { if (c.id === w.user) continue; const l = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, p = position(w, c), n = l.table[0].p; if (n < 9) continue; if (p - c.aim > 5 && chance(w.rng, 0.17)) { const old = c.mgr.name; c.mgr = makeManager(w.rng, c.nat, c.rep, w.yr); c.tac = styleTactics(w.rng, c.mgr.lvl); if (c.nat === w.C[w.user]?.nat || c.rep > 78) news(w, `${c.name} sack ${old}. ${c.mgr.name} takes over`, 'manager', c.id) } else if (c.mgr.lvl >= 3 && chance(w.rng, 0.05)) { const f = { ...styleTactics(w.rng, c.mgr.lvl) }; if (p > c.aim + 2) c.tac = f } } }
+
+/** things that happen at football clubs. Each has a cause in the squad's actual state, and each choice costs something. */
+function event(w: World) {
+  const r = w.rng, c = w.C[w.user], S = squad(w, c.id, 0).filter(p => !p.loan), wk = w.day / 7; if (wk < 5 || w.msg.filter(m => m.act && !m.act.done).length > 4) return
+  const M = (k: string, p: Player | null, t: string, b: string, opts: [string, string][], d: any = {}) => mail(w, 'event', t, b, { who: p?.id, act: { k, d: { pid: p?.id, ...d }, done: '', opts: opts.map(([t, e]) => ({ t, e })) } })
+  const games = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!.table.find(x => x.t === c.id)!.p, recent = (id: number) => w.msg.some(m => m.who === id && m.k === 'event' && w.day - m.day < 45)
+  const bench = S.filter(p => p.ovr >= c.str && p.st.ap < games * 0.4 && games > 7 && p.inj <= 0 && !recent(p.id)); if (bench.length && chance(r, 0.24)) { const p = pick(r, bench); p.mor -= 8; return M('minutes', p, `${p.l} wants to play more`, `${nm(p)} knocked on your door. "I've started ${p.st.ap} of ${games}. I didn't sign to watch from the bench."`, [['Promise him games', 'promise'], ['Tell him to earn it', 'earn'], ['Offer to let him leave', 'leave']]) }
+  const under = S.filter(p => p.wage < 0.62 * (1250 * Math.exp((p.ovr - 60) * 0.2)) && p.ovr > c.str && !recent(p.id) && p.mor < 75); if (under.length && chance(r, 0.14)) { const p = pick(r, under); return M('raise', p, `${p.l} asks for a new deal`, `"I'm one of the best players here and one of the worst paid." His agent wants a 35% raise.`, [['Agree to the raise', 'raise'], ['Talk at the end of the season', 'later'], ['No chance', 'no']]) }
+  const hot = S.filter(p => p.pers === 3 && p.mor < 62), cap = S.filter(p => p.pers === 5 || at(p, 'lea') > 74); if (hot.length && S.length > 1 && chance(r, 0.11)) { const p = pick(r, hot), q = pick(r, S.filter(x => x !== p)); return M('row', p, `Training ground row`, `${nm(p)} and ${nm(q)} had to be pulled apart this morning. The whole squad saw it.`, [['Fine them both', 'fine'], ['Sit them down together', 'talk'], [`Back ${q.l}`, 'back']], { q: q.id, cap: cap.length }) }
+  if (c.form.slice(-4).filter(x => x === 'L').length >= 3 && chance(r, 0.5)) return M('slump', null, 'The dressing room is flat', `Three defeats in four. The coaches ask how you want to handle it before the next game.`, [['Call a clear-the-air meeting', 'meet'], ['Extra training', 'extra'], ['Give them two days off', 'rest']])
+  const rv = w.C[c.rival]; if (chance(r, 0.09)) return M('press', null, `Press conference`, `${rv.mgr.name} of ${rv.name} told reporters your team "got lucky all season". The room is waiting for your answer.`, [['Fire back', 'fire'], ['Stay classy', 'calm'], ['Praise your players', 'praise']], { c: rv.id })
+  const kid = squad(w, c.id, 2).filter(p => p.pot > c.str + 2 && p.age >= 17 && !recent(p.id)); if (kid.length && chance(r, 0.16)) { const p = pick(r, kid); return M('kid', p, `${p.l} is tearing up the youth team`, `The academy staff think ${nm(p)}, ${p.age}, is ready to train with the first team.`, [['Promote him', 'up'], ['Not yet', 'wait']]) }
+  if (c.cash < 0 && chance(r, 0.4)) return M('money', null, 'The club is overdrawn', `The finance director says the bank balance is ${eur(c.cash)}. Something has to give.`, [['Take a loan', 'loan'], ['Freeze spending', 'freeze'], ['Raise ticket prices', 'tickets']])
+  const star = S.filter(p => p.ovr > c.str + 5 && p.mor < 48 && !p.want && !recent(p.id)); if (star.length && chance(r, 0.3)) { const p = pick(r, star); p.want = 'leave'; return M('leave', p, `${p.l} hands in a transfer request`, `"I want to win things and I don't see it happening here." ${nm(p)} wants to go.`, [['Persuade him to stay', 'stay'], ['Accept it and list him', 'list'], ['Refuse', 'refuse']]) }
+  if (chance(r, 0.05)) return M('charity', null, 'Community day', `The supporters' trust asks the squad to visit local schools on Wednesday. It would cost a training session.`, [['Everyone goes', 'go'], ['Send the injured players', 'some'], ['Not this week', 'no']])
+}
+export function answer(w: World, id: number, e: string): string {
+  const m = w.msg.find(x => x.id === id); if (!m?.act || m.act.done) return ''; const d = m.act.d, p = d.pid ? w.P[d.pid] : null, c = w.C[w.user], S = squad(w, c.id, 0), all = (v: number) => S.forEach(x => (x.mor = clamp(x.mor + v, 0, 100))), mo = (x: Player | null, v: number) => { if (x) x.mor = clamp(x.mor + v, 0, 100) }; let out = ''
+  switch (m.act.k + ':' + e) {
+    case 'minutes:promise': mo(p, 14); if (p) p.role = 1; out = `${p?.l} leaves happier. He'll remember the promise.`; break
+    case 'minutes:earn': if (p && [0, 6].includes(p.pers)) { mo(p, 6); p.sharp += 8; out = `He takes it as a challenge.` } else { mo(p, -9); out = `He isn't impressed.` } break
+    case 'minutes:leave': if (p) { p.list = 1; mo(p, 4) } out = `${p?.l} is on the transfer list.`; break
+    case 'raise:raise': if (p) { p.wage = Math.round((p.wage * 1.35) / 50) * 50; p.until = Math.max(p.until, w.yr + 3); mo(p, 22) } out = `New deal signed until ${p?.until}.`; break
+    case 'raise:later': mo(p, -4); out = `He'll wait, for now.`; break; case 'raise:no': mo(p, -18); if (p?.pers === 1) p.want = 'leave'; out = `His agent has already started making calls.`; break
+    case 'row:fine': mo(p, -8); mo(w.P[d.q], -6); all(1); out = `The squad respects the discipline.`; break; case 'row:talk': if (d.cap || chance(w.rng, 0.6)) { mo(p, 9); mo(w.P[d.q], 6); out = `They shook hands.` } else { mo(p, -6); out = `It didn't help. They still aren't speaking.` } break; case 'row:back': mo(p, -16); mo(w.P[d.q], 8); out = `${p?.l} storms out.`; break
+    case 'slump:meet': { const g = S.some(x => x.pers === 5); all(g ? 8 : 3); out = g ? `A senior player spoke up and it landed.` : `Honest words. It helped a little.`; break } case 'slump:extra': S.forEach(x => { x.sharp += 6; x.cond -= 8; x.mor -= 3 }); out = `Sharper, but tired.`; break; case 'slump:rest': S.forEach(x => { x.cond = Math.min(100, x.cond + 12); x.mor += 5; x.sharp -= 4 }); out = `Fresh legs, clearer heads.`; break
+    case 'press:fire': c.fans = clamp(c.fans + 5, 0, 100); w.rel[d.c] = (w.rel[d.c] ?? 0) - 2; all(2); out = `The fans loved it. So did the headline writers.`; break; case 'press:calm': c.board = clamp(c.board + 2, 0, 100); out = `The board appreciated the restraint.`; break; case 'press:praise': all(5); out = `The players shared the clip in the group chat.`; break
+    case 'kid:up': if (p) { p.sq = 0; mo(p, 20) } out = `${p?.l} moves up to the first team.`; break; case 'kid:wait': mo(p, -3); out = `He stays with the youth side.`; break
+    case 'money:loan': { const x = 1.2e7 * Math.sqrt(NATS[c.nat].tv + 0.05); c.cash += x; c.debt += x * 1.12; out = `${eur(x)} borrowed, repaid weekly with 12% interest.`; break } case 'money:freeze': c.budget = 0; c.board = clamp(c.board + 4, 0, 100); out = `The transfer budget is frozen.`; break; case 'money:tickets': c.ticket = Math.round(c.ticket * 1.15); c.fans = clamp(c.fans - 7, 0, 100); out = `Tickets now cost €${c.ticket}. The fans are grumbling.`; break
+    case 'leave:stay': if (p && chance(w.rng, 0.35 + w.me.rep / 250 + (p.pers === 2 ? 0.25 : 0))) { p.want = ''; mo(p, 22); out = `He tears up the request.` } else { mo(p, 3); out = `He listens, but his mind is made up.` } break; case 'leave:list': if (p) p.list = 1; mo(p, 8); out = `${p?.l} is on the transfer list.`; break; case 'leave:refuse': mo(p, -14); out = `He'll see out his contract. Unhappily.`; break
+    case 'charity:go': c.fans = clamp(c.fans + 6, 0, 100); S.forEach(x => (x.sharp -= 3)); out = `Four hundred kids and a lot of smiles.`; break; case 'charity:some': c.fans = clamp(c.fans + 2, 0, 100); out = `The trust says thank you.`; break; case 'charity:no': c.fans = clamp(c.fans - 2, 0, 100); out = `They understand. Sort of.`; break
+    default: return ''
+  }
+  m.act.done = out; m.read = 1; return out
+}
+export const gate = (w: World, h: Club, a: Club, k: string) => attendance(w, h, a, k)

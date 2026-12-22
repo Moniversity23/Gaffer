@@ -323,7 +323,7 @@ export class Match {
           const tb = lofted ? dd / 17 + 0.6 : dd / 13.5
           const tm = Math.max(tb, this.tTo(k, x, z))
           let to = 99
-          for (let q = p.team ? 0 : 11, e2 = q + 11; q < e2; q++) if (s.p[q].on) to = Math.min(to, this.tTo(q, x, z) + (s.p[q].slot === 0 ? 0.1 : 0.22))
+          for (let q = p.team ? 0 : 11, e2 = q + 11; q < e2; q++) if (s.p[q].on) { const o = s.p[q], turn = o.slot && (x - o.x) * D > 3 ? 0.34 : 0; to = Math.min(to, this.tTo(q, x, z) + turn + (o.slot === 0 ? 0.1 : 0.22)) } // a defender facing play has to turn first
           let pc = sig((to - tm - K.thruM) / 0.24) * (lofted ? 0.42 + 0.35 * a.pas : 0.62 + 0.33 * a.pas) * (0.55 + 0.45 * visN)
           if (!lofted) pc *= clamp(0.35 + this.lane(p, x, z, 15, k) * 1.6, 0.1, 1)
           let u = pc * value(Xt, Zt) * K.thruK - (1 - pc) * lossAt(Xt, Zt) * 0.8
@@ -896,7 +896,7 @@ export class Match {
     const s = this.s, T = s.tm[team], O = s.tm[1 - team], D = T.dir, b = s.ball
     const bx = clamp(b.x, -HALF_L, HALF_L) * D, bz = clamp(b.z, -HALF_W, HALF_W) * D
     const has = s.owner >= 0 ? s.p[s.owner].team === team : s.lastTeam === team
-    T.att = clamp(T.att + (has ? 0.075 : -0.105), 0, 1)
+    T.att = clamp(T.att + (has ? 0.075 : -0.105 * (1 - 0.2 * T.tac.mentality)), 0, 1) // men committed forward take longer to get back
     const want = lineTarget(T.tac, bx, T.att)
     T.line += clamp(want - T.line, -0.75, 0.5)
     this.updateOffLine(team)

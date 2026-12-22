@@ -33,7 +33,7 @@ const wpick = <T,>(r: RngState, a: [T, number][]): T => { let s = 0; for (const 
 const bell = (r: RngState) => (rnd(r) + rnd(r) + rnd(r)) / 1.5 - 1 // -1..1, centred
 
 export function makeLook(id: number, group: string, age: number, height: number, weight: number): Look {
-  const r = makeRng(hash(id, 7717, 31)), pool = POOL[group] ?? POOL.eng
+  const r = makeRng(hash(id, 7717, 31)), AG = Array.from({ length: 8 }, () => rnd(r)), pool = POOL[group] ?? POOL.eng
   const pk = wpick(r, pool.map(p => [p, p[0]] as [typeof p, number]))
   const af = clamp(pk[1] + bell(r) * 0.12, 0, 1), as = clamp(pk[2] + bell(r) * 0.1, 0, 1 - af), tone = clamp(range(r, pk[3], pk[4]) + bell(r) * 0.05, 0, 1)
   const m: Record<string, number> = { race_african: af, race_asian: as, race_caucasian: 1 - af - as }
@@ -49,11 +49,11 @@ export function makeLook(id: number, group: string, age: number, height: number,
   one(rnd(r) < 0.5 ? 'eye-trans-in' : 'eye-trans-out', 0.6, 0.1, 0.6); one('eye-height2-decr', 0.5, 0.1, 0.8); one(rnd(r) < 0.5 ? 'eye-corner2-up' : 'eye-corner2-down', 0.6, 0.1, 0.8)
   one('forehead-nubian-incr', 0.25, 0.1, 0.6); one('forehead-temple-decr', 0.3, 0.1, 0.7); one('ear-wing-incr', 0.35, 0.1, 0.7); one('head-scale-depth-incr', 0.3, 0.1, 0.5); one('head-scale-horiz-decr', 0.4, 0.1, 0.5)
   one('neck-scale-horiz-incr', 0.4, 0.1, 0.6)
-  m.age = clamp((age - 23) / 38, 0, 0.55) * range(r, 0.7, 1.2); if (age > 29) m['eye-bag-incr'] = clamp((age - 28) / 14, 0, 0.8) * rnd(r)
+  m.age = clamp((age - 23) / 38, 0, 0.55) * (0.7 + AG[0] * 0.5); if (age > 29) m['eye-bag-incr'] = clamp((age - 28) / 14, 0, 0.8) * AG[1]
   const bmi = weight / (height / 100) ** 2, b = bmi - 23.2
   if (b > 0) { m.muscle = clamp(b / 3, 0, 0.75); m.heavy = clamp((b - 1.4) / 7, 0, 0.35) } else m.lean = clamp(-b / 3.2, 0, 0.85)
   const old = clamp((age - 31) / 16, 0, 0.75)
-  const light = as > 0.5 ? 'skC' : rnd(r) < 0.5 ? 'skA' : 'skB', dark = age > 31 && rnd(r) < 0.7 ? 'skF' : 'skD'
+  const light = as > 0.5 ? 'skC' : rnd(r) < 0.5 ? 'skA' : 'skB', dark = age > 31 && AG[2] < 0.7 ? 'skF' : 'skD'
   let skin: Look['skin'] = [light, dark, clamp((tone - 0.12) / 0.86, 0, 0.97)]
   if (tone < 0.2 && old > 0) skin = [light, 'skE', old]
   const v = range(r, 0.94, 1.07)
@@ -68,10 +68,10 @@ export function makeLook(id: number, group: string, age: number, height: number,
   else {
     const n = group === 'nor' || group === 'nld' ? 2.6 : group === 'sla' || group === 'ger' || group === 'eng' ? 1.3 : 0.35
     hc = tone > 0.28 ? wpick(r, [['black', 5], ['dark', 4], ['brown', 1]]) : wpick(r, [['dark', 3.6], ['brown', 4], ['light', 1.6 * n], ['blond', 1.1 * n], ['ginger', group === 'eng' ? 0.55 : 0.12], ['black', 1.5]])
-    hair = wpick(r, [['short02', 2.6], ['short03', 1.9], ['short04', 1.7], ['side', 2.7], ['short01', 2], ['', 2.3], ['bun', 0.4], ['pony', 0.2]]); buzz = hair === '' ? (age > 29 && rnd(r) < 0.45 ? 0.1 : range(r, 0.55, 0.9)) : 0.45
+    hair = wpick(r, [['short02', 2.6], ['short03', 1.9], ['short04', 1.7], ['side', 2.7], ['short01', 2], ['', 2.3], ['bun', 0.4], ['pony', 0.2]]); buzz = hair === '' ? (age > 29 && AG[3] < 0.45 ? 0.1 : 0.55 + AG[4] * 0.35) : 0.45
   }
-  if (age > 30 && rnd(r) < 0.16) { hair = ''; buzz = 0.15 }
-  let col = HAIRC[hc]; if (age > 35 && rnd(r) < 0.4) col = HAIRC.grey
+  if (age > 30 && AG[5] < 0.16) { hair = ''; buzz = 0.15 }
+  let col = HAIRC[hc]; if (age > 35 && AG[6] < 0.4) col = HAIRC.grey
   col = [col[0] * range(r, 0.8, 1.2), col[1] * range(r, 0.8, 1.2), col[2] * range(r, 0.8, 1.2)]
   const can = clamp((age - 17) / 5, 0, 1), k = rnd(r)
   const beard = k < 0.24 ? range(r, 0.55, 1) * can : 0, goatee = k > 0.24 && k < 0.38 ? range(r, 0.5, 0.95) * can : 0, stubble = range(r, 0, as > 0.5 ? 0.18 : 0.42) * can

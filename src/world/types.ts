@@ -1,0 +1,68 @@
+import type { RngState } from '../core/rng'
+import type { Pos, Tactics } from '../engine/types'
+import type { Kit } from '../render/human'
+
+export type Nat = 'ENG' | 'ESP' | 'ITA' | 'GER' | 'FRA' | 'POR' | 'BRA' | 'NGA'
+export interface SeasonLine { yr: number; club: number; ap: number; g: number; as: number; av: number; ovr: number }
+export interface PSeason { ap: number; g: number; as: number; yc: number; rc: number; cs: number; rt: number; mom: number; min: number }
+export interface Player {
+  id: number; f: string; l: string; grp: string; li: number; nat: string; age: number; bd: number // birthday, day of season 0..363
+  pos: Pos; alt: Pos[]; foot: 0 | 1; h: number; w: number
+  a: number[]; ovr: number; pot: number
+  val: number; wage: number; until: number; clause: number
+  mor: number; cond: number; sharp: number; inj: number; injN: string; susp: number; form: number[]
+  st: PSeason; hist: SeasonLine[]; caps: number; cg: number; pers: number
+  club: number; sq: 0 | 1 | 2 // first team, reserves, youth
+  loan: { from: number; until: number; opt: number; share: number } | null
+  list: 0 | 1 | 2 // transfer-listed, loan-listed
+  tr: string; want: string; role: number; joined: number; paid: number; home: number // home-grown club
+  trait: number[]; log: number[] // overall at each season's end and month
+}
+export interface Staff { id: number; name: string; kind: 'coach' | 'scout' | 'physio' | 'analyst' | 'youth'; skill: number; pot: number; wage: number; until: number; nat: string; job: ScoutJob | null }
+export interface ScoutJob { grp: string; pos: string; min: number; max: number; pid: number; wk: number }
+export interface Club {
+  id: number; nat: Nat; tier: 1 | 2; name: string; code: string; rep: number; cash: number; budget: number; wageCap: number
+  cap: number; ground: string; seed: number; fac: { train: number; youth: number; med: number; stad: number; scout: number }
+  kit: Kit; kit2: Kit; gk: Kit; tac: Tactics; xi: number[]; bench: number[]
+  mgr: { name: string; lvl: number; rep: number; since: number; seed: number; grp: string }
+  fans: number; board: number; aim: number; rival: number; form: string[]; str: number
+  fin: { wk: number[][]; season: Record<string, number>; last: Record<string, number> } // ledger by category
+  hon: { yr: number; c: string }[]; ticket: number; build: { k: string; day: number } | null; debt: number
+}
+export interface Fixture { id: number; c: number; r: number; day: number; h: number; a: number; hs: number; as: number; done: 0 | 1; ko: 0 | 1; n: 0 | 1; ph: number; pa: number; g: number }
+export interface Row { t: number; p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number }
+export interface Comp { id: number; k: 'league' | 'cup' | 'champ' | 'shield' | 'friendly'; name: string; nat: Nat | ''; tier: number; teams: number[]; rounds: string[]; table: Row[]; groups: number[][]; cur: number; alive: number[]; winner: number; days: number[]; prize: number }
+export interface Msg { id: number; day: number; yr: number; k: string; title: string; body: string; who: number; club: number; read: 0 | 1; act: MsgAct | null; from: string }
+export interface MsgAct { k: string; opts: { t: string; e: string }[]; d: any; done: string }
+export interface Bid { id: number; pid: number; from: number; to: number; fee: number; kind: 'buy' | 'loan'; opt: number; sellOn: number; day: number; st: 'open' | 'agreed' | 'rejected' | 'lost' | 'done'; round: number; rivals: number[] }
+export interface Manager { name: string; nat: string; grp: string; seed: number; age: number; rep: number; xp: number; style: string; career: { yr: number; club: number; pos: number; w: number; d: number; l: number; tr: string[] }[]; tro: { yr: number; c: string; club: number }[]; w: number; d: number; l: number; gf: number; ga: number; ach: string[]; diff: number; sacked: number; start: number; streak: number; best: number }
+export interface World {
+  v: number; seed: number; rng: RngState; day: number; yr: number; pid: number; mid: number; fid: number
+  P: Player[]; C: Club[]; comps: Comp[]; fx: Fixture[]; msg: Msg[]; news: { day: number; yr: number; t: string; k: string; c: number; p: number }[]
+  me: Manager; user: number; staff: Staff[]; staffPool: Staff[]; know: Record<number, number>; short: number[]; bids: Bid[]
+  acad: Record<string, number>; training: { focus: string; load: number }; lastXI: number[]
+  rec: Record<string, { v: number; t: string }>; hof: { n: string; t: string; yr: number; pid: number }[]; awards: { yr: number; t: string; pid: number; club: number; x: string }[]
+  intl: { yr: number; name: string; win: string; run: string }[]; ntr: Record<string, number>; coef: Record<string, number>; offers: { club: number; day: number }[]; summer: 0 | 1; over: 0 | 1; rel: Record<string, number>
+  prefs: { quality: string; view: string; vol: number; com: number; crowd: number; len: number }; past: { yr: number; c: string; w: number; r: number; top: string }[]
+  sold: { pid: number; from: number; to: number; pct: number }[]; tseen: Record<string, number>
+}
+export const NATS: Record<Nat, { name: string; flag: string; grps: [string, number][]; lv: [number, number]; tv: number; l1: string; l2: string; cup: string }> = {
+  ENG: { name: 'England', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', grps: [['eng', 46], ['fra', 8], ['spa', 7], ['por', 7], ['nga', 4], ['waf', 5], ['nld', 5], ['ger', 3], ['nor', 4], ['ita', 2], ['sla', 3], ['jpn', 2], ['kor', 1], ['ara', 2]], lv: [77, 67], tv: 1, l1: 'Premier Division', l2: 'Championship Division', cup: 'English Crown Cup' },
+  ESP: { name: 'Spain', flag: '🇪🇸', grps: [['spa', 66], ['por', 9], ['fra', 7], ['waf', 4], ['ara', 3], ['sla', 3], ['ger', 2], ['nga', 2], ['nld', 2], ['ita', 1]], lv: [76, 66], tv: 0.72, l1: 'Liga Primera', l2: 'Liga Segunda', cup: 'Copa Nacional' },
+  ITA: { name: 'Italy', flag: '🇮🇹', grps: [['ita', 55], ['spa', 10], ['sla', 8], ['por', 6], ['fra', 6], ['nga', 3], ['waf', 4], ['nld', 3], ['nor', 3]], lv: [75.5, 65.5], tv: 0.62, l1: 'Lega Prima', l2: 'Lega Cadetti', cup: 'Coppa Tricolore' },
+  GER: { name: 'Germany', flag: '🇩🇪', grps: [['ger', 54], ['fra', 9], ['nld', 6], ['nor', 5], ['jpn', 4], ['kor', 2], ['sla', 6], ['spa', 5], ['waf', 4], ['ara', 3], ['nga', 2]], lv: [75.5, 66], tv: 0.62, l1: 'Bundesklasse', l2: 'Bundesklasse Zwei', cup: 'Deutscher Pokalring' },
+  FRA: { name: 'France', flag: '🇫🇷', grps: [['fra', 58], ['waf', 15], ['por', 7], ['ara', 6], ['spa', 5], ['nld', 2], ['sla', 2], ['nga', 3], ['jpn', 1]], lv: [73.5, 64.5], tv: 0.46, l1: 'Division Élite', l2: 'Division Avenir', cup: 'Coupe de la République' },
+  POR: { name: 'Portugal', flag: '🇵🇹', grps: [['por', 72], ['spa', 9], ['waf', 5], ['fra', 4], ['sla', 3], ['nga', 2], ['nor', 2]], lv: [71.5, 62], tv: 0.28, l1: 'Liga Atlântica', l2: 'Liga de Honra', cup: 'Taça Lusitana' },
+  BRA: { name: 'Brazil', flag: '🇧🇷', grps: [['por', 88], ['spa', 11], ['ita', 1]], lv: [71.5, 62.5], tv: 0.26, l1: 'Campeonato Série Ouro', l2: 'Campeonato Série Prata', cup: 'Copa Tropical' },
+  NGA: { name: 'Nigeria', flag: '🇳🇬', grps: [['nga', 88], ['waf', 11], ['ara', 1]], lv: [64, 57], tv: 0.09, l1: 'Naija Premier League', l2: 'Naija National League', cup: 'Unity Cup' },
+}
+/** passport per name group, weighted */
+export const PASS: Record<string, [string, number][]> = {
+  eng: [['ENG', 80], ['SCO', 7], ['WAL', 6], ['IRL', 7]], spa: [['ESP', 52], ['ARG', 24], ['URU', 9], ['COL', 10], ['MEX', 5]], ita: [['ITA', 100]], ger: [['GER', 84], ['AUT', 10], ['SUI', 6]], fra: [['FRA', 84], ['BEL', 16]], por: [['BRA', 62], ['POR', 38]], nga: [['NGA', 100]],
+  waf: [['GHA', 26], ['SEN', 26], ['CIV', 24], ['MLI', 14], ['CMR', 10]], nld: [['NED', 82], ['BEL', 18]], sla: [['CRO', 34], ['SRB', 30], ['POL', 20], ['CZE', 16]], nor: [['DEN', 34], ['SWE', 34], ['NOR', 32]], jpn: [['JPN', 100]], kor: [['KOR', 100]], ara: [['MAR', 48], ['EGY', 24], ['ALG', 28]],
+}
+export const COUNTRY: Record<string, [string, string]> = { ENG: ['England', '🏴󠁧󠁢󠁥󠁮󠁧󠁿'], SCO: ['Scotland', '🏴󠁧󠁢󠁳󠁣󠁴󠁿'], WAL: ['Wales', '🏴󠁧󠁢󠁷󠁬󠁳󠁿'], IRL: ['Ireland', '🇮🇪'], ESP: ['Spain', '🇪🇸'], ARG: ['Argentina', '🇦🇷'], URU: ['Uruguay', '🇺🇾'], COL: ['Colombia', '🇨🇴'], MEX: ['Mexico', '🇲🇽'], ITA: ['Italy', '🇮🇹'], GER: ['Germany', '🇩🇪'], AUT: ['Austria', '🇦🇹'], SUI: ['Switzerland', '🇨🇭'], FRA: ['France', '🇫🇷'], BEL: ['Belgium', '🇧🇪'], BRA: ['Brazil', '🇧🇷'], POR: ['Portugal', '🇵🇹'], NGA: ['Nigeria', '🇳🇬'], GHA: ['Ghana', '🇬🇭'], SEN: ['Senegal', '🇸🇳'], CIV: ['Ivory Coast', '🇨🇮'], MLI: ['Mali', '🇲🇱'], CMR: ['Cameroon', '🇨🇲'], NED: ['Netherlands', '🇳🇱'], CRO: ['Croatia', '🇭🇷'], SRB: ['Serbia', '🇷🇸'], POL: ['Poland', '🇵🇱'], CZE: ['Czechia', '🇨🇿'], DEN: ['Denmark', '🇩🇰'], SWE: ['Sweden', '🇸🇪'], NOR: ['Norway', '🇳🇴'], JPN: ['Japan', '🇯🇵'], KOR: ['South Korea', '🇰🇷'], MAR: ['Morocco', '🇲🇦'], EGY: ['Egypt', '🇪🇬'], ALG: ['Algeria', '🇩🇿'] }
+export const PERS = ['Professional', 'Ambitious', 'Loyal', 'Temperamental', 'Laid-back', 'Leader', 'Determined', 'Joker'] as const
+export const GRP_NAME: Record<string, string> = { eng: 'British Isles', spa: 'Spain & South America', ita: 'Italy', ger: 'Germany & Alps', fra: 'France & Belgium', por: 'Brazil & Portugal', nga: 'Nigeria', waf: 'West Africa', nld: 'Low Countries', sla: 'Eastern Europe', nor: 'Scandinavia', jpn: 'Japan', kor: 'South Korea', ara: 'North Africa' }
+export const TRAITS = ['Clinical finisher', 'Speedster', 'Playmaker', 'Dead-ball specialist', 'Aerial threat', 'Ball winner', 'Long-shot taker', 'Engine', 'Flair', 'Shot stopper', 'Sweeper keeper', 'Rock at the back', 'Big-game player', 'Injury prone', 'Leader of men'] as const
+export const newSeason = (): PSeason => ({ ap: 0, g: 0, as: 0, yc: 0, rc: 0, cs: 0, rt: 0, mom: 0, min: 0 })

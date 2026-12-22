@@ -1,0 +1,22 @@
+import { useSyncExternalStore } from 'react'
+import type { World } from '../world/types'
+import * as db from './db'
+
+export type Screen = { k: string; id?: number; tab?: string }
+interface S { w: World | null; stack: Screen[]; tab: string; toast: { t: string; k: string; n: number } | null; live: db.Live | null; busy: string; sheet: any }
+export const S: S = { w: null, stack: [], tab: 'home', toast: null, live: null, busy: '', sheet: null }
+let v = 0; const L = new Set<() => void>()
+export const bump = () => { v++; L.forEach(f => f()) }
+export const useGame = () => { useSyncExternalStore(f => { L.add(f); return () => L.delete(f) }, () => v); return S }
+export const W = () => S.w!
+export function go(k: string, id?: number, tab?: string) { if (!S.stack.length) history.pushState({ g: 1 }, ''); S.stack = [...S.stack, { k, id, tab }]; bump() }
+export function back() { S.stack = S.stack.slice(0, -1); bump() }
+export function setTab(t: string) { S.stack = []; S.tab = t; S.sheet = null; bump() }
+let tn = 0; export function toast(t: string, k = '') { const n = ++tn; S.toast = { t, k, n }; bump(); setTimeout(() => { if (S.toast?.n === n) { S.toast = null; bump() } }, 3400) }
+
+let timer = 0, writing = false, again = false
+/** autosave: soon after any change, and at once when the app is about to disappear */
+export function autosave(now = false) { clearTimeout(timer); if (now) void flush(); else timer = window.setTimeout(() => void flush(), 700) }
+export async function flush() { if (!S.w) return; if (writing) { again = true; return } writing = true; try { await db.save('auto', S.w, S.live) } catch (e) { toast('Autosave failed: ' + (e as Error).message, 'bad') } writing = false; if (again) { again = false; void flush() } }
+if (typeof window !== 'undefined') { addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosave(true) }); addEventListener('pagehide', () => autosave(true)); addEventListener('beforeunload', () => autosave(true)); addEventListener('popstate', () => { if (S.sheet) { S.sheet = null; history.pushState({ g: 1 }, ''); bump() } else if (S.stack.length) { back(); if (S.stack.length) history.pushState({ g: 1 }, '') } }) }
+export function commit() { autosave(); bump() }
