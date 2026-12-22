@@ -1,0 +1,76 @@
+import { clamp } from '../core/math'
+import { chance, rnd } from '../core/rng'
+import type { Match } from './match'
+import { familiarity, FORMATIONS } from './tactics'
+
+/**
+ * The opposing manager. It only ever reads what a person in the dugout could see — score, clock, shape, tired legs —
+ * and only ever changes tactics and personnel. It never touches ratings or luck. Better coaches look more often and read more.
+ */
+export function coachThink(m: Match, team: 0 | 1) {
+  const s = m.s, T = s.tm[team], O = s.tm[1 - team], me = m.set.teams[team], lvl = me.ai
+  const auto = lvl > 0
+  const min = m.time() / 60
+  // forced changes happen for everyone: an injured player is replaced even if the user is away from the phone
+  for (const p of s.p) if (p.team === team && p.on && p.inj) { const r = bestSub(m, team, p.slot); if (r >= 0 && T.subs < 5) m.requestSub(team, p.i, r) }
+  if (!auto) return
+  const diff = T.score - O.score, base = me.tactics
+  const t = { ...T.tac }
+  const down = s.p.filter(p => p.team === team && p.on).length < 11
+  // chase or protect, sooner and more sensibly with a better coach
+  let men = base.mentality
+  if (min > 86 && diff < 0) men = 2
+  else if (min > 68 && diff < 0) men = clamp(base.mentality + 1 + (diff < -1 ? 1 : 0), -2, 2)
+  else if (min > 80 && diff === 1) men = clamp(base.mentality - 1, -2, 1)
+  else if (min > 60 && diff > 2) men = clamp(base.mentality - 1, -1, 1)
+  if (down && diff >= 0) men = Math.min(men, -1)
+  t.mentality = men
+  t.timewaste = min > 82 && diff > 0 ? 1 : 0
+  t.tempo = min > 75 && diff < 0 ? 2 : base.tempo
+  if (lvl >= 2) { // react to the shape of the game
+    const wide = O.tac.focus > 0 || O.tac.width === 2
+    if (lvl >= 3 && wide && T.tac.formation === '3-4-3' && diff >= 0) t.formation = '4-4-1-1'
+    t.width = O.tac.focus < 0 || O.tac.width === 0 ? Math.min(base.width, 1) : base.width
+    // they press high: go over them. they sit deep: move it quicker and wider.
+    if (O.tac.press === 2 && T.st.pas > 40 && T.st.pasC / T.st.pas < 0.76) t.passing = 2
+    else t.passing = base.passing
+    if (O.tac.mentality <= -1 && min > 25) { t.width = 2; t.tempo = Math.max(t.tempo, 1); t.focus = 1 }
+  }
+  if (lvl >= 3) {
+    // a high line behind an attacking user is space: hit it early
+    t.counter = O.tac.line === 2 || O.tac.mentality >= 1 ? 1 : base.counter
+    // losing the chance count: get closer to people or drop off, depending on legs
+    const legs = avgEnergy(m, team)
+    if (O.st.xg > T.st.xg + 0.7) { t.press = legs > 0.62 ? 2 : 0; t.line = legs > 0.62 ? base.line : 0 } else t.press = legs < 0.5 ? Math.min(base.press, 1) : base.press
+    if (lvl >= 4 && O.tac.line === 2 && legs > 0.5) t.line = Math.min(base.line, 1)
+  }
+  if (lvl >= 4 && min > 55 && diff < 0 && chance(s.rng, 0.35)) {
+    const alt = ['4-2-3-1', '4-3-3', '3-4-3', '4-3-1-2'].find(f => f !== T.tac.formation && fits(m, team, f))
+    if (alt && t.formation === base.formation) t.formation = alt
+  }
+  if (lvl >= 4 && min > 84 && diff === 1 && fits(m, team, '5-4-1')) t.formation = '5-4-1'
+  const changed = t.mentality !== T.tac.mentality || t.formation !== T.tac.formation || t.press !== T.tac.press
+  m.setTactics(team, t)
+  if (changed) m.emit('tactic', team, -1, -1, t.mentality)
+  // substitutions
+  if (min > 54 && T.subs < 5) {
+    const left = 5 - T.subs, eager = min > 85 ? 2 : min > 72 ? 2 : 1
+    const list = s.p.filter(p => p.team === team && p.on && p.slot > 0 && !s.subQ.some(q => q.out === p.i)).map(p => ({ p, w: (0.72 - p.en) * 2.2 + (p.yel ? 0.12 : 0) + (diff < 0 && FORMATIONS[T.tac.formation][p.slot].x < 0.35 && min > 70 ? 0.15 : 0) - (p.st.g ? 0.2 : 0) })).sort((a, b) => b.w - a.w)
+    let n = 0
+    for (const { p, w } of list) { if (n >= Math.min(left, eager)) break; if (w + rnd(s.rng) * 0.25 < 0.3) break; const r = bestSub(m, team, p.slot); if (r < 0) continue; if (!m.requestSub(team, p.i, r)) n++ }
+  }
+}
+const avgEnergy = (m: Match, t: number) => { const a = m.s.p.filter(p => p.team === t && p.on && p.slot); return a.reduce((x, p) => x + p.en, 0) / Math.max(1, a.length) }
+function fits(m: Match, team: 0 | 1, f: string) { const T = m.set.teams[team]; let v = 0; for (const p of m.s.p) if (p.team === team) v += familiarity(T.players[p.ref].pos, FORMATIONS[f][p.slot].pos); return v > 9.6 }
+export function bestSub(m: Match, team: 0 | 1, slot: number): number {
+  const T = m.s.tm[team], P = m.set.teams[team].players, pos = FORMATIONS[T.tac.formation][slot].pos
+  let b = -1, bv = 0
+  for (let k = 11; k < P.length; k++) {
+    if (T.used.includes(k) || m.s.subQ.some(q => q.team === team && q.inn === k)) continue
+    const q = P[k]; if ((q.pos === 'GK') !== (pos === 'GK')) continue
+    const a = q.a, r = q.pos === 'GK' ? a.ref + a.gkp : (a.pas + a.dec + a.pac + a.ctl + (['CB', 'LB', 'RB', 'DM'].includes(pos) ? a.tac * 1.6 : a.fin * 1.1 + a.dri * 0.5)) / 5.6
+    const v = r * familiarity(q.pos, pos) * (0.6 + 0.4 * q.cond)
+    if (v > bv) { bv = v; b = k }
+  }
+  return b
+}
