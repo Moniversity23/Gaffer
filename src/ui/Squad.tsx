@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { FORMATION_NAMES, FORMATIONS, MENTALITY, familiarity } from '../engine/tactics'
-import type { Tactics } from '../engine/types'
+import type { AttrKey, Tactics } from '../engine/types'
 import { commit, go, toast, useGame, W } from '../state/store'
 import { autoXI } from '../world/game'
 import { ACADS, acadCost, buildAcad, FOCUS, stars } from '../world/life'
 import { eur } from '../world/market'
+import { at } from '../world/ratings'
 import { eff, fit, squad, strength } from '../world/season'
 import type { Player } from '../world/types'
 import { Bar, Card, flag, inView, Ovr, PFace, PosTag, PRow, Seg, Sld, zone } from './bits'
@@ -31,6 +32,7 @@ export function Board() {
     <div className="pn grid3">{([['Defence', st.d], ['Midfield', st.m], ['Attack', st.a]] as [string, number][]).map(([n, v]) => <div className="st" key={n}><b>{Math.round(v)}</b><span>{n}</span></div>)}</div>
     <h3 style={{ margin: '4px 0 8px' }}>Bench</h3><div className="pn t">{c.bench.map((id, i) => w.P[id] && <Row key={id} p={w.P[id]} slot={100 + i} />)}</div>
     <div className="pn"><h3>Instructions</h3><Levers t={c.tac} set={x => { c.tac = { ...c.tac, ...x }; commit() }} /></div>
+    <div className="pn"><h3>Captain and set pieces</h3>{([['cap', 'Captain', 'lea'], ['pen', 'Penalties', 'fin'], ['fk', 'Free kicks', 'fk'], ['cor', 'Corners', 'cro']] as [keyof NonNullable<typeof c.tk>, string, AttrKey][]).map(([k, n, a]) => { const L = c.xi.map(i => w.P[i]).filter(p => p && p.pos !== 'GK' || (p && k === 'cap')).sort((x, y) => at(y, a) - at(x, a)); return <div className="row" key={k} style={{ marginBottom: 8 }}><span className="g">{n}</span><select style={{ width: 190 }} aria-label={n} value={L.some(p => p.id === c.tk?.[k]) ? c.tk![k] : 0} onChange={e => { c.tk = { cap: 0, pen: 0, fk: 0, cor: 0, ...c.tk, [k]: +e.target.value }; commit() }}><option value={0}>Coaches choose</option>{L.map(p => <option key={p.id} value={p.id}>{p.l} ({Math.round(at(p, a))})</option>)}</select></div> })}</div>
     {rest.length > 0 && <><h3 style={{ margin: '4px 0 8px' }}>Not in the squad</h3><div className="pn t">{rest.map(p => <Row key={p.id} p={p} slot={200} />)}</div></>}
   </>
 }

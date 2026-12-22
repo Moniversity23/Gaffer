@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "calibrate": "tsx tools/calibrate.ts"
+    "calibrate": "tsx tools/calibrate.ts",
+    "play:test": "node tools/playmatch.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",

@@ -6,7 +6,7 @@ import { FOCUS, known, seen, stars } from '../world/life'
 import { agentFee, askPrice, endLoan, eur, interest, loanOut, makeBid, movePlayer, nice, nm, offerTerms, wantWage } from '../world/market'
 import { money, seasonName, squad, windowOpen } from '../world/season'
 import { COUNTRY, PERS, type Player as P, TRAITS } from '../world/types'
-import { Bar, Card, Crest, flag, Seg, Sheet, sheet, Sld } from './bits'
+import { ask, Bar, Card, Crest, flag, Seg, Sheet, sheet, Sld } from './bits'
 
 const G: [string, AttrKey[]][] = [['Technical', ['pas', 'fir', 'dri', 'ctl', 'sho', 'fin', 'lon', 'cro', 'hea', 'tac', 'fk']], ['Mental', ['vis', 'dec', 'com', 'pos', 'ant', 'con', 'tea', 'wor', 'agg', 'lea']], ['Physical', ['pac', 'acc', 'agi', 'bal', 'str', 'sta', 'jum', 'nat']]]
 const GK: AttrKey[] = ['ref', 'han', 'gkp', 'div', 'aer', 'one', 'dis']
@@ -43,7 +43,7 @@ function Manage({ id }: { id: number }) {
   useGame(); const w = W(), p = w.P[id]
   return <><h2>{nm(p)}</h2><label className="f">Squad role you have promised him</label><Sld v={p.role} set={v => { p.mor = Math.max(0, Math.min(100, p.mor + (v - p.role) * 5)); p.role = v; commit() }} o={[[0, 'Squad player'], [1, 'Regular'], [2, 'Key man']]} /><label className="f">Availability</label><Sld v={p.list} set={v => { p.list = v as 0; if (v === 1 && !p.want) p.mor = Math.max(0, p.mor - 6); commit() }} o={[[0, 'Not for sale'], [1, 'Transfer list'], [2, 'Loan list']]} /><label className="f">Team</label><Sld v={p.sq} set={v => { p.sq = v as 0; if (v === 0) p.mor = Math.min(100, p.mor + 5); fixXI(w); commit() }} o={p.age < 20 ? [[0, 'First team'], [1, 'Reserves'], [2, 'Youth']] : [[0, 'First team'], [1, 'Reserves']]} />
     <label className="f">Individual training</label><select value={p.tr} onChange={e => { p.tr = e.target.value; commit() }}><option value="">With the team</option>{Object.entries(FOCUS).slice(1, 8).map(([k, f]) => <option key={k} value={k}>{f.name}</option>)}</select>
-    <button className="btn d full" style={{ marginTop: 18 }} onClick={() => { const pay = p.wage * Math.max(4, (p.until - w.yr) * 22); if (!confirm(`Release ${nm(p)}? Paying up his contract costs ${eur(pay)}.`)) return; money(w, w.C[w.user], 'Wages', -pay); p.club = -1; p.list = 0; p.want = ''; fixXI(w); sheet(null); toast(`${p.l} has left the club`); commit() }}>Release him</button></>
+    <button className="btn d full" style={{ marginTop: 18 }} onClick={() => { const pay = p.wage * Math.max(4, (p.until - w.yr) * 22); ask(`Release ${nm(p)}? Paying up his contract costs ${eur(pay)}.`, 'Release him', () => { money(w, w.C[w.user], 'Wages', -pay); p.club = -1; p.list = 0; p.want = ''; fixXI(w); toast(`${p.l} has left the club`); commit() }) }}>Release him</button></>
 }
 const Step = ({ v, set, d, min = 0, fmt }: { v: number; set: (n: number) => void; d: number; min?: number; fmt: (n: number) => string }) => <div className="row"><button className="btn s" aria-label="Less" onClick={() => set(Math.max(min, v - d))}>−</button><div className="g ct num" style={{ fontSize: 24 }}>{fmt(v)}</div><button className="btn s" aria-label="More" onClick={() => set(v + d)}>+</button></div>
 function Bidding({ p }: { p: P }) {

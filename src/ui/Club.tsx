@@ -5,7 +5,7 @@ import { facCost, ord, position, startBuild } from '../world/life'
 import { eur } from '../world/market'
 import { seasonName, squad } from '../world/season'
 import { type Club as C, COUNTRY, NATS, PERS, type Staff } from '../world/types'
-import { Bar, Crest, Face, flag, Form, PRow, Seg, Stat } from './bits'
+import { ask, Bar, Crest, Face, flag, Form, PRow, Seg, Stat } from './bits'
 import { FxRow } from './Comps'
 import { Line } from './Player'
 import { myFx } from '../world/game'
@@ -26,7 +26,7 @@ function Build() {
 }
 function People() {
   const w = W(), c = w.C[w.user], R = ({ s, b }: { s: Staff; b: any }) => <div className="li"><span style={{ width: 28, fontSize: 20 }}>{flag(s.nat)}</span><div className="g"><div className="b el">{s.name}</div><div className="mu sm">{KIND[s.kind]} · ability {s.skill}{s.kind === 'scout' ? `, judging potential ${s.pot}` : ''} · {eur(s.wage)} a week</div></div>{b}</div>
-  return <><h3 style={{ margin: '2px 0 8px' }}>Your staff</h3><div className="pn t">{w.staff.map(s => <R key={s.id} s={s} b={<button className="btn s" onClick={() => { if (!confirm(`Let ${s.name} go? It costs ${eur(s.wage * 12)}.`)) return; c.cash -= s.wage * 12; w.staff = w.staff.filter(x => x !== s); commit() }}>Release</button>} />)}</div><h3 style={{ margin: '4px 0 8px' }}>Looking for work</h3><div className="pn t">{[...w.staffPool].sort((a, b) => a.kind.localeCompare(b.kind) || b.skill - a.skill).map(s => <R key={s.id} s={s} b={<button className="btn s p" onClick={() => { const n = w.staff.filter(x => x.kind === s.kind).length; if (n >= (s.kind === 'scout' ? 5 : s.kind === 'coach' ? 4 : 2)) { toast(`You already have enough ${KIND[s.kind].toLowerCase()}s`, 'bad'); return } w.staff.push(s); w.staffPool = w.staffPool.filter(x => x !== s); toast(`${s.name} joins the staff`); commit() }}>Hire</button>} />)}</div></>
+  return <><h3 style={{ margin: '2px 0 8px' }}>Your staff</h3><div className="pn t">{w.staff.map(s => <R key={s.id} s={s} b={<button className="btn s" onClick={() => ask(`Let ${s.name} go? It costs ${eur(s.wage * 12)}.`, 'Release', () => { c.cash -= s.wage * 12; w.staff = w.staff.filter(x => x !== s); commit() })}>Release</button>} />)}</div><h3 style={{ margin: '4px 0 8px' }}>Looking for work</h3><div className="pn t">{[...w.staffPool].sort((a, b) => a.kind.localeCompare(b.kind) || b.skill - a.skill).map(s => <R key={s.id} s={s} b={<button className="btn s p" onClick={() => { const n = w.staff.filter(x => x.kind === s.kind).length; if (n >= (s.kind === 'scout' ? 5 : s.kind === 'coach' ? 4 : 2)) { toast(`You already have enough ${KIND[s.kind].toLowerCase()}s`, 'bad'); return } w.staff.push(s); w.staffPool = w.staffPool.filter(x => x !== s); toast(`${s.name} joins the staff`); commit() }}>Hire</button>} />)}</div></>
 }
 export function Career() {
   useGame(); const w = W(), m = w.me, n = m.w + m.d + m.l

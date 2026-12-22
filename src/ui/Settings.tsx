@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import * as db from '../state/db'
 import { autosave, bump, commit, S, toast, useGame, W } from '../state/store'
 import { seasonName } from '../world/season'
-import { Seg, Sld } from './bits'
+import { ask, Seg, Sld } from './bits'
 import { Vol } from './Match'
 
 let prompt0: any = null; if (typeof window !== 'undefined') addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt0 = e; bump() })
@@ -12,7 +12,7 @@ export function Settings() {
     <div className="pn"><h3>Sound</h3><Vol /></div>
     {prompt0 && <button className="btn p full" style={{ marginBottom: 12 }} onClick={() => { prompt0.prompt(); prompt0 = null; bump() }}>Install on this phone</button>}
     <div className="pn"><h3>Your career</h3><p className="mu sm" style={{ margin: '0 0 12px' }}>The game saves itself after every change, on this device only. Export a copy to keep it safe or move it.</p><div className="grid2"><button className="btn" onClick={async () => { try { await db.save('s' + Date.now(), w, null); toast('Copy saved'); void re() } catch (e) { toast((e as Error).message, 'bad') } }}>Save a copy</button><button className="btn" onClick={async () => { const b = await db.exportJson(w), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `gaffer-${w.C[w.user].name.toLowerCase().replace(/[^a-z]+/g, '-')}-${w.yr}.json${b.type ? '' : '.gz'}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) }}>Export</button></div>
-      {L.filter(x => x.slot !== 'auto').map(x => <div className="row" key={x.slot} style={{ marginTop: 11 }}><div className="g"><b>{x.club}</b><div className="mu sm">{seasonName(x.yr)}, saved {new Date(x.at).toLocaleString()}</div></div><button className="btn s" onClick={async () => { if (confirm('Delete this copy?')) { await db.remove(x.slot); void re() } }}>Delete</button></div>)}</div>
+      {L.filter(x => x.slot !== 'auto').map(x => <div className="row" key={x.slot} style={{ marginTop: 11 }}><div className="g"><b>{x.club}</b><div className="mu sm">{seasonName(x.yr)}, saved {new Date(x.at).toLocaleString()}</div></div><button className="btn s" onClick={() => ask('Delete this copy?', 'Delete', () => void db.remove(x.slot).then(re))}>Delete</button></div>)}</div>
     <button className="btn full" onClick={async () => { autosave(true); S.w = null; S.stack = []; S.resume = null; bump() }}>Back to the title screen</button>
     <div className="pn sm mu" style={{ marginTop: 14 }}>Every club, player and competition here is invented. Body shapes: MakeHuman (CC0). Movement: data from mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Commentary voices: Kokoro (Apache 2.0).</div></>
 }

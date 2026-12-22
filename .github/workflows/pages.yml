@@ -1,0 +1,23 @@
+name: Test and publish
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env: { FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - run: npm test
+      - run: npm run build
+      - name: Publish dist to the gh-pages branch
+        run: |
+          cd dist && touch .nojekyll && git init -q -b gh-pages && git add -A
+          git -c user.name=gaffer-bot -c user.email=actions@users.noreply.github.com commit -qm "Build ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

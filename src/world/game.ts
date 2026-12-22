@@ -100,7 +100,8 @@ export function setupMatch(w: World, f: Fixture): MatchSetup {
     const c = w.C[id], me = id === w.user, s = me ? { xi: c.xi, bench: c.bench } : pickXI(R[id], c.tac.formation), N = nums(R[id]); let tac: Tactics = { ...c.tac }
     if (!me && c.mgr.lvl >= 3) tac = prepare(w, c, tac, id === f.h)
     const pl = [...s.xi, ...s.bench].map(i => w.P[i]).filter(Boolean), cap = pl.slice(0, 11).reduce((b, p, i) => (at(p, 'lea') + p.age > at(pl[b], 'lea') + pl[b].age ? i : b), 0)
-    return { name: c.name, players: pl.map(p => mp(p, N.get(p.id) ?? 99)), tactics: tac, ai: me ? 0 : c.mgr.lvl, home, captain: cap }
+    const ix = (id: number | undefined) => { const i = id ? pl.findIndex(p => p.id === id) : -1; return i >= 0 && i < 11 ? i : undefined }, tk = me ? c.tk : undefined
+    return { name: c.name, players: pl.map(p => mp(p, N.get(p.id) ?? 99)), tactics: tac, ai: me ? 0 : c.mgr.lvl, home, captain: ix(tk?.cap) ?? cap, penTaker: ix(tk?.pen), fkTaker: ix(tk?.fk), cornerTaker: ix(tk?.cor) }
   }
   return { seed: hash(w.seed, w.yr, f.id, w.me.w + w.me.d + w.me.l), teams: [mk(f.h, true), mk(f.a, false)], wet: chance(w.rng, 0.28) ? 0.3 + rnd(w.rng) * 0.6 : 0.1, extraTime: !!f.ko, neutral: !!f.n, strict: rnd(w.rng) }
 }

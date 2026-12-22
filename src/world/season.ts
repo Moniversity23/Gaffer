@@ -73,7 +73,7 @@ export function trophy(w: World, t: number, c: Comp) {
   w.news.unshift({ day: w.day, yr: w.yr, t: `${cl.name} win the ${c.name}`, k: 'trophy', c: t, p: -1 })
   if (t === w.user) { w.me.tro.push({ yr: w.yr, c: c.name, club: t }); w.me.rep = clamp(w.me.rep + (c.k === 'champ' ? 10 : c.k === 'league' && c.tier === 1 ? 7 : 4), 0, 100); w.me.xp += 400 }
 }
-export const winner = (f: Fixture) => (f.hs + f.ph > f.as + f.pa ? f.h : f.hs + f.ph < f.as + f.pa ? f.a : f.ph > f.pa ? f.h : f.a)
+export const winner = (f: Fixture) => (f.hs !== f.as ? (f.hs > f.as ? f.h : f.a) : f.ph > f.pa ? f.h : f.a)
 export function groupTable(w: World, c: Comp, g: number): Row[] { const T = c.groups[g].map(row); for (const f of w.fx) if (f.c === c.id && f.g === g && f.done) tally(T, f); return sortTable(T) }
 function tally(T: Row[], f: Fixture) { const h = T.find(x => x.t === f.h), a = T.find(x => x.t === f.a); if (!h || !a) return; h.p++; a.p++; h.gf += f.hs; h.ga += f.as; a.gf += f.as; a.ga += f.hs; if (f.hs > f.as) { h.w++; a.l++; h.pts += 3 } else if (f.hs < f.as) { a.w++; h.l++; a.pts += 3 } else { h.d++; a.d++; h.pts++; a.pts++ } }
 export const compLabel = (c: Comp, f: Fixture) => (c.k === 'league' ? `${c.name} · Matchday ${f.r + 1}` : c.k === 'friendly' ? 'Pre-season friendly' : `${c.name} · ${c.rounds[f.r] ?? ''}`)
