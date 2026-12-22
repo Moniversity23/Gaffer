@@ -37,7 +37,7 @@ export class MatchView {
   }
   async build(s: ViewSetup, progress: (p: number, t: string) => void) {
     this.setup = s; const q = (this.q = QUALITY[s.quality] ?? QUALITY.balanced)
-    this.R.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.px)); this.R.shadowMap.enabled = q.shadows > 0; this.R.shadowMap.type = q.shadows > 1 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap
+    this.R.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.px)); this.R.shadowMap.enabled = q.shadows > 0; this.R.shadowMap.type = THREE.PCFShadowMap
     progress(0.05, 'Opening the turnstiles')
     const pk = await loadPack(); this.an = new Animator(pk); await (document as any).fonts?.ready
     this.stadium = new Stadium(s.stadium, q); this.scene.add(this.stadium.group); progress(0.3, 'Filling the stands')
@@ -64,7 +64,12 @@ export class MatchView {
     refs.forEach((r, i) => { const k = (i < 11 ? '0:' : '1:') + r; if (this.vis[i] === k) return; const old = this.men[i]; if (old) this.scene.remove(old.group); const h = this.spare.get(k) ?? null; this.men[i] = h; this.vis[i] = k; if (h) this.scene.add(h.group); const c = this.setup.cast[i < 11 ? 0 : 1][r]; if (c) { this.actor[i].foot = c.foot; this.actor[i].id = i } })
   }
   resize() { const c = this.canvas, w = c.clientWidth || 1, h = c.clientHeight || 1; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix() }
-  cut() { this.snap = true }
+  /** drop or raise the drawing resolution while the match runs */
+  private px = 1
+  setScale(k: number) { this.px = clamp(k, 0.5, 1); this.R.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.px) * this.px); this.resize() }
+  get scale() { return this.px }
+  private fresh = true; private orbit = 0
+  cut() { this.snap = true; this.fresh = true }
   setMode(m: CamMode) { this.mode = m; this.special = null; this.snap = true }
 
   /** draw the match as it was at log time t */
@@ -78,12 +83,14 @@ export class MatchView {
       const h = this.men[i], s = this.samp[i]; if (!h) continue
       L.actor(t, i, s); h.group.visible = s.on > 0.5 && Math.abs(s.z) < 44; if (!h.group.visible) continue
       const a = this.actor[i], dx = b[0] - s.x, dz = b[2] - s.z
-      const y0 = this.yawS[i]; this.yawS[i] = Math.abs(angDiff(y0, s.yaw)) > 1.4 ? s.yaw : y0 + angDiff(y0, s.yaw) * Math.min(1, dt * 16)
+      // at a run the hips follow the feet, whatever the eyes are doing: nobody sprints sideways
+      const sp = Math.hypot(s.vx, s.vz), yt = sp > 2.2 && (!s.act || s.act === 'touch') ? s.yaw + angDiff(s.yaw, Math.atan2(s.vz, s.vx)) * smooth(2.2, 3.3, sp) : s.yaw
+      const y0 = this.yawS[i], yd = angDiff(y0, yt); this.yawS[i] = this.fresh ? yt : y0 + clamp(yd * Math.min(1, dt * 14), -11 * dt, 11 * dt)
       const yaw = this.yawS[i], c = Math.cos(yaw), sn = Math.sin(yaw)
       h.group.position.set(s.x, 0, s.z); h.group.rotation.y = Math.PI / 2 - yaw
       sph.center.set(s.x, 0.9, s.z); const seen = fr.intersectsSphere(sph); h.group.visible = seen || this.q.shadows > 0
       const d = this.cam.position.distanceTo(sph.center), px = (k / d) * H
-      h.setLod(px > 330 ? 0 : px > 58 ? 1 : 2)
+      h.setLod(px > 170 ? 0 : px > 58 ? 1 : 2)
       if (seen || d < 40) {
         a.fwd = s.vx * c + s.vz * sn; a.side = s.vx * sn - s.vz * c; a.phase = s.phase; a.act = s.act; a.at = s.at; a.ad = s.ad; a.ax = s.ax; a.ay = s.ay; a.az = s.az; a.lean = s.lean; a.pitch = s.pitch; a.tired = 1 - s.en; a.time = t; a.gk = i === 0 || i === 11
         if (s.act === 'dive') a.ax = s.ax * -(Math.sin(yaw + Math.PI / 2) > 0 ? 1 : -1) // world side → his own side
@@ -98,7 +105,7 @@ export class MatchView {
     }
     const by = clamp(1 - b[1] / 6, 0.25, 1); bm.setMatrixAt(bi++, e.makeScale(0.34 / by, 1, 0.34 / by).setPosition(b[0], 0.016, b[2])); bm.count = bi; bm.instanceMatrix.needsUpdate = true
     if (this.q.shadows) { const tx = this.tgt.x, tz = clamp(this.tgt.z, -26, 26); this.sun.target.position.set(tx, 0, tz); this.sun.position.set(tx - 24, 52, tz - 30); this.sun.target.updateMatrixWorld() } else this.sun.position.set(-24, 52, -30)
-    this.stadium.update(this.wall, dt, this.cam)
+    this.fresh = false; this.stadium.update(this.wall, dt, this.cam)
     this.R.render(this.scene, this.cam)
   }
 
@@ -114,11 +121,12 @@ export class MatchView {
       case 'ball': P.set(b[0] - 7.5, 3.6 + b[1] * 0.4, b[2] + 8.5); T.set(b[0] + lx * 0.3, 0.9 + b[1] * 0.5, b[2]); hf = tall ? 34 : 48; k = 6; kp = 3.4; break
       case 'player': { const o = b[7] >= 0 ? b[7] : this.lastOwner, s = this.samp[o] ?? this.samp[9]; if (b[7] >= 0) this.lastOwner = b[7]; const c = Math.cos(s.yaw), n = Math.sin(s.yaw); P.set(s.x - c * 4.6, 2.35, s.z - n * 4.6); T.set(s.x + c * 6, 1.1, s.z + n * 6); hf = tall ? 42 : 66; k = 4; kp = 3; break }
       case 'special': {
-        const S = this.special!; S.t += dt; const w = S.who !== undefined ? this.samp[S.who] : null, sd = S.side ?? (bx >= 0 ? 1 : -1)
-        if (S.kind === 'close' && w) { const a = w.yaw + 0.55 + Math.sin(S.t * 0.25) * 0.3, d = 3.6 + S.t * 0.12; P.set(w.x + Math.cos(a) * d, 1.62, w.z + Math.sin(a) * d); T.set(w.x, 1.42, w.z); hf = tall ? 17 : 26; k = 9; kp = 5 }
-        else if (S.kind === 'low') { P.set(sd * 57.5, 1.25, -11 - S.t * 0.3); T.set(lerp(b[0], sd * 46, 0.25), 1 + b[1] * 0.5, b[2]); hf = tall ? 26 : 38; k = 7; kp = 9 }
+        const S = this.special!; S.t += dt; const w = S.who !== undefined ? this.samp[S.who] : null, sd = S.side ?? (bx >= 0 ? 1 : -1); if (w) this.log.actor(t, S.who!, w)
+        if (S.kind === 'close' && w) { // a steadicam that travels with him and swings round slowly
+          const y = w.yaw + 0.55; this.orbit = this.snap ? y : this.orbit + angDiff(this.orbit, y) * Math.min(1, dt * 1.6); const a = this.orbit + Math.sin(S.t * 0.25) * 0.3, d = 3.7 + S.t * 0.12; P.set(w.x + Math.cos(a) * d, 1.6, w.z + Math.sin(a) * d); T.set(w.x, tall ? 1.12 : 1.4, w.z); hf = tall ? 24 : 28; k = kp = 60 }
+        else if (S.kind === 'low') { P.set(sd * 57.5, tall ? 2.4 : 1.25, -11 - S.t * 0.3); T.set(lerp(b[0], sd * 46, 0.25), (tall ? 0.2 : 1) + b[1] * 0.5, b[2]); hf = tall ? 25 : 38; k = 7; kp = 9 }
         else if (S.kind === 'goalcam') { P.set(sd * 54.9, 2.9, 1.2); T.set(b[0], 0.8 + b[1] * 0.4, b[2] * 0.9); hf = tall ? 46 : 74; k = 8; kp = 9 }
-        else if (S.kind === 'behind') { P.set(b[0] - sd * 13, 4.4, b[2] * 0.72 + 2); T.set(sd * 52, 1.2, b[2] * 0.2); hf = tall ? 30 : 44; k = 4; kp = 3 }
+        else if (S.kind === 'behind') { P.set(b[0] - sd * (tall ? 12 : 13), tall ? 6.2 : 4.4, b[2] * 0.72 + 2.5); T.set(tall ? lerp(b[0], sd * 52, 0.35) : sd * 52, tall ? 0.4 : 1.2, tall ? b[2] * 0.72 : b[2] * 0.2); hf = tall ? 30 : 44; k = 4; kp = 3 }
         else if (S.kind === 'reverse') { P.set(bx * 0.8, 13, -46); T.set(bx, 0.6, bz); hf = tall ? 25 : 32; k = 4; kp = 3 }
         else { P.set(sd * 40, 27, 26); T.set(bx, 0, bz); hf = tall ? 24 : 32; k = 4; kp = 3 }
         break

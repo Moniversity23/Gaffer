@@ -37,6 +37,7 @@ export function tReach(d: number, v0: number, vm: number, a: number): number {
 }
 const cloneAny = (o: any): any => {
   if (o === null || typeof o !== 'object') return o
+  if (ArrayBuffer.isView(o)) return (o as Float64Array).slice()
   if (Array.isArray(o)) { const r = new Array(o.length); for (let i = 0; i < o.length; i++) r[i] = cloneAny(o[i]); return r }
   const r: any = {}; for (const k in o) r[k] = cloneAny(o[k]); return r
 }
@@ -53,11 +54,13 @@ export class Match {
   private it = new Float64Array(N); private ix = new Float64Array(N); private iz = new Float64Array(N)
   private o2: [number, number] = [0, 0]
   constructor(public set: MatchSetup, state?: MatchState) {
-    this.s = state ?? this.init()
+    this.s = state ? cloneAny(state) : this.init(); this.recall()
     this.bindAll()
   }
-  snapshot(): MatchState { this.s.evn = this.ev.length; return cloneAny(this.s) }
-  restore(st: MatchState) { this.s = cloneAny(st); this.ev.length = Math.min(this.ev.length, st.evn); this.predOk = false; this.bindAll() }
+  /** a complete copy, including the ball forecast the players are currently acting on, so the future after a rewind is identical */
+  snapshot(): MatchState { this.s.evn = this.ev.length; const c = cloneAny(this.s); c.fc = cloneAny({ ok: this.predOk, t0: this.pt0, x: this.px, y: this.py, z: this.pz, it: this.it, ix: this.ix, iz: this.iz }); return c }
+  restore(st: MatchState) { this.s = cloneAny(st); this.ev.length = Math.min(this.ev.length, st.evn); this.predOk = false; this.recall(); this.bindAll() }
+  private recall() { const f = this.s.fc; if (!f) return; this.predOk = f.ok; this.pt0 = f.t0; this.px.set(f.x); this.py.set(f.y); this.pz.set(f.z); this.it.set(f.it); this.ix.set(f.ix); this.iz.set(f.iz); delete this.s.fc }
 
   private init(): MatchState {
     const mkT = (t: 0 | 1): TeamState => ({ tac: { ...this.set.teams[t].tactics }, score: 0, poss: 0, dir: t === 0 ? 1 : -1, att: 0.5, line: -20, offLine: 20, subs: 0, subWin: 0, used: [], mom: 0, coachT: 240 + t * 30, st: { ...tsS } })
@@ -68,7 +71,7 @@ export class Match {
     }
     const s: MatchState = {
       tick: 0, clock: 0, half: 1, phase: 'pre', pt: 0, added: 0, stop: 0, rng: makeRng(this.set.seed), ball: makeBall(), owner: -1, last: -1, lastTeam: 0, prevPass: -1, passTo: -1, passT: 0, assist: -1, shot: null, loose: 0, dead: null, kickTeam: 0, p, tm: [mkT(0), mkT(1)],
-      ref: { x: 4, z: 6, vx: 0, vz: 0, yaw: 0 }, pend: null, so: null, chase: [-1, -1], plan: null, subQ: [], build: 0, gkHold: 0, evn: 0, out: [],
+      ref: { x: -5, z: 9, vx: 0, vz: 0, yaw: -1 }, pend: null, so: null, chase: [-1, -1], plan: null, subQ: [], build: 0, gkHold: 0, evn: 0, out: [],
     }
     s.tm[0].used = Array.from({ length: 11 }, (_, i) => i); s.tm[1].used = [...s.tm[0].used]
     s.kickTeam = chance(s.rng, 0.5) ? 0 : 1
@@ -98,8 +101,8 @@ export class Match {
   // ───────────────────────────── main step ─────────────────────────────
   step() {
     const s = this.s
+    if (s.phase === 'end' || s.phase === 'break') { s.pt += DT; return }
     s.tick++; s.pt += DT
-    if (s.phase === 'end' || s.phase === 'break') return
     if (s.phase === 'pre') { if (s.pt > 1) this.setDead('kickoff', s.kickTeam, 0, 0); return }
     s.clock += DT
     for (const p of s.p) if (p.on) {
@@ -1371,6 +1374,12 @@ export class Match {
   }
   swap(a: number, b: number) { const p = this.s.p[a], q = this.s.p[b]; if (p.team !== q.team || !p.slot || !q.slot) return; const t = p.slot; p.slot = q.slot; q.slot = t; this.bind(p); this.bind(q) }
 
+  /** words from the manager: they move morale, which moves decisions and touch a little. Returns how it landed. */
+  talk(team: 0 | 1, kind: 'calm' | 'demand' | 'praise'): number {
+    const s = this.s, d = s.tm[team].score - s.tm[1 - team].score, base = kind === 'demand' ? (d < 0 ? 0.16 : d === 0 ? 0.06 : -0.08) : kind === 'praise' ? (d > 0 ? 0.12 : d === 0 ? 0.05 : -0.05) : d < 0 ? 0.05 : 0.08
+    for (const p of s.p) if (p.team === team) { const m = this.set.teams[team].players[p.ref]; m.morale = clamp(m.morale + base * (0.7 + (m.a.com / 100) * 0.6), 0, 1); this.bind(p) }
+    return base
+  }
   /** match rating 3..10 from what a player actually did */
   static rating(st: PStats, pos: string, conceded: number, mins: number): number {
     let r = 6.35

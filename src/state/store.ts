@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from 'react'
-import type { World } from '../world/types'
+import type { Fixture, World } from '../world/types'
+import type { Report } from '../world/game'
+import type { PStats, TStats } from '../engine/types'
+import type { Feed } from '../match/session'
 import * as db from './db'
 
 export type Screen = { k: string; id?: number; tab?: string }
-interface S { w: World | null; stack: Screen[]; tab: string; toast: { t: string; k: string; n: number } | null; live: db.Live | null; busy: string; sheet: any }
-export const S: S = { w: null, stack: [], tab: 'home', toast: null, live: null, busy: '', sheet: null }
+export interface Summary { st: [TStats, TStats]; poss: [number, number]; feed: Feed[]; pl: { id: number; t: 0 | 1; st: PStats }[]; shots: { x: number; z: number; v: number; t: number; g: 0 | 1 }[] }
+interface S { w: World | null; stack: Screen[]; tab: string; toast: { t: string; k: string; n: number } | null; live: db.Live | null; busy: string; sheet: any; match: { f: Fixture; live: db.Live | null; mode: string } | null; report: (Report & { m: Summary }) | null; resume: db.Live | null }
+export const S: S = { w: null, stack: [], tab: 'home', toast: null, live: null, busy: '', sheet: null, match: null, report: null, resume: null }
 let v = 0; const L = new Set<() => void>()
 export const bump = () => { v++; L.forEach(f => f()) }
 export const useGame = () => { useSyncExternalStore(f => { L.add(f); return () => L.delete(f) }, () => v); return S }

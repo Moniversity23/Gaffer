@@ -100,4 +100,5 @@ export interface MatchState {
   evn: number // length of the event log when this state was captured
   out: { team: 0 | 1; ref: number; st: PStats; en: number; yel: number; inj: number }[] // players who have been substituted
   gkHold: number
+  fc?: any // the ball forecast, only present inside a snapshot
 }

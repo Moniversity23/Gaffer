@@ -33,8 +33,8 @@ function ring(off: number, rad: number, n: number, out: [number, number, number,
 }
 /** sweep a (offset,height) profile round the ring */
 function sweep(profile: [number, number][], rad: number, n: number, uvScale: [number, number], skip?: (x: number, z: number, o: number) => boolean): THREE.BufferGeometry {
-  const P: number[] = [], U: number[] = [], I: number[] = [], r: [number, number, number, number][] = []; let v = 0
-  profile.forEach(([o, y], j) => { if (j) v += Math.hypot(o - profile[j - 1][0], y - profile[j - 1][1]); const L = ring(o, rad, n, r); for (let i = 0; i <= n; i++) { P.push(r[i][0], y, r[i][1]); U.push(((i / n) * L) / uvScale[0], v / uvScale[1]) } })
+  const P: number[] = [], U: number[] = [], I: number[] = [], r: [number, number, number, number][] = []; let v = 0, mid: number | undefined
+  profile.forEach(([o, y], j) => { if (j) v += Math.hypot(o - profile[j - 1][0], y - profile[j - 1][1]); const L = ring(o, rad, n, r); mid ??= Math.max(1, Math.round((L + (profile.length > 1 ? 6.2 * (profile[profile.length - 1][0] - o) * 0.5 : 0)) / uvScale[0])); for (let i = 0; i <= n; i++) { P.push(r[i][0], y, r[i][1]); U.push((i / n) * mid, v / uvScale[1]) } })
   for (let j = 0; j < profile.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if (skip && skip(P[a * 3], P[a * 3 + 2], profile[j][0])) continue; I.push(a, b, c, b, d, c) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g
 }
@@ -127,7 +127,16 @@ export class Stadium {
     const rows = tiers === 1 ? [Math.round(clamp(spec.cap / 900, 9, 22))] : tiers === 2 ? [18, Math.round(clamp((spec.cap - 21000) / 1500, 12, 24))] : [18, 14, 26]
     const corner = (x: number, z: number, o: number) => !bowl && Math.abs(x) > HL + o * 0.42 && Math.abs(z) > HW + o * 0.42
     const conc = new THREE.MeshStandardMaterial({ color: '#4a4f57', roughness: 0.95, side: THREE.DoubleSide }), dark = new THREE.MeshStandardMaterial({ color: '#1c1f25', roughness: 0.95, side: THREE.DoubleSide })
-    const seatT = canvasTex(256, 256, g => { const A = new THREE.Color(spec.seatA), B = new THREE.Color(spec.seatB), rr = makeRng(7); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const c = (Math.floor(x / 11) + Math.floor(y / 32)) % 3 === 2 ? B : A, k = 0.5 + rnd(rr) * 0.3; g.fillStyle = `rgb(${c.r * 255 * k},${c.g * 255 * k},${c.b * 255 * k})`; g.fillRect(x * 8 + 1, y * 8 + 1, 6, 5); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x * 8, y * 8 + 6, 8, 2) } }, true)
+    // the seating carries a painted crowd, so gaps between the animated supporters read as more people and not as empty plastic
+    const seatT = canvasTex(512, 512, g => {
+      const A = new THREE.Color(spec.seatA), rr = makeRng(7), SK = ['#f0c8a4', '#d9a27a', '#a8714a', '#6d4427', '#3f271a'], css = (h: string, k: number) => { const c = new THREE.Color(h).multiplyScalar(k); return '#' + c.getHexString() }
+      g.fillStyle = '#0c0e12'; g.fillRect(0, 0, 512, 512)
+      for (let y = 0; y < 20; y++) for (let x = 0; x < 32; x++) {
+        const px = x * 16, py = y * 25.6; g.fillStyle = '#' + A.clone().multiplyScalar(0.2 + rnd(rr) * 0.1).getHexString(); g.fillRect(px + 2, py + 11, 12, 12); if (rnd(rr) > spec.fill) continue
+        // drawn tall: the slope is seen from below and squashes them back to life size
+        const v = rnd(rr), k = 0.2 + rnd(rr) * 0.22, cx = px + 8 + (rnd(rr) - 0.5) * 3, cy = py + 6 + rnd(rr) * 3; g.fillStyle = v < 0.6 ? css(spec.home, k) : v < 0.74 ? css(spec.home2, k) : v < 0.86 ? css('#e8e9ec', k) : css('#2a3040', k + 0.3); g.beginPath(); g.ellipse(cx, cy + 15, 6.4, 11, 0, 0, 7); g.fill(); g.fillStyle = css(SK[Math.floor(rnd(rr) * 5)], 0.34 + rnd(rr) * 0.16); g.beginPath(); g.ellipse(cx, cy, 3, 5.4, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(12,9,8,.85)'; g.beginPath(); g.ellipse(cx, cy - 2, 3, 4.6, 0, Math.PI, 0); g.fill()
+      }
+    }, true)
     const seat = new THREE.MeshStandardMaterial({ map: seatT, roughness: 0.9, side: THREE.DoubleSide })
     let off = 8.6, y = 1.15; const seats: { off: number; y: number; row: number; tier: number }[] = []
     const prof: { o: number; y: number }[] = []
@@ -217,7 +226,7 @@ void main(){float ex=iC.y>.5?uEx.y:uEx.x;float ph=iPos.w*6.283;float up=step(iPo
 vec3 f=vec3(iN.x,0.,iN.y);vec3 rt=normalize(vec3(f.z,0.,-f.x));vec3 toC=normalize(cameraPosition-iPos.xyz);float back=step(dot(toC.xz,iN),-.12);
 float row=back>.5?0.:(up>.5?(wave>.52?2.:1.):3.);
 float bob=up*abs(sin(uT*(4.6+iPos.w)+ph))*.24+(1.-up)*sin(uT*.9+ph)*.012;
-float w=1.95*1.04,h=1.08*iC.z;vec3 p=iPos.xyz+rt*position.x*w*(back>.5?-1.:1.)+vec3(0.,position.y*h-.34+up*.16+bob,0.)-f*position.y*.10;
+float w=1.95*1.04,h=1.08*iC.z;vec3 p=iPos.xyz+rt*position.x*w*(back>.5?-1.:1.)+vec3(0.,position.y*h+.06+up*.16+bob,0.)-f*position.y*.10;
 vUv=uv;vS=vec3(iPos.w,row,ex);vC=iCol;vL=.70+.30*smoothstep(26.,2.,iPos.y)+.1*up;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader: `uniform sampler2D uMap;uniform float uDim;varying vec2 vUv;varying vec3 vC,vS;varying float vL;void main(){float sx=vUv.x*3.,ci=floor(sx);float hs=fract(sin((vS.x+ci*.317)*917.13)*4375.5);if(hs>.965)discard;float cell=floor(hs*16.);float jy=fract(hs*37.)*.10;vec2 q=vec2((cell+.03+fract(sx)*.94)/16.,(vS.y+clamp(vUv.y*1.09-jy,0.,.985)+.004)/4.);vec4 t=textureGrad(uMap,q,dFdx(vUv)*vec2(3./16.,.25),dFdy(vUv)*vec2(3./16.,.25));vec2 fw=max(abs(dFdx(vUv)),abs(dFdy(vUv)))*vec2(192.,96.);float lod=log2(max(max(fw.x,fw.y),1.));if(t.a<max(.06,.42-lod*.135))discard;float cm=fract(hs*91.);vec3 vCC=cm>.80?vec3(.75):cm>.70?vec3(.05,.06,.09):vC*(.72+cm*.5);float k=clamp((min(t.r,t.b)-t.g)*2.6,0.,1.);float l=max(t.r,t.b);vec3 c=mix(t.rgb*t.rgb*.95,vCC*(.16+l*l*1.05),k);gl_FragColor=vec4(c*uDim*vL,1.);
 #include <tonemapping_fragment>

@@ -16,6 +16,7 @@ export interface Player {
   loan: { from: number; until: number; opt: number; share: number } | null
   list: 0 | 1 | 2 // transfer-listed, loan-listed
   tr: string; want: string; role: number; joined: number; paid: number; home: number // home-grown club
+  ac?: 1 // came through your academy
   trait: number[]; log: number[] // overall at each season's end and month
 }
 export interface Staff { id: number; name: string; kind: 'coach' | 'scout' | 'physio' | 'analyst' | 'youth'; skill: number; pot: number; wage: number; until: number; nat: string; job: ScoutJob | null }

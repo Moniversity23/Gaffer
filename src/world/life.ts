@@ -88,7 +88,7 @@ export const acadCost = (w: World, k: string) => { const l = w.acad[k] ?? 0; ret
 export function buildAcad(w: World, k: string): string { const c = w.C[w.user], x = acadCost(w, k); if ((w.acad[k] ?? 0) >= 5) return 'Already at the highest level.'; if (c.cash < x) return `The club needs ${eur(x)} in the bank.`; money(w, c, 'Academies', -x); w.acad[k] = (w.acad[k] ?? 0) + 1; return '' }
 /** one youngster: potential has a long tail, so once in a while an academy finds somebody special. No nation is better or worse, only different. */
 export function prospect(w: World, club: number, grp: string, pos: Pos, lvl: number, age = 15): Player {
-  const r = w.rng, c = w.C[club], q = lvl * 1.25 + c.fac.youth * 0.75, pot = clamp(58.5 + q * 1.06 + gauss(r) * 6 + (chance(r, 0.05 + lvl * 0.008) ? range(r, 5, 12) : 0), 45, 95), p = makePlayer(w, { grp, pos, ovr: pot - range(r, 17, 28), age, club, rep: 10, pot, sq: 2 }); p.wage = 250; p.until = w.yr + 3; p.home = club; w.P[p.id] = p; return p
+  const r = w.rng, c = w.C[club], q = lvl * 1.25 + c.fac.youth * 0.75, pot = clamp(58.5 + q * 1.06 + gauss(r) * 6 + (chance(r, 0.05 + lvl * 0.008) ? range(r, 5, 12) : 0), 45, 95), p = makePlayer(w, { grp, pos, ovr: pot - range(r, 17, 28), age, club, rep: 10, pot, sq: 2 }); p.wage = 250; p.until = w.yr + 3; p.home = club; if (club === w.user) p.ac = 1; w.P[p.id] = p; return p
 }
 function academy(w: World) {
   const c = w.C[w.user], r = w.rng; if (!c) return; const ys = w.staff.filter(s => s.kind === 'youth').reduce((a, s) => Math.max(a, s.skill), 30)

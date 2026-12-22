@@ -14,7 +14,7 @@ if (q.get('cam')) v.setMode(q.get('cam') as any)
 const T = +(q.get('t') ?? 60), want = q.get('ev'); let n = 0
 while (n++ < 60 * 60 * 40) { m.step(); v.log.push(m); if (want ? m.ev.some(e => e.k === want) : n >= T * 60) break }
 for (let i = 0; i < +(q.get('after') ?? 0.5) * 60; i++) { m.step(); v.log.push(m) }
-if (q.get('sp')) v.special = { kind: q.get('sp') as any, t: 1, who: +(q.get('who') ?? 9) }
+if (q.get('sp')) v.special = { kind: q.get('sp') as any, t: 1, who: q.get('who') === 'g' ? m.ev.filter(e => e.k === (want ?? 'goal')).pop()!.p : +(q.get('who') ?? 9) }
 if (q.get('ex')) { v.stadium.excite(0, 0.8); v.stadium.flare(1); for (let i = 0; i < 40; i++) v.stadium.update(i * 0.05, 0.05, v.cam) }
 const t0 = performance.now(); v.render(v.log.time - +(q.get('back') ?? 0.4), 0.016); await new Promise(r => setTimeout(r, 600)); v.render(v.log.time - +(q.get('back') ?? 0.4), 0.016)
 console.log('draws', v.R.info.render.calls, 'tris', v.R.info.render.triangles, (performance.now() - t0).toFixed(0)); requestAnimationFrame(() => { v.render(v.log.time - +(q.get('back') ?? 0.4), 0.016); document.title = 'ready' })

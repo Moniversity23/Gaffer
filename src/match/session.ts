@@ -9,7 +9,7 @@ export type ViewMode = 'full' | 'extended' | 'key' | 'text' | 'instant'
 export const VIEWS: { k: ViewMode; name: string; note: string }[] = [{ k: 'extended', name: 'Extended highlights', note: 'Every attack in 3D, about 8 to 12 minutes' }, { k: 'key', name: 'Key moments', note: 'Goals and big chances, about 4 minutes' }, { k: 'full', name: 'Full match', note: 'Every kick in 3D. Speed it up when you like' }, { k: 'text', name: 'Tactical + text', note: 'Live 2D pitch and written commentary' }, { k: 'instant', name: 'Instant result', note: 'Plays the same engine to the end at once' }]
 export interface Feed { id: number; min: string; t: string; team: number; big: 0 | 1 | 2 }
 export interface Hud { clock: string; score: [number, number]; phase: string; replay: boolean; seeking: boolean; paused: boolean; mom: number; xg: [number, number]; tag: { i: number; x: number; y: number } | null; prog: number }
-interface Clip { from: number; to: number; rate: number; cam: any }
+interface Clip { from: number; to: number; rate: number; cam: any; hold: number }
 
 /**
  * Runs the one real simulation and decides what you see of it. Quiet spells are played at full speed off screen; when something
@@ -21,10 +21,17 @@ export class Session {
   private snaps: { t: number; s: MatchState }[] = []; private done = 0; private state: 'live' | 'seek' | 'replay' | 'break' | 'end' = 'live'; private until = 0; private acc = 0; private evAt: number[] = []
   private shown = 0; private play = 0; private clips: Clip[] = []; private pending: { at: number; f: () => void }[] = []; private lastShow = 0; private skipDead = true; private closeT = 0; private tens = 0.1; private idleT = 0
   onEvent: (e: MEvent) => void = () => {}; onBreak: () => void = () => {}; onEnd: () => void = () => {}; onSubs: () => void = () => {}
-  constructor(set: MatchSetup, public view: MatchView | null, public booth: Booth, public names: (i: number) => string) { this.m = new Match(set); this.com = new Commentator(this.m, booth) }
+  constructor(set: MatchSetup, public view: MatchView | null, public booth: Booth, public names: (i: number) => string, private from: { st: MatchState; ev: MEvent[] } | null = null) { this.m = from ? new Match(set, from.st) : new Match(set); if (from) this.m.ev.push(...from.ev); this.com = new Commentator(this.m, booth) }
   get phase() { return this.state }
   private tick() { this.m.step(); const v = this.view; if (v) v.log.push(this.m); const n = this.m.ev.length; while (this.evAt.length < n) this.evAt.push(v ? v.log.time : this.m.s.tick * DT) }
-  begin(mode: ViewMode) { this.mode = mode; this.state = 'live'; this.until = this.m.s.tick + 60 * (mode === 'key' ? 9 : mode === 'full' ? 1e9 : 26); this.com.open(); if (mode === 'text' || mode === 'instant') this.state = 'seek'; this.sync(); for (let i = 0; i < 40; i++) this.tick(); this.play = this.view ? this.view.log.time - 0.4 : 0; this.view?.cut() }
+  begin(mode: ViewMode) {
+    this.mode = mode
+    if (this.from) { this.from = null; this.flushQuiet(); if (this.m.s.phase === 'break') { this.sync(); if (this.view) { this.view.log.push(this.m); this.view.log.push(this.m); this.view.log.push(this.m); this.view.log.push(this.m) } this.halt(); return } if (this.m.s.phase === 'end') { this.finish(); return } if (mode === 'text' || mode === 'instant') this.state = 'seek'; else this.goLive(mode === 'full' ? 1e9 : 12); return }
+    this.state = 'live'; this.until = this.m.s.tick + 60 * (mode === 'key' ? 9 : mode === 'full' ? 1e9 : 26); this.com.open(); if (mode === 'text' || mode === 'instant') this.state = 'seek'; this.sync(); for (let i = 0; i < 40; i++) this.tick(); this.play = this.view ? this.view.log.time - 0.4 : 0; this.view?.cut() }
+  private flushQuiet() { const f = this.onEvent; this.onEvent = () => {}; this.flush(); this.onEvent = f }
+  note(t: string, team = -1) { this.feed.push({ id: this.fid++, min: minute(this.m.time(), this.m.s.half), t, team, big: 0 }) }
+  /** everything needed to walk back into this match later */
+  freeze() { return { st: this.m.snapshot(), ev: this.m.ev.slice() } }
   setMode(m: ViewMode) { this.mode = m; if (this.state === 'break' || this.state === 'end') return; if (m === 'full') { if (this.state === 'seek') this.goLive(1e9); this.until = 1e9 } else if (m === 'text' || m === 'instant') { this.clips = []; this.state = 'seek' } else this.until = Math.min(this.until, this.m.s.tick + 60 * 8) }
   private goLive(sec: number) { this.state = 'live'; this.until = this.m.s.tick + sec * 60; const v = this.view; if (v) { this.evAt = this.m.ev.map(() => -1); this.done = this.m.ev.length; v.log.reset(); this.sync(); for (let i = 0; i < 30; i++) this.tick(); this.play = 0.02; v.special = null; v.cut() } this.lastShow = this.m.time() }
   sync() { this.view?.lineup(this.m.s.p.map(p => p.ref)) }
@@ -47,7 +54,7 @@ export class Session {
     // trim the walking-about between restarts
     const d = M.s.dead; if (d && this.state === 'live' && !this.clips.length && d.t > 2.6 && d.min - d.t > 3.4 && d.kind !== 'penalty' && !M.s.so) { while (M.s.dead === d && d.min - d.t > 2.7) { M.step(); if (M.s.phase !== 'dead') break } this.relog() }
     if (M.s.phase === 'goal' && M.s.pt > 13 && !this.clips.length && this.closeT <= 0) { while (M.s.phase === 'goal') M.step(); while (M.s.dead && M.s.dead.min - M.s.dead.t > 2.4) M.step(); this.relog() }
-    if (this.clips.length && this.clips[0].to < v!.log.time - 0.5 && this.play > this.clips[0].to + 2.6) this.startReplay()
+    if (this.clips.length && this.clips[0].to < v!.log.time - 0.5 && this.play > this.clips[0].to + this.clips[0].hold) this.startReplay()
     else if (M.s.tick > this.until && this.mode !== 'full' && !this.clips.length && M.s.phase !== 'goal' && M.s.phase !== 'var' && !M.s.shot && !(M.s.dead && ['penalty', 'corner'].includes(M.s.dead.kind)) && !M.s.so) { this.snaps = []; this.keep(); this.state = 'seek' }
   }
   private relog() { const v = this.view, n = this.m.ev.length; this.flush(); if (!v) return; v.log.reset(); this.sync(); this.evAt = Array(n).fill(-1); for (let i = 0; i < 30; i++) this.tick(); this.play = 0.02; this.done = n; v.special = null; v.cut(); this.pending = [] }
@@ -56,7 +63,7 @@ export class Session {
   private dispatch(t: number) { while (this.done < this.m.ev.length && this.evAt[this.done] <= t + 0.02) { const e = this.m.ev[this.done++]; this.emit(e); this.react(e) } }
   private emit(e: MEvent) {
     const d = describe(e, i => this.names(i), t => this.booth.clubName[t as 0 | 1], this.m.s.tm[Math.max(0, e.team)].dir); if (d) { this.feed.push({ id: this.fid++, min: minute(e.t, this.m.s.half), t: d.t, team: e.team, big: d.big }); if (this.feed.length > 260) this.feed.shift() }
-    if (e.k === 'sub') { this.sync(); this.onSubs() } if (e.k === 'red') this.sync(); this.onEvent(e)
+    if (e.k === 'sub') { const T = this.m.set.teams[e.team]; this.feed.push({ id: this.fid++, min: minute(e.t, this.m.s.half), t: `${this.names(e.p)} replaces ${T.players[e.p2]?.name ?? ''}`, team: e.team, big: 1 }); this.sync(); this.onSubs() } if (e.k === 'red') this.sync(); this.onEvent(e)
   }
   /** what the stadium, the camera and the voices do about an event you are watching */
   private react(e: MEvent) {
@@ -77,7 +84,7 @@ export class Session {
   }
   private queueReplay(e: MEvent, n: number) {
     if (!this.view) return; const t = this.view.log.time, i = this.m.ev.lastIndexOf(e), at = this.evAt[i] > 0 ? this.evAt[i] : t, side = e.x > 0 ? 1 : -1, sh = [...this.m.ev.keys()].filter(k => k <= i && this.m.ev[k].k === 'shot').pop(), s0 = sh !== undefined && this.evAt[sh] > 0 ? this.evAt[sh] : at - 1
-    const a: Clip = { from: Math.max(0.1, s0 - 3.6), to: at + 1.1, rate: 0.62, cam: { kind: n > 1 ? 'behind' : 'low', side, t: 0 } }, b: Clip = { from: Math.max(0.1, s0 - 0.9), to: at + 0.9, rate: 0.34, cam: { kind: ['goalcam', 'low', 'reverse'][this.fid % 3], side, t: 0 } }
+    const a: Clip = { from: Math.max(0.1, s0 - 3.6), to: at + 1.1, rate: 0.62, hold: n > 1 ? 5.6 : 2.6, cam: { kind: n > 1 ? 'behind' : 'low', side, t: 0 } }, b: Clip = { from: Math.max(0.1, s0 - 0.9), to: at + 0.9, rate: 0.34, hold: 0, cam: { kind: ['goalcam', 'low', 'reverse'][this.fid % 3], side, t: 0 } }
     this.clips = n > 1 ? [a, b] : [{ ...a, from: Math.max(0.1, s0 - 1.6), rate: 0.5, cam: { kind: ['low', 'goalcam', 'high'][this.fid % 3], side, t: 0 } }]
   }
   private hold = 0

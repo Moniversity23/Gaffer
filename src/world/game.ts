@@ -7,7 +7,7 @@ import { mail, news } from './mail'
 import { aiMarket, contracts, endLoan, eur, loanOut, movePlayer, nm, wantWage } from './market'
 import { answer, intake, ord, position, prospect, weekly } from './life'
 import { at, attrs, fairWage, value } from './ratings'
-import { advanceComp, book, callups, compLabel, dateStr, eff, END_DAY, fit, fxAdd, initRanks, injure, intlBreak, intlWeek, money, nationsCup, natOrder, newSeasonComps, pickXI, played, qualify, quick, rosters, SAT, seasonName, sortTable, squad, trophy, windowOpen, winner } from './season'
+import { advanceComp, book, callups, compLabel, dateStr, eff, END_DAY, fit, fxAdd, initRanks, injure, intlBreak, intlWeek, money, nationsCup, natOrder, newSeasonComps, pickXI, played, qualify, quick, rosters, SAT, seasonName, sortTable, squad, strength, trophy, windowOpen, winner } from './season'
 import { type Club, type Comp, COUNTRY, type Fixture, NATS, type Player, type World } from './types'
 
 export interface NewCareer { name: string; nat: string; grp: string; look: number; club: number; diff: number; style: string; seed: number }
@@ -22,6 +22,9 @@ export function newCareer(o: NewCareer, pre?: World): World {
   for (const x of w.C) if (x.id !== c.id) x.mgr.lvl = clamp(x.mgr.lvl + (o.diff - 3), 1, 5)
   if (!w.comps.length) { for (const x of w.C) x.str = clubStr(w, x); newSeasonComps(w); initRanks(w) }
   c.mgr = { name: o.name, lvl: 0, rep: w.me.rep, since: w.yr, seed: o.look, grp: o.grp }
+  const ST: Record<string, Partial<Tactics>> = { possession: { passing: 0, tempo: 0, width: 2, press: 1, counter: 0 }, press: { press: 2, line: 2, tempo: 2, mentality: 1 }, counter: { counter: 1, line: 0, passing: 2, tempo: 2, press: 0 }, direct: { passing: 2, tempo: 2, focus: 1, width: 2 } }; c.tac = { ...c.tac, mentality: 0, press: 1, tempo: 1, line: 1, passing: 1, width: 1, focus: 0, counter: 0, ...ST[o.style] }
+  // start in the shape that suits both your idea and the squad you inherit
+  const FS: Record<string, string[]> = { possession: ['4-3-3', '4-2-3-1', '3-4-3'], press: ['4-3-3', '4-2-3-1', '3-4-3'], counter: ['4-4-2', '4-4-1-1', '4-2-3-1', '5-3-2'], direct: ['4-4-2', '3-5-2', '4-4-1-1'] }, sq = squad(w, c.id), sc = (f: string) => { const s = strength(w, pickXI(sq, f).xi, f); return s.att + s.def }; c.tac.formation = (FS[o.style] ?? ['4-3-3', '4-2-3-1', '4-4-2', '4-1-4-1', '3-5-2']).sort((a, b) => sc(b) - sc(a))[0]
   joinClub(w, c, true); return w
 }
 export const clubStr = (w: World, c: Club) => { const l = squad(w, c.id, 0).sort((a, b) => b.ovr - a.ovr).slice(0, 14); return l.reduce((s, p) => s + p.ovr, 0) / Math.max(1, l.length) }
@@ -139,7 +142,7 @@ export const ACH: Record<string, [string, string]> = { win1: ['Off the mark', 'W
 export function achieve(w: World): string[] {
   const m = w.me, c = w.C[w.user], out: string[] = [], A = (k: string, ok: boolean) => { if (ok && !m.ach.includes(k)) { m.ach.push(k); m.xp += 150; out.push(k) } }, ty = m.tro.filter(t => t.yr === w.yr).length
   A('win1', m.w >= 1); A('win50', m.w >= 50); A('win200', m.w >= 200); A('str8', m.best >= 8); A('league', m.tro.some(t => Object.values(NATS).some(n => n.l1 === t.c))); A('cup', m.tro.some(t => Object.values(NATS).some(n => n.cup === t.c))); A('world', m.tro.some(t => t.c === 'World Champions Cup')); A('treble', ty >= 3); A('bank', !!c && c.cash > 2.5e8); A('naija', m.tro.some(t => t.c === 'World Champions Cup' && w.C[t.club].nat === 'NGA')); A('globe', new Set(m.tro.filter(t => Object.values(NATS).some(n => n.l1 === t.c)).map(t => w.C[t.club].nat)).size >= 3); A('legend', m.rep >= 95)
-  if (c) { const S = squad(w, c.id); A('wonder', S.some(p => p.home === c.id && p.ovr >= 80)); A('acad', S.filter(p => p.home === c.id && p.st.ap >= 20).length >= 5) }
+  if (c) { const S = squad(w, c.id); A('wonder', S.some(p => p.ac && p.ovr >= 80)); A('acad', S.filter(p => p.ac && p.st.ap >= 20).length >= 5) }
   return out
 }
 
