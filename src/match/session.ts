@@ -92,7 +92,7 @@ export class Session {
   private flush() { while (this.done < this.m.ev.length) this.emit(this.m.ev[this.done++]) }
   private dispatch(t: number) { while (this.done < this.m.ev.length && this.evAt[this.done] <= t + 0.02) { const e = this.m.ev[this.done++]; this.emit(e); this.react(e) } }
   private emit(e: MEvent) {
-    const d = describe(e, i => this.names(i), t => this.booth.clubName[t as 0 | 1], this.m.s.tm[Math.max(0, e.team)].dir); if (d) { this.feed.push({ id: this.fid++, min: minute(e.t, this.m.s.half), t: d.t, team: e.team, big: d.big }); if (this.feed.length > 260) this.feed.shift() }
+    const d = describe(e, i => this.names(i), t => this.booth.clubName[t as 0 | 1], this.m.s.tm[Math.max(0, e.team)].dir); if (d) { this.feed.push({ id: this.fid++, min: minute(e.t, this.m.s.half), t: d.t, team: e.team, big: d.big }); if (this.feed.length > 260) this.feed.splice(Math.max(0, this.feed.findIndex(x => !x.big)), 1) } // the oldest small line goes, never a goal: the full-time page lists the scorers from here
     if (e.k === 'sub') { const T = this.m.set.teams[e.team]; this.feed.push({ id: this.fid++, min: minute(e.t, this.m.s.half), t: `${this.names(e.p)} replaces ${T.players[e.p2]?.name ?? ''}`, team: e.team, big: 1 }); this.sync(); this.onSubs() } if (e.k === 'red') this.sync(); this.onEvent(e)
   }
   /** what the stadium, the camera and the voices do about an event you are watching */

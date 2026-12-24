@@ -19,3 +19,7 @@ describe('sharpness', () => {
 describe('changes from the touchline', () => {
   it('never write to the tactics you set for the club', () => { const src = readFileSync('src/ui/Match.tsx', 'utf8') + readFileSync('src/match/session.ts', 'utf8'); expect(src).not.toMatch(/\.tac\s*=[^=]/); expect(src).not.toMatch(/Object\.assign\([^)]*C\[[^)]*tac/) })
 })
+
+describe('the full-time page', () => {
+  it('knows every goal, however long the commentary ran', () => { for (const seed of [40, 41, 42, 43]) { const { s } = play('instant', seed), T = s.m.s.tm, L = s.feed.filter(x => x.big && /^(GOAL!|Own goal)/.test(x.t)); expect(L.length, `seed ${seed}`).toBe(T[0].score + T[1].score); expect(s.feed.length).toBeLessThan(300) } })
+})
