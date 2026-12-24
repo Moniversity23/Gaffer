@@ -9,7 +9,7 @@ import { makeLook } from './identity'
 export interface Sitter { id: number; grp: string; age: number; h: number; w: number; num?: number }
 /** small headshot, card picture, or a chest-up picture for the front page */
 export type Shot = boolean | 'H'
-const V = 7, mem = new Map<string, string>(), wait = new Map<string, Promise<string>>(), queue: { k: string; p: Sitter; kit: Kit; ok: (s: string) => void; hi: Shot }[] = []
+const V = 8, mem = new Map<string, string>(), wait = new Map<string, Promise<string>>(), queue: { k: string; p: Sitter; kit: Kit; ok: (s: string) => void; hi: Shot }[] = []
 let R: THREE.WebGLRenderer | null = null, scene: THREE.Scene, cam: THREE.PerspectiveCamera, running = false, an: Animator, sheet: ReturnType<typeof numberSheet>, idle = 0
 export const faceKey = (p: Sitter, kit: Kit, big: Shot = false) => `${V}:${p.id}:${p.grp}:${Math.floor(p.age / 2)}:${kit.a}${kit.b}${kit.pat}${big === 'H' ? 'H' + (p.num ?? '') : big ? 'L' : ''}`
 export const cached = (k: string) => mem.get(k)

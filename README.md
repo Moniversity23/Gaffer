@@ -54,7 +54,7 @@ Every push to `main` tests the game, builds it and puts the result on the `gh-pa
 
 ## Credits
 
-- Body shapes, faces, skins and hair: [MakeHuman / MPFB](https://static.makehumancommunity.org/) and HumanForge, CC0
+- Body shapes, faces and skins: [MakeHuman / MPFB](https://static.makehumancommunity.org/) and HumanForge, CC0
 - Face detail: three heads of invented people made with [Tripo AI](https://www.tripo3d.ai/), refitted to the game's own model
 - Movement: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - Commentary voices: Kokoro-82M, Apache 2.0

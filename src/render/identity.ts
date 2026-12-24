@@ -6,13 +6,16 @@ export interface Look {
   morph: Record<string, number>
   skin: [string, string, number] // two source skins and the blend between them
   tint: [number, number, number]
+  /** his cut, by name (see hair.ts), or '' for a shaved or bald head, and how much shadow that leaves on the scalp */
   hair: string; hairCol: [number, number, number]; buzz: number
+  /** hairline pushed back 0..1, length against the usual for the cut, parting on the other side */
+  rec: number; hairLen: number; flip: boolean
   beard: number; goatee: number; stubble: number
   brow: number; eye: number
   scale: number // height relative to the base body
   sweat: number
   /** share of each scanned head (African, European, East Asian) in this face, and how strongly his own features show over it */
-  scan?: { w: [number, number, number]; own: number; crop: number; lum: [number, number, number] }
+  scan?: { w: [number, number, number]; own: number }
 }
 /** face pools: how often each ancestry blend appears in a name group. [caucasian, african, asian, tone range] — a spread, never a rule. */
 const POOL: Record<string, [number, number, number, number, number][]> = {
@@ -30,7 +33,7 @@ const POOL: Record<string, [number, number, number, number, number][]> = {
 }
 const FACE = ['nose-scale-horiz', 'nose-scale-vert', 'chin-prominent', 'chin-width', 'chin-height', 'mouth-scale-horiz', 'forehead-scale-vert', 'head-fat', 'ear-scale', 'eye-scale', 'cheek-volume'] as const
 const SHAPES = ['head-oval', 'head-round', 'head-rectangular', 'head-square', 'head-triangular', 'head-invertedtriangular', 'head-diamond']
-const HAIRC: Record<string, [number, number, number]> = { black: [0.02, 0.0145, 0.011], dark: [0.042, 0.027, 0.018], brown: [0.1, 0.055, 0.026], light: [0.23, 0.135, 0.062], blond: [0.45, 0.265, 0.12], ginger: [0.36, 0.13, 0.045], bleach: [0.66, 0.45, 0.24], grey: [0.32, 0.31, 0.3] }
+const HAIRC: Record<string, [number, number, number]> = { black: [0.025, 0.0185, 0.0145], dark: [0.042, 0.027, 0.018], brown: [0.1, 0.055, 0.026], light: [0.19, 0.115, 0.056], blond: [0.32, 0.2, 0.1], ginger: [0.27, 0.1, 0.036], bleach: [0.52, 0.38, 0.22], grey: [0.32, 0.31, 0.3] }
 // the scanned heads' own skins: average colour of each (linear light), and the tones a football world runs through
 const SCAN = ['tpA', 'tpB', 'tpC'] as const, REF = [[115, 84, 69], [153, 108, 81], [180, 134, 103]].map(c => c.map(v => (v / 255) ** 2.2))
 const TONES: [number, number, number, number][] = [[0, 202, 156, 133], [0.18, 188, 139, 113], [0.36, 171, 120, 92], [0.55, 146, 98, 72], [0.75, 112, 74, 55], [1, 76, 50, 39]]
@@ -78,14 +81,19 @@ export function makeLook(id: number, group: string, age: number, height: number,
   }
   if (age > 30 && AG[5] < 0.16) { hair = ''; buzz = 0.15 }
   let col = HAIRC[hc]; if (age > 35 && AG[6] < 0.4) col = HAIRC.grey
-  col = [col[0] * range(r, 0.8, 1.2), col[1] * range(r, 0.8, 1.2), col[2] * range(r, 0.8, 1.2)]
+  { const L = range(r, 0.8, 1.2), g = range(r, 0.94, 1.03), b = range(r, 0.88, 1.08); col = [col[0] * L, col[1] * L * g, col[2] * L * b] }
   // some sculpts and wigs never look like a footballer: tame the extremes, swap the fringes and plaits for barbershop cuts
   m['forehead-scale-vert-decr'] = Math.max(0.55, m['forehead-scale-vert-decr'] ?? 0)
   for (const [q, top] of [['eyebrows-trans-forward', 0.22], ['forehead-scale-vert-incr', 0], ['forehead-nubian-incr', 0.25], ['eyebrows-trans-up', 0.45], ['eyebrows-trans-down', 0.5], ['head-triangular', 0.35], ['eye-height2-decr', 0.4], ['eyebrows-angle-up', 0.35]] as const) if (m[q] > top) m[q] = top
-  if (hair === 'short03') hair = AG[7] < 0.45 ? 'side' : AG[7] < 0.75 ? 'short04' : 'short01'
-  else if (hair === 'braid') { hair = AG[7] < 0.5 ? 'afro' : ''; buzz = 1 }
-  else if (hair === 'short02' && (as > 0.5 || AG[7] < 0.5)) hair = AG[7] < 0.35 ? 'side' : AG[7] < 0.7 ? 'short04' : 'short01'
-  if (hair === 'short01' || (curly && hair === 'bun')) { hair = AG[7] < 0.4 && !curly ? 'side' : ''; buzz = 1 } // reads as a cap on the scanned heads
+  // the cut itself: its own dice, so restyling the league never changes a face
+  const cr = makeRng(hash(id, 5099, 3)), bald = hair === '' && buzz < 0.3
+  if (bald) hair = ''
+  else if (curly || (af > 0.3 && rnd(cr) < 0.6)) hair = wpick(cr, [['fade', 4], ['waves', 1.8], ['buzz', 1.4], ['curls', 2.4], ['afro', 0.9], ['twists', 1.3], ['rows', 0.5]])
+  else if (as > 0.5) hair = wpick(cr, [['crop', 2.6], ['part', 2.4], ['messy', 2.2], ['quiff', 1.2], ['buzz', 0.7], ['fade', 0.7], ['slick', 0.4]])
+  else hair = wpick(cr, [['crop', 2.6], ['part', 2.4], ['quiff', 2.1], ['messy', 1.4], ['slick', 0.9], ['buzz', 1.5], ['fade', tone > 0.28 ? 1.2 : 0.4], ['curls', 0.8]])
+  if (age > 32 && (hair === 'messy' || hair === 'curls')) hair = AG[7] < 0.5 ? 'crop' : 'buzz'
+  buzz = bald ? 0.3 : 1
+  const rec = bald ? 1 : clamp(range(cr, 0, 0.35) + clamp((age - 27) / 10, 0, 1) * AG[7] * 0.8, 0, 1), hairLen = range(cr, 0.85, 1.15), flip = rnd(cr) < 0.4
   const can = clamp((age - 17) / 5, 0, 1), k = rnd(r)
   const beard = k < 0.24 ? range(r, 0.55, 1) * can : 0, goatee = k > 0.24 && k < 0.38 ? range(r, 0.5, 0.95) * can : 0, stubble = range(r, 0, as > 0.5 ? 0.18 : 0.42) * can
   // his scanned face: mostly his own ancestry, pushed about so no two men come out the same
@@ -94,5 +102,5 @@ export function makeLook(id: number, group: string, age: number, height: number,
   const want = toneAt(tone), have = [0, 1, 2].map(c => REF[p1][c] * (1 - sm) + REF[p2][c] * sm)
   skin = [SCAN[p1], SCAN[p2], sm]
   const jit = [range(sr, 0.97, 1.05), 1, range(sr, 0.94, 1.05)], lum = range(sr, 0.93, 1.07); for (let c = 0; c < 3; c++) tint[c] = (want[c] / have[c]) * jit[c] * lum
-  return { morph: m, scan: { w, own: 0.6, crop: hair ? -0.007 : buzz > 0.5 ? range(sr, 0.001, 0.0085) : 0, lum: [0, 1, 2].map(c => have[c] * tint[c]) as [number, number, number] }, skin, tint, hair, hairCol: col, buzz, beard, goatee, stubble, brow: [1, 2, 4, 4, 12, 10, 10, 8, 1, 10, 11, 12][Math.floor(rnd(r) * 12)], eye: tone > 0.34 || as > 0.5 ? (rnd(r) < 0.8 ? 0 : 1) : wpick(r, [[0, 4], [1, 2.4], [2, 2], [3, 0.8], [4, 1], [5, 1]]), scale: height / 178.5, sweat: 0 }
+  return { morph: m, scan: { w, own: 0.6 }, skin, tint, hair, hairCol: col, buzz, rec, hairLen, flip, beard, goatee, stubble, brow: [1, 2, 4, 4, 12, 10, 10, 8, 1, 10, 11, 12][Math.floor(rnd(r) * 12)], eye: tone > 0.34 || as > 0.5 ? (rnd(r) < 0.8 ? 0 : 1) : wpick(r, [[0, 4], [1, 2.4], [2, 2], [3, 0.8], [4, 1], [5, 1]]), scale: height / 178.5, sweat: 0 }
 }
