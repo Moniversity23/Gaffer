@@ -48,7 +48,7 @@ const cache = new Map<string, Promise<THREE.Texture>>()
 export function tex(name: string, srgb = true, ext = 'webp'): Promise<THREE.Texture> {
   const k = name + ext
   let p = cache.get(k)
-  if (!p) { p = new THREE.TextureLoader().loadAsync(base() + 'assets/tex/' + name + '.' + ext).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.flipY = true; return t }); cache.set(k, p) }
+  if (!p) { p = new THREE.TextureLoader().loadAsync(base() + 'assets/tex/' + name + '.' + ext).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.flipY = true; return t }); cache.set(k, p) }
   return p
 }
 let pk: Promise<Pack> | null = null

@@ -4,14 +4,14 @@ import { clamp, lerp } from '../core/math'
 import { tex } from './assets'
 
 export interface StadiumSpec { seed: number; cap: number; home: string; home2: string; away: string; name: string; fill: number; seatA: string; seatB: string; wet: number }
-export interface Quality { crowd: number; shadows: 0 | 1 | 2; px: number; aa: boolean; glow: boolean; hi: boolean }
+export interface Quality { crowd: number; shadows: 0 | 1 | 2; /** picture resolution: the lowest, the first and the highest number of drawn pixels per screen point */ px: [number, number, number]; map: number; aa: boolean; glow: boolean; hi: boolean }
 export const QUALITY: Record<string, Quality> = {
-  saver: { crowd: 6500, shadows: 0, px: 1, aa: false, glow: false, hi: false },
-  balanced: { crowd: 17500, shadows: 1, px: 1.5, aa: true, glow: true, hi: false },
-  ultra: { crowd: 26000, shadows: 2, px: 2, aa: true, glow: true, hi: true },
+  saver: { crowd: 6500, shadows: 0, px: [0.75, 1.15, 1.35], map: 0, aa: false, glow: false, hi: false },
+  balanced: { crowd: 17500, shadows: 1, px: [0.9, 1.75, 2.6], map: 1536, aa: true, glow: true, hi: false },
+  ultra: { crowd: 26000, shadows: 2, px: [1, 2.25, 3], map: 2048, aa: true, glow: true, hi: true },
 }
 const HL = 52.5, HW = 34
-const canvasTex = (w: number, h: number, f: (g: CanvasRenderingContext2D) => void, rep = false) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t }
+const canvasTex = (w: number, h: number, f: (g: CanvasRenderingContext2D) => void, rep = false) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t }
 
 /** Rounded-rectangle ring at a given offset from the touchlines. t in 0..1, starting at the middle of the near side (+z). */
 function ring(off: number, rad: number, n: number, out: [number, number, number, number][]) {

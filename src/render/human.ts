@@ -122,7 +122,7 @@ export function numberSheet(list: { num: number; name: string }[], color: string
     g.fillText(nm, x, y + 26)
     g.font = '800 150px "Barlow Condensed", Arial Narrow, Arial, sans-serif'; g.lineWidth = 9; g.strokeText(String(p.num), x, y + 124); g.fillText(String(p.num), x, y + 124)
   })
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter
   return { tex: t, cols, rows }
 }
 export interface BodyMatOpts { look: Look; kit: Kit; sheet: NumberSheet; cell: number; hi?: boolean; gk?: boolean; boots?: string; skinA: THREE.Texture; skinB: THREE.Texture; mask: THREE.Texture; capt?: boolean }

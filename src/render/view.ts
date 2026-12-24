@@ -4,6 +4,7 @@ import { Animator, idleActor, type Actor } from './anim'
 import { FrameLog, NA, newSample } from './frames'
 import { type Human, type Kit, makeHuman, numberSheet } from './human'
 import type { Look } from './identity'
+import { Sharp } from './sharp'
 import { QUALITY, type Quality, Stadium, type StadiumSpec } from './stadium'
 import { angDiff, clamp, lerp, smooth } from '../core/math'
 
@@ -37,14 +38,14 @@ export class MatchView {
   }
   async build(s: ViewSetup, progress: (p: number, t: string) => void) {
     this.setup = s; const q = (this.q = QUALITY[s.quality] ?? QUALITY.balanced)
-    this.R.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.px)); this.R.shadowMap.enabled = q.shadows > 0; this.R.shadowMap.type = THREE.PCFShadowMap
+    const dpr = window.devicePixelRatio || 1; this.sharp = new Sharp(Math.min(dpr, q.px[0]), Math.min(dpr, q.px[2]), Math.min(dpr, q.px[1]), s.quality === 'saver' ? 0.042 : undefined); this.R.setPixelRatio(this.sharp.px); this.R.shadowMap.enabled = q.shadows > 0; this.R.shadowMap.type = THREE.PCFShadowMap
     progress(0.05, 'Opening the turnstiles')
     const pk = await loadPack(); this.an = new Animator(pk); await (document as any).fonts?.ready
     this.stadium = new Stadium(s.stadium, q); this.scene.add(this.stadium.group); progress(0.3, 'Filling the stands')
     this.scene.add(new THREE.HemisphereLight('#c4d4ff', '#2c4424', 1.05))
     this.sun = new THREE.DirectionalLight('#fff8ee', 2.5); this.scene.add(this.sun, this.sun.target)
     const f = new THREE.DirectionalLight('#dbe7ff', 1.35); f.position.set(46, 40, 44); this.scene.add(f); const g = new THREE.DirectionalLight('#cfdcff', 0.8); g.position.set(-50, 36, 40); this.scene.add(g)
-    if (q.shadows) { const c = this.sun.shadow; this.sun.castShadow = true; c.mapSize.set(q.shadows > 1 ? 2048 : 1024, q.shadows > 1 ? 2048 : 1024); const o = c.camera; o.left = -26; o.right = 26; o.top = 24; o.bottom = -24; o.near = 10; o.far = 130; c.bias = -0.0008; c.normalBias = 0.03; c.intensity = 0.72 }
+    if (q.shadows) { const c = this.sun.shadow; this.sun.castShadow = true; c.mapSize.set(q.map, q.map); const o = c.camera; o.left = -26; o.right = 26; o.top = 24; o.bottom = -24; o.near = 10; o.far = 130; c.bias = -0.0008; c.normalBias = 0.03; c.intensity = 0.72 }
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.112, 24, 16), ballMat()); this.ball.castShadow = true; this.scene.add(this.ball)
     // soft contact + the pale crossed shadows floodlights throw
     const bt = document.createElement('canvas'); bt.width = bt.height = 64; const x = bt.getContext('2d')!, a = x.createRadialGradient(32, 32, 0, 32, 32, 32); a.addColorStop(0, 'rgba(0,0,0,1)'); a.addColorStop(0.45, 'rgba(0,0,0,.5)'); a.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = a; x.fillRect(0, 0, 64, 64)
@@ -64,17 +65,19 @@ export class MatchView {
     refs.forEach((r, i) => { const k = (i < 11 ? '0:' : '1:') + r; if (this.vis[i] === k) return; const old = this.men[i]; if (old) this.scene.remove(old.group); const h = this.spare.get(k) ?? null; this.men[i] = h; this.vis[i] = k; if (h) this.scene.add(h.group); const c = this.setup.cast[i < 11 ? 0 : 1][r]; if (c) { this.actor[i].foot = c.foot; this.actor[i].id = i } })
   }
   resize() { const c = this.canvas, w = c.clientWidth || 1, h = c.clientHeight || 1; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix() }
-  /** drop or raise the drawing resolution while the match runs */
-  private px = 1
-  setScale(k: number) { this.px = clamp(k, 0.5, 1); this.R.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.px) * this.px); this.resize() }
-  get scale() { return this.px }
+  /** drop or raise the drawing resolution while the match runs; dt is how long the last frame really took */
+  private sharp: Sharp | null = null; private cutNow = false
+  pace(dt: number) { const p = this.sharp?.frame(dt, this.cutNow) ?? 0; this.cutNow = false; if (p) { this.R.setPixelRatio(p); this.resize() } }
+  get px() { return this.sharp?.px ?? 1 }
+  /** seconds of football in one real second, so the camera and the players' turning keep up when you watch fast */
+  rate = 1
   private fresh = true; private orbit = 0
-  cut() { this.snap = true; this.fresh = true }
+  cut() { this.snap = true; this.fresh = true; this.cutNow = true }
   setMode(m: CamMode) { this.mode = m; this.special = null; this.snap = true }
 
   /** draw the match as it was at log time t */
   render(t: number, dt: number) {
-    const L = this.log; if (L.n < 3) return; this.wall += dt; const b = this.b; L.ball(t, b)
+    const L = this.log; if (L.n < 3) return; this.wall += dt; const b = this.b; L.ball(t, b); const gd = dt * Math.max(1, this.rate)
     this.ball.position.set(b[0], b[1], b[2]); this.ball.quaternion.set(b[3], b[4], b[5], b[6]); const goal = b[8] > 0.5
     this.camera(t, dt)
     const H = this.canvas.height, k = 1.8 / (2 * Math.tan((this.cam.fov * Math.PI) / 360)), mt = new THREE.Matrix4(), fr = new THREE.Frustum().setFromProjectionMatrix(mt.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)), sph = new THREE.Sphere(new THREE.Vector3(), 1.6)
@@ -85,7 +88,7 @@ export class MatchView {
       const a = this.actor[i], dx = b[0] - s.x, dz = b[2] - s.z
       // at a run the hips follow the feet, whatever the eyes are doing: nobody sprints sideways
       const sp = Math.hypot(s.vx, s.vz), yt = sp > 2.2 && (!s.act || s.act === 'touch') ? s.yaw + angDiff(s.yaw, Math.atan2(s.vz, s.vx)) * smooth(2.2, 3.3, sp) : s.yaw
-      const y0 = this.yawS[i], yd = angDiff(y0, yt); this.yawS[i] = this.fresh ? yt : y0 + clamp(yd * Math.min(1, dt * 14), -11 * dt, 11 * dt)
+      const y0 = this.yawS[i], yd = angDiff(y0, yt); this.yawS[i] = this.fresh ? yt : y0 + clamp(yd * Math.min(1, gd * 14), -11 * gd, 11 * gd)
       const yaw = this.yawS[i], c = Math.cos(yaw), sn = Math.sin(yaw)
       h.group.position.set(s.x, 0, s.z); h.group.rotation.y = Math.PI / 2 - yaw
       sph.center.set(s.x, 0.9, s.z); const seen = fr.intersectsSphere(sph); h.group.visible = seen || this.q.shadows > 0
@@ -95,7 +98,7 @@ export class MatchView {
         a.fwd = s.vx * c + s.vz * sn; a.side = s.vx * sn - s.vz * c; a.phase = s.phase; a.act = s.act; a.at = s.at; a.ad = s.ad; a.ax = s.ax; a.ay = s.ay; a.az = s.az; a.lean = s.lean; a.pitch = s.pitch; a.tired = 1 - s.en; a.time = t; a.gk = i === 0 || i === 11
         if (s.act === 'dive') a.ax = s.ax * -(Math.sin(yaw + Math.PI / 2) > 0 ? 1 : -1) // world side → his own side
         const look = -angDiff(yaw, Math.atan2(dz, dx)), dist = Math.hypot(dx, dz)
-        const want = Math.abs(look) < 1.9 && i !== b[7] ? clamp(look, -1.2, 1.2) : 0; a.look += (want - a.look) * Math.min(1, dt * 7); const up = clamp(Math.atan2(b[1] - 1.6, Math.max(1.2, dist)), -0.55, 0.6); a.lookUp += (up - a.lookUp) * Math.min(1, dt * 7)
+        const want = Math.abs(look) < 1.9 && i !== b[7] ? clamp(look, -1.2, 1.2) : 0; a.look += (want - a.look) * Math.min(1, gd * 7); const up = clamp(Math.atan2(b[1] - 1.6, Math.max(1.2, dist)), -0.55, 0.6); a.lookUp += (up - a.lookUp) * Math.min(1, gd * 7)
         a.mood = goal && Math.hypot(s.vx, s.vz) > 3 ? 1 : 0
         this.an.pose(a, h.body.joints, h.mats); h.commit()
       }
@@ -115,10 +118,10 @@ export class MatchView {
     // lead the play slightly, the way a camera operator does
     const lead = new Float32Array(9); this.log.ball(Math.min(this.log.time - 0.05, t + 0.3), lead); const lx = clamp((lead[0] - b[0]) * 1.4, -7, 7)
     switch (mode) {
-      case 'tactical': P.set(bx * 0.72, tall ? 60 : 52, 46); T.set(bx * 0.78, 0, bz * 0.16 + 3); hf = tall ? 40 : 58; k = 1.6; kp = 1.3; break
-      case 'sideline': P.set(bx - 7, 2.6, 36.8); T.set(bx + lx, 1.1, bz * 0.75); hf = tall ? 34 : 44; k = 3; kp = 2; break
-      case 'goal': { const s = bx >= 0 ? 1 : -1; P.set(s * 68, 11.5, 0); T.set(s * 24 + bx * 0.35, 0, bz * 0.6); hf = tall ? 34 : 54; k = 2; kp = 1.4; break }
-      case 'ball': P.set(b[0] - 7.5, 3.6 + b[1] * 0.4, b[2] + 8.5); T.set(b[0] + lx * 0.3, 0.9 + b[1] * 0.5, b[2]); hf = tall ? 34 : 48; k = 6; kp = 3.4; break
+      case 'tactical': P.set(bx * 0.72, tall ? 60 : 52, 46); T.set(bx * 0.78, 0, bz * 0.16 + 3); hf = tall ? 37 : 53.5; k = 1.6; kp = 1.3; break
+      case 'sideline': P.set(bx - 7, 2.6, 36.8); T.set(bx + lx, 1.1, bz * 0.75); hf = tall ? 31 : 40; k = 3; kp = 2; break
+      case 'goal': { const s = bx >= 0 ? 1 : -1; P.set(s * 68, 11.5, 0); T.set(s * 24 + bx * 0.35, 0, bz * 0.6); hf = tall ? 31 : 49.5; k = 2; kp = 1.4; break }
+      case 'ball': P.set(b[0] - 7.5, 3.6 + b[1] * 0.4, b[2] + 8.5); T.set(b[0] + lx * 0.3, 0.9 + b[1] * 0.5, b[2]); hf = tall ? 31.5 : 44; k = 6; kp = 3.4; break
       case 'player': { const o = b[7] >= 0 ? b[7] : this.lastOwner, s = this.samp[o] ?? this.samp[9]; if (b[7] >= 0) this.lastOwner = b[7]; const c = Math.cos(s.yaw), n = Math.sin(s.yaw); P.set(s.x - c * 4.6, 2.35, s.z - n * 4.6); T.set(s.x + c * 6, 1.1, s.z + n * 6); hf = tall ? 42 : 66; k = 4; kp = 3; break }
       case 'special': {
         const S = this.special!; S.t += dt; const w = S.who !== undefined ? this.samp[S.who] : null, sd = S.side ?? (bx >= 0 ? 1 : -1); if (w) this.log.actor(t, S.who!, w)
@@ -134,11 +137,11 @@ export class MatchView {
       }
       default: { // broadcast: a gantry on the halfway line that slides a little and pans a lot
         const near = smooth(-34, 34, bz), wide = clamp(Math.hypot(lead[0] - b[0], lead[2] - b[2]) * 0.5, 0, 3.5)
-        P.set(bx * 0.66, tall ? 13.2 + near * 2.4 : 16.5, (tall ? 47 : 58) + near * 2.5); T.set(lerp(bx, bx * 0.97, 0.5) + lx, 0.3, bz * (tall ? 0.86 : 0.62) - (tall ? 1.5 : 1)); hf = (tall ? 21.5 + near * 11 : 37 + near * 6) + wide + this.zoom; k = 2.3; kp = 1.7
+        P.set(bx * 0.66, tall ? 13.2 + near * 2.4 : 16.5, (tall ? 47 : 58) + near * 2.5); T.set(lerp(bx, bx * 0.97, 0.5) + lx, 0.3, bz * (tall ? 0.86 : 0.62) - (tall ? 1.5 : 1)); hf = (tall ? 18.8 + near * 9.8 : 32.5 + near * 5.4) + wide + this.zoom; k = 2.3; kp = 1.7
       }
     }
     if (this.snap) { this.pos.copy(P); this.tgt.copy(T); this.fov = hf; this.snap = false }
-    const a = 1 - Math.exp(-k * dt), c = 1 - Math.exp(-kp * dt); this.tgt.lerp(T, a); this.pos.lerp(P, c); this.fov += (hf - this.fov) * (1 - Math.exp(-1.4 * dt))
+    const gd = dt * Math.max(1, this.rate), a = 1 - Math.exp(-k * gd), c = 1 - Math.exp(-kp * gd); this.tgt.lerp(T, a); this.pos.lerp(P, c); this.fov += (hf - this.fov) * (1 - Math.exp(-1.4 * dt))
     // aim above centre when a panel covers the bottom of the screen
     const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / asp); this.cam.fov = clamp((vf * 180) / Math.PI, 8, 82); this.cam.position.copy(this.pos); this.cam.lookAt(this.tgt)
     if (this.lift && !this.special) this.cam.rotateX(-Math.tan(vf / 2) * this.lift * 0.9)
