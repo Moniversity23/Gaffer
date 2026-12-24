@@ -8,23 +8,23 @@ import { aiMarket, contracts, endLoan, eur, loanOut, movePlayer, nm, wantWage } 
 import { answer, intake, ord, position, prospect, weekly } from './life'
 import { at, attrs, fairWage, value } from './ratings'
 import { advanceComp, book, callups, compLabel, dateStr, eff, END_DAY, fit, fxAdd, initRanks, injure, intlBreak, intlWeek, money, nationsCup, natOrder, newSeasonComps, pickXI, played, qualify, quick, rosters, SAT, seasonName, sortTable, squad, strength, trophy, windowOpen, winner } from './season'
+import { BOTTOM, type OwnClub, ownClub } from './own'
 import { type Club, type Comp, COUNTRY, type Fixture, NATS, type Player, type World } from './types'
 
-export interface NewCareer { name: string; nat: string; grp: string; look: number; club: number; diff: number; style: string; seed: number }
+export interface NewCareer { name: string; nat: string; grp: string; look: number; club: number; diff: number; style: string; seed: number; age?: number; shape?: string; own?: OwnClub }
 export const DIFF = ['Sunday League', 'Challenger', 'Professional', 'World Class', 'Legendary']
 export const DIFF_NOTE = ['Opposing managers rarely adapt and the board is patient.', 'Opponents make basic changes during games.', 'Opponents read your tactics and rotate. The fair test.', 'Rivals recruit harder and prepare for you specifically.', 'Every elite club is run by an elite coach. Same players, same rules, no mercy.']
 
 export function newCareer(o: NewCareer, pre?: World): World {
-  const w = pre ?? makeWorld(o.seed); w.user = o.club
-  const c = w.C[o.club]
-  w.me = { name: o.name, nat: o.nat, grp: o.grp, seed: o.look, age: 38, rep: clamp(Math.round(c.rep * 0.55), 8, 60), xp: 0, style: o.style, career: [], tro: [], w: 0, d: 0, l: 0, gf: 0, ga: 0, ach: [], diff: o.diff, sacked: 0, start: w.yr, streak: 0, best: 0 }
+  const w = pre ?? makeWorld(o.seed), c = o.own ? ownClub(w, o.own) : w.C[o.club]; w.user = c.id
+  w.me = { name: o.name, nat: o.nat, grp: o.grp, seed: o.look, age: o.age ?? 38, rep: clamp(Math.round(c.rep * 0.55), 8, 60), xp: 0, style: o.style, career: [], tro: [], w: 0, d: 0, l: 0, gf: 0, ga: 0, ach: [], diff: o.diff, sacked: 0, start: w.yr, streak: 0, best: 0 }
   // difficulty is who is in the other dugout, never what is on the team sheet
   for (const x of w.C) if (x.id !== c.id) x.mgr.lvl = clamp(x.mgr.lvl + (o.diff - 3), 1, 5)
   if (!w.comps.length) { for (const x of w.C) x.str = clubStr(w, x); newSeasonComps(w); initRanks(w) }
   c.mgr = { name: o.name, lvl: 0, rep: w.me.rep, since: w.yr, seed: o.look, grp: o.grp }
   const ST: Record<string, Partial<Tactics>> = { possession: { passing: 0, tempo: 0, width: 2, press: 1, counter: 0 }, press: { press: 2, line: 2, tempo: 2, mentality: 1 }, counter: { counter: 1, line: 0, passing: 2, tempo: 2, press: 0 }, direct: { passing: 2, tempo: 2, focus: 1, width: 2 } }; c.tac = { ...c.tac, mentality: 0, press: 1, tempo: 1, line: 1, passing: 1, width: 1, focus: 0, counter: 0, ...ST[o.style] }
   // start in the shape that suits both your idea and the squad you inherit
-  const FS: Record<string, string[]> = { possession: ['4-3-3', '4-2-3-1', '3-4-3'], press: ['4-3-3', '4-2-3-1', '3-4-3'], counter: ['4-4-2', '4-4-1-1', '4-2-3-1', '5-3-2'], direct: ['4-4-2', '3-5-2', '4-4-1-1'] }, sq = squad(w, c.id), sc = (f: string) => { const s = strength(w, pickXI(sq, f).xi, f); return s.att + s.def }; c.tac.formation = (FS[o.style] ?? ['4-3-3', '4-2-3-1', '4-4-2', '4-1-4-1', '3-5-2']).sort((a, b) => sc(b) - sc(a))[0]
+  const FS: Record<string, string[]> = { possession: ['4-3-3', '4-2-3-1', '3-4-3'], press: ['4-3-3', '4-2-3-1', '3-4-3'], counter: ['4-4-2', '4-4-1-1', '4-2-3-1', '5-3-2'], direct: ['4-4-2', '3-5-2', '4-4-1-1'] }, sq = squad(w, c.id), sc = (f: string) => { const s = strength(w, pickXI(sq, f).xi, f); return s.att + s.def }; c.tac.formation = (FS[o.style] ?? ['4-3-3', '4-2-3-1', '4-4-2', '4-1-4-1', '3-5-2']).sort((a, b) => sc(b) - sc(a))[0]; if (o.shape && FORMATIONS[o.shape]) c.tac.formation = o.shape
   joinClub(w, c, true); return w
 }
 export const clubStr = (w: World, c: Club) => { const l = squad(w, c.id, 0).sort((a, b) => b.ovr - a.ovr).slice(0, 14); return l.reduce((s, p) => s + p.ovr, 0) / Math.max(1, l.length) }
@@ -34,6 +34,7 @@ function joinClub(w: World, c: Club, first: boolean) {
   w.acad = first ? { home: clamp(Math.round(c.fac.youth / 3), 1, 4), waf: 0, sam: 0, eur: 0, eas: 0 } : { ...w.acad, home: Math.max(1, Math.round(c.fac.youth / 3)) }
   c.board = 62; c.tac = { ...c.tac, formation: c.tac.formation }; const s = pickXI(squad(w, c.id), c.tac.formation); c.xi = s.xi; c.bench = s.bench
   if (first) { for (let i = 0; i < 3; i++) { const wk = 1 + i, o = pick(r, w.C.filter(x => x.id !== c.id && Math.abs(x.rep - c.rep) < 22)); let f = w.comps.find(x => x.k === 'friendly'); if (!f) { f = { id: w.comps.length, k: 'friendly', name: 'Friendly', nat: '', tier: 0, teams: [], rounds: [], table: [], groups: [], cur: 0, alive: [], winner: -1, days: [], prize: 0 }; w.comps.push(f) } fxAdd(w, f.id, i, SAT(wk), i % 2 ? o.id : c.id, i % 2 ? c.id : o.id) } }
+  if (first && c.own) { mail(w, 'board', `${c.name} is born`, `This is your club, and there is not much of it yet: ${c.cap.toLocaleString()} seats at ${c.ground}, ${eur(c.cash)} in the bank and the weakest squad in the ${NATS[c.nat].l2}, the lowest division in the game. Nobody expects more than ${c.aim}${ord(c.aim)} place. The top three go up to the ${NATS[BOTTOM].l1}, and the best clubs there play in the World Champions Cup. The road is open.`, { from: 'Supporters', club: c.id }); return }
   mail(w, 'board', `Welcome to ${c.name}`, `We have ${eur(c.budget)} for transfers and a wage budget of ${eur(c.wageCap)} a week. The board expects to finish around ${c.aim}${ord(c.aim)} in the ${c.tier === 1 ? NATS[c.nat].l1 : NATS[c.nat].l2}. ${c.rep > 80 ? 'Anything less than trophies will be a disappointment.' : c.rep > 60 ? 'A cup run would please everybody.' : 'Keep us up, bring some young players through, and the rest will follow.'}`, { from: 'Chairman', club: c.id })
 }
 export function pool(w: World) { const c = w.C[w.user]; w.staffPool = []; for (const k of ['coach', 'scout', 'physio', 'analyst', 'youth'] as const) for (let i = 0; i < 4; i++) w.staffPool.push(makeStaff(w.rng, w.mid++, k, 34 + c.rep * 0.45 + rnd(w.rng) * 22, c.nat, w.yr)) }

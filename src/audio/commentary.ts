@@ -23,7 +23,7 @@ export class Commentator {
         const lines: (string | null | string[])[] = og ? [this.pick('goal')] : Math.random() < 0.55 && e.p >= 0 ? [this.nm(e.p), this.pick('goal_n')] : [this.pick('goal')]
         this.say(9, 2, ...lines); if (e.k === 'goal?') return
         if (late && Math.abs(a - b) <= 1) this.say(8, 5, this.pick('goal_late')); else if (a === b) this.say(8, 5, this.pick('goal_equal')); else if (e.team === 1 - this.b.home && Math.random() < 0.5) this.say(7, 5, this.pick('goal_away'))
-        this.say(6, 9, this.pick('goal_colour', 'C')); this.say(6, 12, 'lines:score_intro_1', this.score(), Math.random() < 0.6 && a !== b ? ['lines:to_club_0', this.b.club[a > b ? 0 : 1]] : null); break
+        this.say(6, 9, this.pick('goal_colour', 'C')); this.say(6, 12, 'lines:score_intro_1', this.score(), Math.random() < 0.6 && a !== b && this.b.club[a > b ? 0 : 1] ? ['lines:to_club_0', this.b.club[a > b ? 0 : 1]] : null); break
       }
       case 'shot': if (e.v > 0.25) this.say(6, 0.7, this.nm(e.p), this.pick('chance_n')); else this.say(5, 0.7, this.nm(e.p), this.pick('shot_n')); break
       case 'save': this.say(7, 1.4, e.v > 0.08 ? this.pickN('save', e.v > 0.14 ? [0, 1, 2, 3] : [2, 4, 5]) : this.pickN('save', [4, 5])); if (e.v > 0.15) C('save', 0.55); break
@@ -64,7 +64,7 @@ export class Commentator {
     if (min > 20 && Math.abs(A.st.xg - B.st.xg) < 0.3 && A.score === B.score && once('even' + key, () => this.say(2, 3, this.pick('stats_even', 'C')))) return
     if (s.tm.some(t => t.tac.press === 2) && min > 10 && once('press' + key, () => this.say(2, 3, this.pick('tac_press', 'C')))) return
     if (min > 66 && s.p.filter(p => p.on && p.slot).reduce((a, p) => a + p.en, 0) / 20 < 0.62 && once('tired', () => this.say(2, 3, this.pick('tired', 'C')))) return
-    if (this.quiet > 9) { this.quiet = 4; const o = s.owner; if (o >= 0) { const x = Math.abs(s.ball.x * s.tm[s.p[o].team].dir) > 18; this.say(1, 1, x ? this.pick('attack') : Math.random() < 0.5 ? ['lines:to_club_2', this.b.club[s.p[o].team]] : this.nm(o)) } }
+    if (this.quiet > 9) { this.quiet = 4; const o = s.owner; if (o >= 0) { const x = Math.abs(s.ball.x * s.tm[s.p[o].team].dir) > 18; this.say(1, 1, x ? this.pick('attack') : Math.random() < 0.5 && this.b.club[s.p[o].team] ? ['lines:to_club_2', this.b.club[s.p[o].team]] : this.nm(o)) } }
   }
   open() { this.say(6, 8, 'lines:kickoff_' + Math.floor(Math.random() * 2)); this.say(5, 9, this.pick('kickoff', 'C')) }
 }

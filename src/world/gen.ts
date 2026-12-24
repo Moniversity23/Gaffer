@@ -37,8 +37,8 @@ export function traits(p: Player, r: RngState): number[] {
   return t.slice(0, 4)
 }
 const COLS = [['#c8102e', '#ffffff', '#ffffff'], ['#0b3d91', '#ffffff', '#f2c230'], ['#111418', '#ffffff', '#d4af37'], ['#0a7a3b', '#ffffff', '#ffffff'], ['#6cabdd', '#ffffff', '#1c2c5b'], ['#f2b705', '#1d1d1b', '#1d1d1b'], ['#7a1f3d', '#7fc4e8', '#7fc4e8'], ['#ffffff', '#1b2a5c', '#1b2a5c'], ['#ff6a13', '#111418', '#111418'], ['#4b2e83', '#ffffff', '#c9b6ff'], ['#e4002b', '#111418', '#111418'], ['#00665e', '#f4e7c5', '#f4e7c5'], ['#1f4ed8', '#e4002b', '#ffffff'], ['#2e7d32', '#f2c230', '#111418'], ['#8c1d18', '#f4c430', '#f4c430'], ['#ffffff', '#c8102e', '#c8102e'], ['#14213d', '#fca311', '#fca311'], ['#007a87', '#ffffff', '#ffffff']]
-const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255 }
-const dist = (a: string, b: string) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)) }
+export const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255 }
+export const dist = (a: string, b: string) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)) }
 export const clash = (a: Club, b: Club) => dist(a.kit.a, b.kit.a) < 130
 const first = ['Andrea', 'Carlos', 'David', 'Erik', 'Frank', 'George', 'Hassan', 'Ivan', 'Jorge', 'Kenneth', 'Laurent', 'Miguel', 'Nuno', 'Owen', 'Patrick', 'Ralf', 'Simon', 'Tomas', 'Uwe', 'Victor', 'Walter', 'Samson', 'Emeka', 'Sunday']
 export function makeManager(r: RngState, nat: Nat, rep: number, yr: number) { const g = weighted(r, NATS[nat].grps, x => x[1])[0]; return { name: pick(r, first) + ' ' + pick(r, NAMES[g].last), lvl: clamp(Math.round(1 + (rep / 100) * 4.6 + gauss(r) * 0.5), 1, 5), rep: clamp(rep + gauss(r) * 6, 5, 99), since: yr, seed: hash(r.s, 3), grp: g } }
@@ -49,7 +49,7 @@ export function styleTactics(r: RngState, lvl: number): Tactics {
   if (lvl <= 2 && t.press === 2) t.press = 1
   t.corners = int(r, 0, 2); t.freekicks = int(r, 0, 2); return t
 }
-const code = (n: string) => { const w = n.normalize('NFD').replace(/[^A-Za-z ]/g, '').toUpperCase().split(' ').filter(x => !['DE', 'DO', 'DU', 'LA', 'DI'].includes(x)); return (w.length > 1 ? w[0].slice(0, 2) + w[w.length - 1][0] : w[0].slice(0, 3)).padEnd(3, 'X') }
+export const code = (n: string) => { const w = n.normalize('NFD').replace(/[^A-Za-z ]/g, '').toUpperCase().split(' ').filter(x => !['DE', 'DO', 'DU', 'LA', 'DI'].includes(x)); return (w.length > 1 ? w[0].slice(0, 2) + w[w.length - 1][0] : w[0].slice(0, 3)).padEnd(3, 'X') }
 export function makeStaff(r: RngState, id: number, kind: Staff['kind'], skill: number, nat: Nat, yr: number): Staff { const g = weighted(r, NATS[nat].grps, x => x[1])[0], s = clamp(Math.round(skill + gauss(r) * 9), 20, 96); return { id, name: pick(r, first) + ' ' + pick(r, NAMES[g].last), kind, skill: s, pot: clamp(Math.round(s + gauss(r) * 10), 15, 97), wage: Math.round((500 * Math.exp((s - 40) * 0.052)) / 50) * 50, until: yr + int(r, 1, 3), nat: PASS[g][0][0], job: null } }
 
 export function makeWorld(seed: number, yr = 2026): World {

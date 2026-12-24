@@ -30,6 +30,7 @@ export interface Club {
   fin: { wk: number[][]; season: Record<string, number>; last: Record<string, number> } // ledger by category
   hon: { yr: number; c: string }[]; ticket: number; build: { k: string; day: number } | null; debt: number
   tk?: { cap: number; pen: number; fk: number; cor: number } // your chosen captain and set-piece takers, by player id
+  crest?: [number, number]; own?: 1 // badge shape and pattern picked by hand, and the mark of a club you founded
 }
 export interface Fixture { id: number; c: number; r: number; day: number; h: number; a: number; hs: number; as: number; done: 0 | 1; ko: 0 | 1; n: 0 | 1; ph: number; pa: number; g: number }
 export interface Row { t: number; p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number }
