@@ -54,9 +54,12 @@ export function inForm(w: World): { p: Player; av: number; n: number } | null {
 // ───────── one small challenge a day, by the clock on your phone; works offline ─────────
 export interface Daily { d: string; k: string; at: number; done: 0 | 1 }
 export const DAILY_XP = 50
+/** this season's finished matches as [for, against, result], friendlies too: a new career opens with three of them */
+const mine = (w: World) => myFx(w).filter(f => f.done).map(f => { const h = f.h === w.user, g = h ? f.hs : f.as, a = h ? f.as : f.hs, pens = f.ph !== undefined && f.pa !== undefined ? (h ? f.ph - f.pa : f.pa - f.ph) : 0; return [g, a, Math.sign(g - a || pens)] as const })
+const wins = (w: World) => mine(w).filter(m => m[2] > 0).length
 const KIND: Record<string, { t: string; n: number; has: (w: World) => number }> = {
-  win: { t: 'Win a match', n: 1, has: w => w.me.w }, two: { t: 'Win 2 matches', n: 2, has: w => w.me.w }, goals: { t: 'Score 4 goals', n: 4, has: w => w.me.gf }, play: { t: 'Play 3 matches', n: 3, has: w => w.me.w + w.me.d + w.me.l },
-  clean: { t: 'Keep a clean sheet', n: 1, has: w => myFx(w).filter(f => f.done && (f.h === w.user ? f.as : f.hs) === 0).length }, points: { t: 'Go unbeaten in 2 matches', n: 2, has: w => w.me.w + w.me.d },
+  win: { t: 'Win a match', n: 1, has: wins }, two: { t: 'Win 2 matches', n: 2, has: wins }, goals: { t: 'Score 4 goals', n: 4, has: w => mine(w).reduce((s, m) => s + m[0], 0) }, play: { t: 'Play 3 matches', n: 3, has: w => mine(w).length },
+  clean: { t: 'Keep a clean sheet', n: 1, has: w => mine(w).filter(m => m[1] === 0).length }, points: { t: 'Go unbeaten in 2 matches', n: 2, has: w => mine(w).filter(m => m[2] >= 0).length },
 }
 const day = (t: Date) => `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`
 /** starts today's challenge if there is none, and pays out when it is met. Returns what was won, once. */
