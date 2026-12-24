@@ -9,7 +9,7 @@ Every match is a real simulation: 22 players and a ball with spin, drag and boun
 - **Online:** https://moniversity23.github.io/Gaffer/ (see *Publishing* if this shows a 404)
 - **On your computer:** `npm install`, then `npm run dev`
 
-On Android, open the link in Chrome and choose *Install app*. On iPhone, use Safari's *Add to Home Screen*. The first visit downloads about 11 MB, then the game no longer needs the network.
+On Android, open the link in Chrome and choose *Install app*. On iPhone, use Safari's *Add to Home Screen*. The first visit downloads about 13 MB, then the game no longer needs the network.
 
 ## What is in it
 
@@ -17,6 +17,7 @@ On Android, open the link in Chrome and choose *Install app*. On iPhone, use Saf
 - **Commentary.** Two recorded voices that name players and clubs and only talk about what is in the event log.
 - **Players.** About 7,300 people with 36 attributes. Each has one face, used on the pitch, on his card and in every list.
 - **Career.** 256 clubs in 8 countries, two divisions each, cups, two continental competitions, a Nations Cup, transfers, loans, clauses, agents, rival bids, scouting with incomplete information, five regional academies, training, finances, buildings, staff, a board that can sack you, job offers, awards and a Hall of Fame.
+- **Home page.** Your star players in a floodlit ground, the next match with your chance to win and a tip on the opponent, board objectives, manager level, a daily challenge, squad cards, academy and scouting.
 - **Difficulty.** Harder levels give you better opposing coaches. They never touch a player's ability.
 - **Saves.** Automatic, after every change and when you leave the app, including halfway through a match. Export a career to a file in Settings.
 
@@ -54,6 +55,7 @@ Every push to `main` tests the game, builds it and puts the result on the `gh-pa
 ## Credits
 
 - Body shapes, faces, skins and hair: [MakeHuman / MPFB](https://static.makehumancommunity.org/) and HumanForge, CC0
+- Face detail: three heads of invented people made with [Tripo AI](https://www.tripo3d.ai/), refitted to the game's own model
 - Movement: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - Commentary voices: Kokoro-82M, Apache 2.0
-- Typeface: Barlow, SIL Open Font License
+- Typefaces: Barlow and Kaushan Script, SIL Open Font License

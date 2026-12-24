@@ -11,6 +11,8 @@ export interface Look {
   brow: number; eye: number
   scale: number // height relative to the base body
   sweat: number
+  /** share of each scanned head (African, European, East Asian) in this face, and how strongly his own features show over it */
+  scan?: { w: [number, number, number]; own: number; crop: number; lum: [number, number, number] }
 }
 /** face pools: how often each ancestry blend appears in a name group. [caucasian, african, asian, tone range] — a spread, never a rule. */
 const POOL: Record<string, [number, number, number, number, number][]> = {
@@ -28,7 +30,11 @@ const POOL: Record<string, [number, number, number, number, number][]> = {
 }
 const FACE = ['nose-scale-horiz', 'nose-scale-vert', 'chin-prominent', 'chin-width', 'chin-height', 'mouth-scale-horiz', 'forehead-scale-vert', 'head-fat', 'ear-scale', 'eye-scale', 'cheek-volume'] as const
 const SHAPES = ['head-oval', 'head-round', 'head-rectangular', 'head-square', 'head-triangular', 'head-invertedtriangular', 'head-diamond']
-const HAIRC: Record<string, [number, number, number]> = { black: [0.022, 0.018, 0.016], dark: [0.045, 0.03, 0.022], brown: [0.11, 0.066, 0.038], light: [0.24, 0.155, 0.085], blond: [0.46, 0.33, 0.17], ginger: [0.36, 0.13, 0.045], bleach: [0.72, 0.6, 0.36], grey: [0.32, 0.31, 0.3] }
+const HAIRC: Record<string, [number, number, number]> = { black: [0.02, 0.0145, 0.011], dark: [0.042, 0.027, 0.018], brown: [0.1, 0.055, 0.026], light: [0.23, 0.135, 0.062], blond: [0.45, 0.265, 0.12], ginger: [0.36, 0.13, 0.045], bleach: [0.66, 0.45, 0.24], grey: [0.32, 0.31, 0.3] }
+// the scanned heads' own skins: average colour of each (linear light), and the tones a football world runs through
+const SCAN = ['tpA', 'tpB', 'tpC'] as const, REF = [[115, 84, 69], [153, 108, 81], [180, 134, 103]].map(c => c.map(v => (v / 255) ** 2.2))
+const TONES: [number, number, number, number][] = [[0, 202, 156, 133], [0.18, 188, 139, 113], [0.36, 171, 120, 92], [0.55, 146, 98, 72], [0.75, 112, 74, 55], [1, 76, 50, 39]]
+function toneAt(t: number): number[] { let i = 0; while (i < TONES.length - 2 && t > TONES[i + 1][0]) i++; const a = TONES[i], b = TONES[i + 1], k = clamp((t - a[0]) / (b[0] - a[0]), 0, 1); return [1, 2, 3].map(c => ((a[c] + (b[c] - a[c]) * k) / 255) ** 2.2) }
 const wpick = <T,>(r: RngState, a: [T, number][]): T => { let s = 0; for (const x of a) s += x[1]; let v = rnd(r) * s; for (const x of a) { v -= x[1]; if (v <= 0) return x[0] } return a[a.length - 1][0] }
 const bell = (r: RngState) => (rnd(r) + rnd(r) + rnd(r)) / 1.5 - 1 // -1..1, centred
 
@@ -44,7 +50,7 @@ export function makeLook(id: number, group: string, age: number, height: number,
   one('nose-hump-incr', 0.35, 0.2, 0.8); one('nose-curve-concave', 0.2, 0.2, 0.7); one(rnd(r) < 0.5 ? 'nose-point-up' : 'nose-point-down', 0.6, 0.1, 0.6); one('nose-volume-incr', 0.3, 0.1, 0.6); one('nose-scale-depth-incr', 0.4, 0.1, 0.6); one('nose-nostrils-width-incr', 0.35, 0.1, 0.7)
   one('chin-bones-incr', 0.45, 0.2, 0.9); one('chin-cleft-incr', 0.2, 0.3, 1); one('cheek-bones-incr', 0.5, 0.2, 0.9); one('cheek-inner-decr', 0.4, 0.2, 0.8)
   one(rnd(r) < 0.55 ? 'mouth-upperlip-volume-incr' : 'mouth-upperlip-volume-decr', 0.6, 0.1, 0.7); one(rnd(r) < 0.55 ? 'mouth-lowerlip-volume-incr' : 'mouth-lowerlip-volume-decr', 0.6, 0.1, 0.6)
-  one(rnd(r) < 0.5 ? 'mouth-trans-up' : 'mouth-trans-down', 0.6, 0.1, 0.5); one('mouth-angles-up', 0.4, 0.1, 0.5)
+  one(rnd(r) < 0.5 ? 'mouth-trans-up' : 'mouth-trans-down', 0.6, 0.1, 0.5); one('mouth-angles-up', 0.4, 0.1, 0.5); m['mouth-angles-up'] = Math.max(0.22, m['mouth-angles-up'] ?? 0)
   one(rnd(r) < 0.6 ? 'eyebrows-trans-down' : 'eyebrows-trans-up', 0.7, 0.1, 0.8); one('eyebrows-angle-up', 0.3, 0.1, 0.7); one('eyebrows-trans-forward', 0.4, 0.2, 0.9)
   one(rnd(r) < 0.5 ? 'eye-trans-in' : 'eye-trans-out', 0.6, 0.1, 0.6); one('eye-height2-decr', 0.5, 0.1, 0.8); one(rnd(r) < 0.5 ? 'eye-corner2-up' : 'eye-corner2-down', 0.6, 0.1, 0.8)
   one('forehead-nubian-incr', 0.25, 0.1, 0.6); one('forehead-temple-decr', 0.3, 0.1, 0.7); one('ear-wing-incr', 0.35, 0.1, 0.7); one('head-scale-depth-incr', 0.3, 0.1, 0.5); one('head-scale-horiz-decr', 0.4, 0.1, 0.5)
@@ -64,16 +70,29 @@ export function makeLook(id: number, group: string, age: number, height: number,
   if (curly) {
     hc = wpick(r, [['black', 9], ['dark', 1.4], ['bleach', 0.55]])
     hair = wpick(r, [['', 7.4], ['afro', 1.7], ['short01', 0.5], ['braid', 0.45], ['bun', 0.35]]); buzz = hair === '' ? (rnd(r) < 0.13 ? 0.12 : range(r, 0.8, 1)) : 1
-  } else if (as > 0.55) { hc = wpick(r, [['black', 9], ['dark', 1.5], ['light', 0.5]]); hair = wpick(r, [['short02', 2.6], ['short03', 2], ['side', 2.6], ['short01', 1.4], ['short04', 1], ['', 0.5]]); buzz = hair === '' ? 0.85 : 0.5 }
+  } else if (as > 0.55) { hc = wpick(r, [['black', 9], ['dark', 1.5], ['light', 0.5]]); hair = wpick(r, [['short02', 2.6], ['short03', 2], ['side', 2.6], ['short01', 1.4], ['short04', 1], ['', 3]]); buzz = hair === '' ? 0.95 : 0.7 }
   else {
     const n = group === 'nor' || group === 'nld' ? 2.6 : group === 'sla' || group === 'ger' || group === 'eng' ? 1.3 : 0.35
     hc = tone > 0.28 ? wpick(r, [['black', 5], ['dark', 4], ['brown', 1]]) : wpick(r, [['dark', 3.6], ['brown', 4], ['light', 1.6 * n], ['blond', 1.1 * n], ['ginger', group === 'eng' ? 0.55 : 0.12], ['black', 1.5]])
-    hair = wpick(r, [['short02', 2.6], ['short03', 1.9], ['short04', 1.7], ['side', 2.7], ['short01', 2], ['', 2.3], ['bun', 0.4], ['pony', 0.2]]); buzz = hair === '' ? (age > 29 && AG[3] < 0.45 ? 0.1 : 0.55 + AG[4] * 0.35) : 0.45
+    hair = wpick(r, [['short02', 2.6], ['short03', 1.9], ['short04', 1.7], ['side', 2.7], ['short01', 1.4], ['', 4], ['bun', 0.4], ['pony', 0.2]]); buzz = hair === '' ? (age > 29 && AG[3] < 0.45 ? 0.1 : 0.8 + AG[4] * 0.2) : 0.7
   }
   if (age > 30 && AG[5] < 0.16) { hair = ''; buzz = 0.15 }
   let col = HAIRC[hc]; if (age > 35 && AG[6] < 0.4) col = HAIRC.grey
   col = [col[0] * range(r, 0.8, 1.2), col[1] * range(r, 0.8, 1.2), col[2] * range(r, 0.8, 1.2)]
+  // some sculpts and wigs never look like a footballer: tame the extremes, swap the fringes and plaits for barbershop cuts
+  m['forehead-scale-vert-decr'] = Math.max(0.55, m['forehead-scale-vert-decr'] ?? 0)
+  for (const [q, top] of [['eyebrows-trans-forward', 0.22], ['forehead-scale-vert-incr', 0], ['forehead-nubian-incr', 0.25], ['eyebrows-trans-up', 0.45], ['eyebrows-trans-down', 0.5], ['head-triangular', 0.35], ['eye-height2-decr', 0.4], ['eyebrows-angle-up', 0.35]] as const) if (m[q] > top) m[q] = top
+  if (hair === 'short03') hair = AG[7] < 0.45 ? 'side' : AG[7] < 0.75 ? 'short04' : 'short01'
+  else if (hair === 'braid') { hair = AG[7] < 0.5 ? 'afro' : ''; buzz = 1 }
+  else if (hair === 'short02' && (as > 0.5 || AG[7] < 0.5)) hair = AG[7] < 0.35 ? 'side' : AG[7] < 0.7 ? 'short04' : 'short01'
+  if (hair === 'short01' || (curly && hair === 'bun')) { hair = AG[7] < 0.4 && !curly ? 'side' : ''; buzz = 1 } // reads as a cap on the scanned heads
   const can = clamp((age - 17) / 5, 0, 1), k = rnd(r)
   const beard = k < 0.24 ? range(r, 0.55, 1) * can : 0, goatee = k > 0.24 && k < 0.38 ? range(r, 0.5, 0.95) * can : 0, stubble = range(r, 0, as > 0.5 ? 0.18 : 0.42) * can
-  return { morph: m, skin, tint, hair, hairCol: col, buzz, beard, goatee, stubble, brow: 1 + Math.floor(rnd(r) * 12), eye: tone > 0.34 || as > 0.5 ? (rnd(r) < 0.8 ? 0 : 1) : wpick(r, [[0, 4], [1, 2.4], [2, 2], [3, 0.8], [4, 1], [5, 1]]), scale: height / 178.5, sweat: 0 }
+  // his scanned face: mostly his own ancestry, pushed about so no two men come out the same
+  const sr = makeRng(hash(id, 4241, 9)), raw = [af, 1 - af - as, as].map(v => Math.max(0, v) ** 1.3), S = [0, 1, 2].map(i => raw[i] + bell(sr) * 0.24 + 0.04), sum = S[0] + S[1] + S[2]
+  const w = S.map(v => v / sum) as [number, number, number], ord = [0, 1, 2].sort((a, b) => S[b] - S[a]), p1 = ord[0], p2 = ord[1], sm = clamp(S[p2] / (S[p1] + Math.max(0, S[p2])), 0, 0.5)
+  const want = toneAt(tone), have = [0, 1, 2].map(c => REF[p1][c] * (1 - sm) + REF[p2][c] * sm)
+  skin = [SCAN[p1], SCAN[p2], sm]
+  const jit = [range(sr, 0.97, 1.05), 1, range(sr, 0.94, 1.05)], lum = range(sr, 0.93, 1.07); for (let c = 0; c < 3; c++) tint[c] = (want[c] / have[c]) * jit[c] * lum
+  return { morph: m, scan: { w, own: 0.6, crop: hair ? -0.007 : buzz > 0.5 ? range(sr, 0.001, 0.0085) : 0, lum: [0, 1, 2].map(c => have[c] * tint[c]) as [number, number, number] }, skin, tint, hair, hairCol: col, buzz, beard, goatee, stubble, brow: [1, 2, 4, 4, 12, 10, 10, 8, 1, 10, 11, 12][Math.floor(rnd(r) * 12)], eye: tone > 0.34 || as > 0.5 ? (rnd(r) < 0.8 ? 0 : 1) : wpick(r, [[0, 4], [1, 2.4], [2, 2], [3, 0.8], [4, 1], [5, 1]]), scale: height / 178.5, sweat: 0 }
 }

@@ -17,12 +17,14 @@ export class Pack {
   shared!: { uv: THREE.BufferAttribute; pid: THREE.BufferAttribute; ao: THREE.BufferAttribute; rest: THREE.BufferAttribute; si: THREE.BufferAttribute; sw: THREE.BufferAttribute }
   index!: THREE.BufferAttribute[]
   clips: Record<string, Clip> = {}
+  /** scanned heads refitted onto this mesh: which vertices, how firmly each follows, and the offsets from the base head */
+  heads: { id: Uint16Array; w: Uint8Array; d: Int16Array[]; h: Uint8Array[]; s: number } | null = null
   i16 = (s: [number, number]) => new Int16Array(this.b, this.o + s[0], s[1])
   u16 = (s: [number, number]) => new Uint16Array(this.b, this.o + s[0], s[1])
   u8 = (s: [number, number]) => new Uint8Array(this.b, this.o + s[0], s[1])
   i8 = (s: [number, number]) => new Int8Array(this.b, this.o + s[0], s[1])
   async load() {
-    const [a, m] = await Promise.all([bin('assets/human.bin'), bin('assets/moves.bin')])
+    const [a, m] = await Promise.all([bin('assets/human.bin'), bin('assets/moves.bin'), bin('assets/heads.bin').then(b => { const [, k, c] = new Uint32Array(b, 0, 4), o = 16 + c * 2 + (c & 1) * 2; this.heads = { id: new Uint16Array(b, 16, c), d: Array.from({ length: k }, (_, i) => new Int16Array(b, o + i * c * 6, c * 3)), w: new Uint8Array(b, o + k * c * 6, c), h: Array.from({ length: k }, (_, i) => new Uint8Array(b, o + k * c * 6 + c * (1 + i), c)), s: 0.12 / 32767 } }).catch(() => {})])
     const u = unpack<PackHead>(a); this.b = a; this.h = u.h; this.o = u.o
     const H = this.h, p = this.i16(H.sec.pos); this.pos = Float32Array.from(p, v => v / 16384)
     this.pid = this.u8(H.sec.pid); this.weld = this.u16(H.sec.weld); this.lod = H.lod.map(l => this.u16(l))
@@ -30,6 +32,10 @@ export class Pack {
       uv: new THREE.BufferAttribute(this.u16(H.sec.uv), 2, true), pid: new THREE.BufferAttribute(Float32Array.from(this.pid), 1), ao: new THREE.BufferAttribute(this.u8(H.sec.ao), 1, true),
       rest: new THREE.BufferAttribute(this.pos, 3), si: new THREE.BufferAttribute(this.u8(H.sec.wi), 4), sw: new THREE.BufferAttribute(this.u8(H.sec.ww), 4, true),
     }
+    // the waistband belongs to the hips: thighs lift the legs of the shorts, never the part under the shirt
+    const S0 = (p: number) => { const t = Math.min(1, Math.max(0, (p - 0.79) / 0.1)); return t * t * (3 - 2 * t) }, wi = (this.shared.si.array as Uint8Array).slice(), ww = (this.shared.sw.array as Uint8Array).slice()
+    for (let i = 0; i < H.n; i++) { if (this.pid[i] !== 2) continue; const k = S0(this.pos[i * 3 + 1]); if (k <= 0) continue; let far = 0; for (let q = 0; q < 4; q++) { ww[i * 4 + q] = Math.round(ww[i * 4 + q] * (1 - k)); if (ww[i * 4 + q] < ww[i * 4 + far]) far = q } let hip = [0, 1, 2, 3].find(q => wi[i * 4 + q] === 0); if (hip === undefined) { hip = far; wi[i * 4 + hip] = 0; ww[i * 4 + hip] = 0 } let sum = 0; for (let q = 0; q < 4; q++) if (q !== hip) sum += ww[i * 4 + q]; ww[i * 4 + hip] = 255 - sum }
+    this.shared.si = new THREE.BufferAttribute(wi, 4); this.shared.sw = new THREE.BufferAttribute(ww, 4, true)
     this.index = this.lod.map(l => new THREE.BufferAttribute(l, 1))
     const v = unpack<Record<string, any>>(m), d = new Int16Array(m, v.o), nb = H.bones.length
     for (const k in v.h) { const c = v.h[k]; this.clips[k] = { n: c.n, T: c.T, v: c.v, loop: c.loop, c: c.c, q: Float32Array.from(d.subarray(c.q, c.q + c.n * nb * 4), x => x / 32767), h: Float32Array.from(d.subarray(c.h, c.h + c.n * 3), x => x / 8192) } }

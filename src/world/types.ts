@@ -47,6 +47,7 @@ export interface World {
   intl: { yr: number; name: string; win: string; run: string }[]; ntr: Record<string, number>; coef: Record<string, number>; offers: { club: number; day: number }[]; summer: 0 | 1; over: 0 | 1; rel: Record<string, number>
   prefs: { quality: string; view: string; vol: number; com: number; crowd: number; len: number }; past: { yr: number; c: string; w: number; r: number; top: string }[]
   sold: { pid: number; from: number; to: number; pct: number }[]; tseen: Record<string, number>
+  daily?: { d: string; k: string; at: number; done: 0 | 1 } // today's challenge
 }
 export const NATS: Record<Nat, { name: string; flag: string; grps: [string, number][]; lv: [number, number]; tv: number; l1: string; l2: string; cup: string }> = {
   ENG: { name: 'England', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', grps: [['eng', 46], ['fra', 8], ['spa', 7], ['por', 7], ['nga', 4], ['waf', 5], ['nld', 5], ['ger', 3], ['nor', 4], ['ita', 2], ['sla', 3], ['jpn', 2], ['kor', 1], ['ara', 2]], lv: [77, 67], tv: 1, l1: 'Premier Division', l2: 'Championship Division', cup: 'English Crown Cup' },

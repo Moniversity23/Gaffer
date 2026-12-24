@@ -14,6 +14,7 @@ export interface Actor {
   lean: number; pitch: number
   foot: 0 | 1
   tired: number; gk: boolean; time: number; mood: number // 1 = running to celebrate
+  stand?: 1 | 3 // posing for a picture: hands on hips, relaxed
 }
 const NB = 22
 const Q = new Float32Array(NB * 4), H = new Float32Array(3), A = new Float32Array(NB * 4), AH = new Float32Array(3)
@@ -163,6 +164,8 @@ export class Animator {
       case 'touch': headUp -= 0.18; break
     }
     if (a.tired > 0.45 && !a.act && v < 1.2) { const k = smooth(0.45, 0.7, a.tired) * (1 - smooth(0.6, 1.2, v)) * (a.id % 2 ? 1 : 0.4); pit += 0.42 * k; this.arms(J, [0.28, -0.8, 0.5], [-0.12, -0.92, 0.3], k); headUp += 0.2 * k }
+    if (a.stand === 1) this.arms(J, [0.62, -0.76, -0.2], [-0.5, -0.62, 0.36], 1)
+    else if (a.stand === 3) this.arms(J, [0.2, -0.97, 0.02], [0.04, -0.96, 0.24], 0.85)
     // ── forward kinematics ──
     const par = this.pk.h.par
     for (let b = 0; b < NB; b++) {

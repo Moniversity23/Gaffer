@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { commit, go, toast, useGame, W } from '../state/store'
+import { commit, go, toast, useGame, useSub, W } from '../state/store'
 import { ACH, DIFF } from '../world/game'
 import { facCost, ord, position, startBuild } from '../world/life'
 import { eur } from '../world/market'
@@ -40,7 +39,7 @@ export function Career() {
 }
 export const Cup = ({ off }: { off?: boolean }) => <svg width="26" height="26" viewBox="0 0 24 24" fill={off ? '#465063' : '#f2c14e'} aria-hidden="true"><path d="M6 3h12v3h3v3c0 2.500-1.700 4.300-4 4.800A6 6 0 0 1 13 17v2h4v2H7v-2h4v-2a6 6 0 0 1-4-3.200C4.700 13.300 3 11.500 3 9V6h3z" /></svg>
 export function Club() {
-  useGame(); const w = W(), c = w.C[w.user], [t, T] = useState('car'); return <><Seg v={t} set={T} o={[['car', 'Career'], ['fin', 'Finances'], ['fac', 'Facilities'], ['staff', 'Staff'], ['info', 'Club']]} />{t === 'fin' ? <Money /> : t === 'fac' ? <Build /> : t === 'staff' ? <People /> : t === 'car' ? <Career /> : <ClubPage id={c.id} />}</>
+  useGame(); const w = W(), c = w.C[w.user], [t, T] = useSub('club', 'car'); return <><Seg v={t} set={T} o={[['car', 'Career'], ['fin', 'Finances'], ['fac', 'Facilities'], ['staff', 'Staff'], ['info', 'Club']]} />{t === 'fin' ? <Money /> : t === 'fac' ? <Build /> : t === 'staff' ? <People /> : t === 'car' ? <Career /> : <ClubPage id={c.id} />}</>
 }
 export function ClubPage({ id }: { id: number }) {
   useGame(); const w = W(), c = w.C[id], S = squad(w, id).filter(p => p.sq !== 2).sort((a, b) => b.ovr - a.ovr), L = myFx(w, id), n = L.findIndex(f => !f.done), lg = NATS[c.nat]
