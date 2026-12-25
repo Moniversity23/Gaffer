@@ -15,6 +15,7 @@ async function walk(f, L) {
     long = []; let ok = true
     if (s[0] === '~') { const e = [D.scrollingElement, ...D.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(W.getComputedStyle(e).overflowY) && seen(e)).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0] ?? D.scrollingElement; e.scrollTop += +s.slice(1) }
     else if (s[0] === '=') await nap(+s.slice(1))
+    else if (s[0] === '+') { const e = [...D.querySelectorAll('input:not([type=range]):not([type=color]):not([type=file])')].filter(x => seen(x) && !x.value)[0]; if (e) { Object.getOwnPropertyDescriptor(W.HTMLInputElement.prototype, 'value').set.call(e, s.slice(1).trim()); e.dispatchEvent(new W.Event('input', { bubbles: true })) } else ok = false }
     else { let e = null; for (let i = 0; i < 40 && !e; i++) { e = /^[.#[]/.test(s) ? [...D.querySelectorAll(s)].find(seen) : [...D.querySelectorAll('button,a,[role=button],input,select')].filter(seen).reverse().find(b => (b.textContent.trim().startsWith(s) || (b.getAttribute('aria-label') || '').startsWith(s))); if (!e) await nap(150) } if (e) e.click(); else ok = false }
     await nap(s[0] === '=' ? 0 : 450); out.push(`${s}${ok ? '' : ' MISSING'} ${long.length ? Math.max(...long) + 'ms' : '-'}`)
   }

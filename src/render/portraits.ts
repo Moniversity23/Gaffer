@@ -15,7 +15,7 @@ const nap = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 export const faceKey = (p: Sitter, kit: Kit, big: Shot = false) => `${V}:${p.id}:${p.grp}:${Math.floor(p.age / 2)}:${kit.a}${kit.b}${kit.pat}${big === 'H' ? 'H' + (p.num ?? '') : big ? 'L' : ''}`
 export const cached = (k: string) => mem.get(k)
 export function portrait(p: Sitter, kit: Kit, big: Shot = false): Promise<string> {
-  const k = faceKey(p, kit, big), m = mem.get(k); if (m) return Promise.resolve(m); want.set(k, (want.get(k) ?? 0) + 1); const w = wait.get(k); if (w) return w
+  const k = faceKey(p, kit, big), m = mem.get(k); if (m) return Promise.resolve(m); want.set(k, (want.get(k) ?? 0) + 1); const w = wait.get(k); if (w) { const j = queue.find(x => x.k === k); if (j && j.at < 0) j.at = ++page0 * 1e4; return w }
   const q = (async () => { try { const b = await get<Blob>('faces', k); if (b) { const u = URL.createObjectURL(b); mem.set(k, u); return u } } catch { /* no cache, just draw it */ } return new Promise<string>(ok => { const n = performance.now(); if (n - last > 350) page0++; last = n; queue.push({ k, p, kit, ok, shot: big, at: page0 * 1e4 + (big === 'H' ? 5e3 : 0) - (queue.length % 4e3) }); void run() }) })()
   wait.set(k, q); void q.finally(() => { wait.delete(k); want.delete(k) }); return q
 }
@@ -43,7 +43,7 @@ async function run() {
   if (running || held) return; if (fails > 2) { while (queue.length) queue.pop()!.ok(''); return } running = true; clearTimeout(idle)
   try {
     while (queue.length && !held) {
-      const j = next(); if (!want.get(j.k)) { j.ok(''); continue }
+      const j = next(); if (!want.get(j.k) || (page && j.at < 0)) { j.ok(''); continue }
       const t0 = performance.now(); let b: Blob | null = null
       try { b = await shoot(j) } catch (e) { if (e === STOP) { if (held) { queue.push(j); break } j.ok(''); continue } j.ok(''); throw e }
       const u = b ? URL.createObjectURL(b) : ''; if (u) { mem.set(j.k, u); put('faces', j.k, b).catch(() => {}) } j.ok(u)

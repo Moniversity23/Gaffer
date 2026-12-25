@@ -1,11 +1,12 @@
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { prep } from '../render/portraits'
 import { commit, go, S, setTab, toast, useGame, W } from '../state/store'
 import { act, comp, myFx, nextFx, today } from '../world/game'
 import { ord, position } from '../world/life'
 import { aims, inForm, level, odds, points, tip } from '../world/progress'
 import { compLabel, dateStr, sortTable, squad } from '../world/season'
 import type { Msg, Player } from '../world/types'
-import { Bar, Crest, Face, Form, HeroShot, Ic, Mini, PFace, PRow, Seg, sheet, Sheet } from './bits'
+import { Bar, Crest, Face, Form, HeroShot, Ic, kitOf, Mini, PFace, PRow, Seg, sheet, Sheet } from './bits'
 import { Level, Money, Tiles } from './Shell'
 
 export function MsgView({ m }: { m: Msg }) {
@@ -52,6 +53,8 @@ export function Home({ play }: { play: () => void }) {
   useGame(); const w = W(), c = w.C[w.user], m = w.me, lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, T = sortTable(lg.table), pos = position(w, c), i0 = Math.max(0, Math.min(T.length - 5, pos - 3)), S0 = squad(w, c.id), out = S0.filter(p => p.inj > 0 || p.susp > 0), key = S0.filter(p => p.sq !== 2).sort((a, b) => b.ovr - a.ovr)
   const L = points(w), mine = T.find(r => r.t === c.id)!, total = (lg.teams.length - 1) * 2, star = inForm(w), who: Player | undefined = star?.p ?? key[0], stars = star ? Math.max(1, Math.min(5, Math.round((star.av - 5.4) * 1.7))) : 0, kids = S0.filter(p => p.sq === 2).sort((a, b) => b.pot - a.pot).slice(0, 3)
   const hero = key.filter(p => p.pos !== 'GK' && p.inj <= 0).slice(0, 3), news = (w.news.find(n => n.c === c.id && n.k !== 'result') ?? w.news.find(n => n.k !== 'result') ?? w.news[0]) as N | undefined, sc = w.staff.filter(s => s.kind === 'scout'), busy = sc.filter(s => s.job).length, act0 = w.msg.filter(x => (x.act && !x.act.done) || !x.read), last = myFx(w).filter(x => x.done).slice(-1)[0], A = aims(w), lv = level(m.xp), nA = Object.values(w.acad).filter(x => x > 0).length
+  // while you read this page, take the pictures the squad page will ask for
+  useEffect(() => { const t = setTimeout(() => { const n = nextFx(w), o = n && w.C[n.h === c.id ? n.a : n.h]; prep([...key, ...(o ? o.xi.map(i => w.P[i]).filter(Boolean) : [])].map(p => [p, kitOf(p)])) }, 2500); return () => clearTimeout(t) }, [w.day])
   return <div className="hm">
     <div className="strip"><Level /><Money /></div>
     <div className="top3"><div className="stage"><h1 className="slog"><span>Dream Big.</span><span className="y">Manage Better.</span><svg viewBox="0 0 300 16" aria-hidden="true"><path d="M4 11C90 3 190 2 296 5M60 14c60-5 130-7 190-6" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" /></svg></h1><div className="men3">{hero[1] && <HeroShot p={hero[1]} cls="l" />}{hero[2] && <HeroShot p={hero[2]} cls="r" />}{hero[0] && <HeroShot p={hero[0]} cls="m" />}</div></div><NextMatch play={play} /></div>
