@@ -40,47 +40,75 @@ function sweep(profile: [number, number][], rad: number, n: number, uvScale: [nu
 }
 
 // ───────────────────────── pitch ─────────────────────────
-export function makePitch(spec: StadiumSpec, hi: boolean): THREE.Mesh {
-  const g = new THREE.PlaneGeometry(2 * HL + 22, 2 * HW + 18, 1, 1); g.rotateX(-Math.PI / 2)
-  const m = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.92, metalness: 0 }), r = makeRng(hash(spec.seed, 5)), pat = Math.floor(rnd(r) * 3)
-  const u = { uPat: { value: pat }, uWear: { value: range(r, 0.35, 0.9) }, uWet: { value: spec.wet }, uHue: { value: range(r, -1, 1) } }
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position.xz;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vP;uniform float uPat,uWear,uWet,uHue;float gH;
+const PW = 2 * HL + 22, PH = 2 * HW + 18, NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3)*.08;}
-float ln(float d,float w){float a=fwidth(d);return 1.-smoothstep(w*.5-a*.6,w*.5+a*.6,abs(d));}
-float bx(vec2 p,vec2 h){vec2 d=abs(p)-h;return length(max(d,0.))+min(max(d.x,d.y),0.);}
-`).replace('#include <map_fragment>', `
-vec2 p=vP;vec2 a=abs(p);
+float vw(vec2 p,vec2 n){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 a=mod(i,n),b=mod(i+1.,n);return mix(mix(h21(a),h21(vec2(b.x,a.y)),f.x),mix(h21(vec2(a.x,b.y)),h21(b),f.x),f.y);}
+`
+/** mown stripes, patchy colour and wear: painted once into a picture, because working them out again for every point of every frame is what slows a big screen most */
+const TURF = `varying vec2 v;uniform float uPat,uWear,uHue;${NOISE}
+void main(){vec2 p=(v-.5)*vec2(${PW.toFixed(1)},${PH.toFixed(1)});vec2 a=abs(p);
 float s;float e=.10;
 if(uPat<.5){s=smoothstep(-e,e,sin(p.x*3.14159/5.25));}
 else if(uPat<1.5){s=.5*(smoothstep(-e,e,sin(p.x*3.14159/5.25))+smoothstep(-e,e,sin(p.y*3.14159/5.67)));}
 else{s=.62*smoothstep(-e,e,sin(p.x*3.14159/5.25))+.38*smoothstep(-e,e,sin((p.x+p.y)*3.14159/9.));}
 float ins=1.-smoothstep(0.,.6,max(a.x-54.5,a.y-36.));s=mix(.35,s,ins);
-float n1=fbm(p*.23),n2=fbm(p*1.7),n3=vn(p*vec2(23.,9.));float fine=vn(p*vec2(61.,37.))*.6+vn(p*vec2(140.,96.))*.4;
+float n1=fbm(p*.23),n2=fbm(p*1.7);
 vec3 lo=vec3(.028,.092,.018),hi=vec3(.066,.165,.034);vec3 c=mix(lo,hi,s*.56+.2);
 c*=.80+n1*.30+n2*.16;c*=mix(vec3(1.),vec3(1.18,1.03,.72),clamp(uHue*.35+n2*.45-.18,0.,.6));
-c*=.74+.34*fine+.16*n3;
 // wear: goalmouths, centre, the assistant's line
 float w=0.;w+=1.-smoothstep(1.2,5.2,length((a-vec2(50.6,0.))*vec2(1.25,.62)));w+=.42*(1.-smoothstep(1.,4.4,length(p)));w+=.45*(1.-smoothstep(.3,2.6,length((a-vec2(41.5,0.))*vec2(1.,1.))));w+=.30*(1.-smoothstep(.2,1.3,abs(a.y-35.2)))*(.4+n1);
-w=clamp(w*uWear*(.35+n2*1.15)-.12,0.,.86);c=mix(c,mix(vec3(.13,.105,.05),vec3(.085,.062,.034),n3),w*.85);
-// markings
-float L=0.;L=max(L,ln(bx(p,vec2(52.5,34.)),.12));L=max(L,ln(p.x,.12)*step(a.y,34.));L=max(L,ln(length(p)-9.15,.12));L=max(L,1.-smoothstep(.11,.14,length(p)));
-L=max(L,ln(bx(vec2(a.x-44.25,p.y),vec2(8.25,20.16)),.12));L=max(L,ln(bx(vec2(a.x-49.75,p.y),vec2(2.75,9.16)),.12));L=max(L,1.-smoothstep(.11,.14,length(vec2(a.x-41.5,p.y))));
-L=max(L,ln(length(vec2(a.x-41.5,p.y))-9.15,.12)*step(a.x,36.));L=max(L,ln(length(a-vec2(52.5,34.))-1.,.12)*step(a.x,52.5)*step(a.y,34.));
-L*=step(max(a.x-52.62,a.y-34.12),0.);c=mix(c,vec3(.66,.70,.64),L*(.80-.28*w)*(.76+.3*fine));
+w=clamp(w*uWear*(.35+n2*1.15)-.12,0.,.86);
+gl_FragColor=vec4(sqrt(c*4.),w);}`
+/** the grain of the grass, eight metres of it, repeated: two sizes of blade, and two more for how the light catches them */
+const GRAIN = `varying vec2 v;${NOISE}
+void main(){vec2 p=v*8.;gl_FragColor=vec4(vw(p*vec2(61.,37.),vec2(488.,296.))*.6+vw(p*vec2(140.,96.),vec2(1120.,768.))*.4,vw(p*vec2(23.,9.),vec2(184.,72.)),vw(p*40.,vec2(320.)),vw(p*vec2(44.,38.)+9.,vec2(352.,304.)));}`
+export function makePitch(spec: StadiumSpec, hi: boolean): THREE.Mesh {
+  const g = new THREE.PlaneGeometry(PW, PH, 1, 1); g.rotateX(-Math.PI / 2)
+  const m = new THREE.MeshStandardMaterial({ color: '#fff', roughness: 0.92, metalness: 0 }), r = makeRng(hash(spec.seed, 5)), pat = Math.floor(rnd(r) * 3)
+  const u = { uPat: { value: pat }, uWear: { value: range(r, 0.35, 0.9) }, uWet: { value: spec.wet }, uHue: { value: range(r, -1, 1) }, uTurf: { value: null as THREE.Texture | null }, uGrain: { value: null as THREE.Texture | null } }
+  m.userData = { u, hi }
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position.xz;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec2 vP;uniform float uWet;uniform sampler2D uTurf,uGrain;
+float ln(float d,float w,float a){return 1.-smoothstep(w*.5-a*.6,w*.5+a*.6,abs(d));}
+`).replace('#include <map_fragment>', `
+vec2 p=vP;vec2 a=abs(p);
+vec4 B=texture2D(uTurf,p/vec2(${PW.toFixed(1)},${PH.toFixed(1)})+.5),N=texture2D(uGrain,p*.125,-.7);float fine=N.r,n3=N.g,w=B.a;
+vec3 c=B.rgb*B.rgb*.25;c*=.74+.34*fine+.16*n3;c=mix(c,mix(vec3(.13,.105,.05),vec3(.085,.062,.034),n3),w*.85);
+// markings: every line sits next to grass that is flat for metres, so one measure of how big a pixel is serves them all across, and one along
+vec2 px=fwidth(p);float L=0.;
+if(a.x<52.8&&a.y<34.3){
+  vec2 q=abs(vec2(a.x-44.25,p.y))-vec2(8.25,20.16),g=abs(vec2(a.x-49.75,p.y))-vec2(2.75,9.16);
+  L=max(ln(a.x-52.5,.12,px.x),ln(a.y-34.,.12,px.y));L=max(L,ln(p.x,.12,px.x));
+  L=max(L,max(ln(q.x,.12,px.x)*step(q.y,.06),ln(q.y,.12,px.y)*step(q.x,.06)));L=max(L,max(ln(g.x,.12,px.x)*step(g.y,.06),ln(g.y,.12,px.y)*step(g.x,.06)));
+  float r=length(p),k=length(vec2(a.x-41.5,p.y)),f=length(a-vec2(52.5,34.));
+  L=max(L,ln(r-9.15,.12,dot(px,a/max(r,.01))));L=max(L,1.-smoothstep(.11,.14,r));L=max(L,1.-smoothstep(.11,.14,k));
+  L=max(L,ln(k-9.15,.12,dot(px,abs(vec2(a.x-41.5,p.y))/max(k,.01)))*step(a.x,36.));L=max(L,ln(f-1.,.12,dot(px,abs(a-vec2(52.5,34.))/max(f,.01))));
+}
+c=mix(c,vec3(.66,.70,.64),L*(.80-.28*w)*(.76+.3*fine));
 // technical-area carpet and run-off
 float ro=smoothstep(57.,57.2,a.x)+smoothstep(39.,39.2,a.y);c=mix(c,vec3(.022,.05,.026)*(.8+.4*n3),clamp(ro,0.,1.));
-gH=fine*.02;diffuseColor.rgb=c;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.93,.52,uWet)-s*.03;')
+diffuseColor.rgb=c;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.93,.52,uWet)-.012;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{float k=1.-smoothstep(12.,60.,length(vViewPosition));normal=normalize(normal+vec3(vn(p*vec2(40.,40.))-.5,0.,vn(p*vec2(44.,38.)+9.)-.5)*${hi ? '.42' : '.28'}*k);}`)
+{float k=1.-smoothstep(12.,60.,length(vViewPosition));normal=normalize(normal+vec3(N.b-.5,0.,N.a-.5)*${hi ? '.42' : '.28'}*k);}`)
   }
   const q = new THREE.Mesh(g, m); q.receiveShadow = true; return q
+}
+/** paint the turf and its grain on the graphics chip. Needed again if the device ever takes the 3D picture away and gives it back */
+export function bakePitch(R: THREE.WebGLRenderer, pitch: THREE.Mesh) {
+  const { u, hi } = (pitch.material as THREE.Material).userData, S = new THREE.Scene(), C = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), was = R.getRenderTarget()
+  const paint = (w: number, h: number, frag: string, wrap: THREE.Wrapping) => {
+    const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: wrap, wrapT: wrap, anisotropy: 8 })
+    const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: frag, depthTest: false, depthWrite: false, toneMapped: false }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)
+    q.frustumCulled = false; S.add(q); R.setRenderTarget(t); R.render(S, C); S.remove(q); m.dispose(); q.geometry.dispose(); return t
+  }
+  u.uTurf.value = u.uGrain.value = null; const a = paint(hi ? 2048 : 1536, hi ? 1386 : 1040, TURF, THREE.ClampToEdgeWrapping), b = paint(1024, 1024, GRAIN, THREE.RepeatWrapping); R.setRenderTarget(was)
+  u.uTurf.value = a.texture; u.uGrain.value = b.texture; pitch.userData.free = () => { a.dispose(); b.dispose() }
 }
 
 // ───────────────────────── goals ─────────────────────────
@@ -109,7 +137,7 @@ float dH=distance(position,uHit.xyz);float amp=uHit.w*exp(-uT*2.4)*(1.-exp(-uT*2
 // ───────────────────────── stands, crowd, lights ─────────────────────────
 const ADS = ['GAFFER', 'NORTHSTAR AIR', 'PALMWAY', 'KORA BANK', 'ZENRI TYRES', 'VOLTA ENERGY', 'ISLE COLA', 'HARMATTAN TV']
 export class Stadium {
-  group = new THREE.Group(); goals: [Goal, Goal]
+  group = new THREE.Group(); goals: [Goal, Goal]; pitch: THREE.Mesh; private soft: THREE.Object3D[] = []
   private crowdU = { uT: { value: 0 }, uEx: { value: new THREE.Vector2(0.08, 0.08) }, uMap: { value: null as THREE.Texture | null }, uDim: { value: 0.62 } }
   private led: THREE.CanvasTexture; private led2: THREE.CanvasTexture; private screen: THREE.CanvasTexture; private sctx: CanvasRenderingContext2D
   private smoke: THREE.Mesh[] = []; private smokeA = 0
@@ -119,7 +147,7 @@ export class Stadium {
     const r = makeRng(hash(spec.seed, 99)), G = this.group
     const tiers = spec.cap > 52000 ? 3 : spec.cap > 21000 ? 2 : 1, rad = tiers === 1 ? 3 : range(r, 9, 17), bowl = spec.cap > 38000 || rnd(r) < 0.4
     const roof = spec.cap > 12000, towers = spec.cap < 45000 || rnd(r) < 0.35, n = 128
-    G.add(makePitch(spec, q.hi))
+    this.pitch = makePitch(spec, q.hi); G.add(this.pitch)
     this.goals = [new Goal(-1), new Goal(1)]; G.add(this.goals[0].group, this.goals[1].group)
     // surround
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 360).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 1 })); ground.position.y = -0.06; G.add(ground)
@@ -177,7 +205,7 @@ export class Stadium {
     }
     if (q.glow) for (const p of this.lampPos) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: lampT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: this.lampPos.length > 6 ? 0.85 : 1, toneMapped: false })); s.position.copy(p).multiplyScalar(0.995); const k = this.lampPos.length > 6 ? 5.5 : 21; s.scale.set(k, k, 1); G.add(s) }
     // light shafts
-    if (q.glow) { const ct = canvasTex(4, 128, g => { const a = g.createLinearGradient(0, 0, 0, 128); a.addColorStop(0, 'rgba(205,220,255,.16)'); a.addColorStop(0.5, 'rgba(190,210,255,.04)'); a.addColorStop(1, 'rgba(180,205,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 4, 128) }); for (const p of this.lampPos.filter((_, i) => this.lampPos.length < 6 || i % 3 === 0)) { const l = 34, c = new THREE.Mesh(new THREE.ConeGeometry(this.lampPos.length > 6 ? 5 : 11, l, 14, 1, true), new THREE.MeshBasicMaterial({ map: ct, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.55 })); c.geometry.translate(0, -l / 2, 0); c.position.copy(p); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(-p.x * 0.7, -p.y, -p.z * 0.7).normalize()); G.add(c) } }
+    if (q.glow) { const ct = canvasTex(4, 128, g => { const a = g.createLinearGradient(0, 0, 0, 128); a.addColorStop(0, 'rgba(205,220,255,.16)'); a.addColorStop(0.5, 'rgba(190,210,255,.04)'); a.addColorStop(1, 'rgba(180,205,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 4, 128) }); for (const p of this.lampPos.filter((_, i) => this.lampPos.length < 6 || i % 3 === 0)) { const l = 34, c = new THREE.Mesh(new THREE.ConeGeometry(this.lampPos.length > 6 ? 5 : 11, l, 14, 1, true), new THREE.MeshBasicMaterial({ map: ct, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.55 })); c.geometry.translate(0, -l / 2, 0); c.position.copy(p); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(-p.x * 0.7, -p.y, -p.z * 0.7).normalize()); G.add(c); this.soft.push(c) } }
     // ribbon boards
     const board = (w: number, list: string[], hue: string) => canvasTex(w, 64, g => { const cell = w / list.length; list.forEach((t, i) => { const d = i % 2 === 0; g.fillStyle = d ? '#0b0e16' : hue; g.fillRect(i * cell, 0, cell, 64); g.fillStyle = d ? '#f3f6ff' : '#ffffff'; g.font = 'italic 800 40px "Barlow Condensed", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(t, i * cell + cell / 2, 35, cell - 16); g.fillStyle = hue; g.fillRect(i * cell, 0, 5, 64) }) }, true)
     const hc = '#' + new THREE.Color(spec.home).multiplyScalar(0.85).getHexString()
@@ -238,7 +266,7 @@ vUv=uv;vS=vec3(iPos.w,row,ex);vC=iCol;vL=.70+.30*smoothstep(26.,2.,iPos.y)+.1*up
   }
   private makeSmoke(spec: StadiumSpec, r: { s: number }) {
     const t = canvasTex(128, 128, g => { for (let i = 0; i < 46; i++) { const x = 64 + (rnd(r) - 0.5) * 70, y = 64 + (rnd(r) - 0.5) * 70, s = 10 + rnd(r) * 24, a = g.createRadialGradient(x, y, 0, x, y, s); a.addColorStop(0, 'rgba(255,255,255,.10)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 128) } })
-    for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, color: new THREE.Color(spec.home).lerp(new THREE.Color('#ffffff'), 0.55) })); m.userData = { p: rnd(r), x: -HL - 16 + rnd(r) * 6, z: (rnd(r) - 0.5) * 26, s: rnd(r) }; m.renderOrder = 5; this.smoke.push(m); this.group.add(m) }
+    for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, color: new THREE.Color(spec.home).lerp(new THREE.Color('#ffffff'), 0.55) })); m.userData = { p: rnd(r), x: -HL - 16 + rnd(r) * 6, z: (rnd(r) - 0.5) * 26, s: rnd(r) }; m.renderOrder = 5; this.smoke.push(m); this.soft.push(m); this.group.add(m) }
   }
   drawScreen(a: number, b: number, clock: string, hn: string, an: string, msg = '') {
     const g = this.sctx; g.fillStyle = '#070a12'; g.fillRect(0, 0, 512, 288); const gr = g.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0, this.spec.home); gr.addColorStop(0.45, '#0a0d16'); gr.addColorStop(0.55, '#0a0d16'); gr.addColorStop(1, this.spec.away); g.fillStyle = gr; g.globalAlpha = 0.55; g.fillRect(0, 0, 512, 288); g.globalAlpha = 1
@@ -255,5 +283,7 @@ vUv=uv;vS=vec3(iPos.w,row,ex);vC=iCol;vL=.70+.30*smoothstep(26.,2.,iPos.y)+.1*up
     u.uEx.value.set(this.ex[0], this.ex[1]); this.led.offset.x = (t * 0.012) % 1; this.led2.offset.x = (-t * 0.008) % 1
     this.goals[0].update(dt); this.goals[1].update(dt); this.smokeA = Math.max(0.22, this.smokeA - dt * 0.03)
     for (const m of this.smoke) { const d = m.userData, k = (t * 0.035 + d.p) % 1; m.position.set(d.x + k * 7, 5 + k * 24, d.z + Math.sin(t * 0.2 + d.p * 9) * 3); const s = 8 + k * 20; m.scale.set(s, s, 1); m.quaternion.copy(cam.quaternion); (m.material as THREE.MeshBasicMaterial).opacity = Math.sin(k * Math.PI) * 0.55 * this.smokeA } }
-  dispose() { this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const a = m.material as THREE.Material | THREE.Material[]; (Array.isArray(a) ? a : a ? [a] : []).forEach(x => { (x as any).map?.dispose?.(); x.dispose() }) }) }
+  /** light shafts and drifting smoke, off when the device cannot spare them */
+  haze(on: boolean) { for (const m of this.soft) m.visible = on }
+  dispose() { this.pitch.userData.free?.(); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const a = m.material as THREE.Material | THREE.Material[]; (Array.isArray(a) ? a : a ? [a] : []).forEach(x => { (x as any).map?.dispose?.(); x.dispose() }) }) }
 }

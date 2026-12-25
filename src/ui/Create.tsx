@@ -5,7 +5,7 @@ import { makeLook } from '../render/identity'
 import { NATS } from '../world/types'
 import { code } from '../world/gen'
 import { BOTTOM, check, kits, type OwnClub, START } from '../world/own'
-import { Crest } from './bits'
+import { Crest, Foot, Ic } from './bits'
 
 const SW = ['#c8102e', '#ff6a13', '#f2b705', '#0a7a3b', '#00a36c', '#007a87', '#6cabdd', '#1f4ed8', '#14213d', '#4b2e83', '#d6338a', '#7a1f3d', '#5b3a1e', '#111418', '#8d97a8', '#ffffff']
 const NAMED = ['Red', 'Orange', 'Yellow', 'Green', 'Emerald', 'Teal', 'Sky blue', 'Blue', 'Navy', 'Purple', 'Pink', 'Claret', 'Brown', 'Black', 'Silver', 'White']
@@ -34,7 +34,7 @@ export function CreateClub({ v, set, next }: { v: OwnClub; set: (o: OwnClub) => 
     <h3 className="sec">Away shirt</h3><Colour t="Main colour" v={v.a2} set={a2 => up({ a2 })} /><Colour t="Second colour" v={v.b2} set={b2 => up({ b2 })} />
     <h3 className="sec">Badge</h3><div className="pick c5" role="group" aria-label="Badge shape">{[0, 1, 2, 3, 4].map(i => <button key={i} aria-label={['Shield', 'Circle', 'Square shield', 'Diamond', 'Crown shield'][i]} aria-pressed={v.crest[0] === i} className={v.crest[0] === i ? 'on' : ''} onClick={() => up({ crest: [i, v.crest[1]] })}><Crest c={cr([i, v.crest[1]])} s={44} /></button>)}</div><div className="pick" role="group" aria-label="Badge design" style={{ marginTop: 8 }}>{['Halves', 'Stripes', 'Sash', 'Top band'].map((n, i) => <button key={n} aria-pressed={v.crest[1] === i} className={v.crest[1] === i ? 'on' : ''} onClick={() => up({ crest: [v.crest[0], i] })}><Crest c={cr([v.crest[0], i])} s={44} /><span>{n}</span></button>)}</div>
     <div className="pn" style={{ marginTop: 16 }}><h3>Where you start</h3><p className="mu sm" style={{ margin: 0 }}>{NATS[BOTTOM].flag} {NATS[BOTTOM].l2}, the lowest division in the game. A small ground, almost no money and the weakest squad in the league. Finish in the top three to go up to the {NATS[BOTTOM].l1}, then on to the World Champions Cup.</p></div>
-    {bad && v.name.trim().length > 2 && <p className="warn sm" role="alert" style={{ margin: '0 4px 10px' }}>{bad}</p>}<button className="btn p full stick" style={{ minHeight: 54 }} onClick={next}>Use this club</button></>
+    {bad && v.name.trim().length > 2 && <p className="warn sm" role="alert" style={{ margin: '0 4px 10px' }}>{bad}</p>}<Foot><button className="btn go wide" onClick={next}>Use this club<Ic n="arr" s={20} /></button></Foot></>
 }
 
 /** faces that already wear the hair and beard asked for: the same generator as every other man in the game */

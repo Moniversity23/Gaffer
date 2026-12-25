@@ -9,7 +9,7 @@ export type ViewMode = 'full' | 'extended' | 'key' | 'text' | 'instant'
 export const VIEWS: { k: ViewMode; name: string; note: string }[] = [{ k: 'extended', name: 'Extended highlights', note: 'Every attack in 3D, one straight after the other' }, { k: 'key', name: 'Key moments', note: 'Only goals and big chances. The shortest 3D match' }, { k: 'full', name: 'Full match', note: 'Every kick in 3D, from the first whistle to the last' }, { k: 'text', name: 'Tactical + text', note: 'Live 2D pitch and written commentary' }, { k: 'instant', name: 'Instant result', note: 'Plays the same engine to the end at once' }]
 export interface Feed { id: number; min: string; t: string; team: number; big: 0 | 1 | 2 }
 /** what the speed button says, and how many seconds of football pass in one of yours */
-export const SPEEDS: [string, number][] = [['1x', 2], ['2x', 4], ['4x', 8]]
+export const SPEEDS: [string, number][] = [['1x', 2], ['2x', 4], ['3x', 6], ['4x', 8]]
 /** the simulation stays this far in front of the picture, so men can wind up for a header before the ball arrives */
 const AHEAD = 0.42
 export interface Hud { clock: string; score: [number, number]; phase: string; replay: boolean; cuts: number; paused: boolean; mom: number; xg: [number, number]; tag: { i: number; x: number; y: number } | null; prog: number }
@@ -28,6 +28,8 @@ export class Session {
   onEvent: (e: MEvent) => void = () => {}; onBreak: () => void = () => {}; onEnd: () => void = () => {}; onSubs: () => void = () => {}
   constructor(set: MatchSetup, public view: MatchView | null, public booth: Booth, public names: (i: number) => string, private from: { st: MatchState; ev: MEvent[] } | null = null) { this.m = from ? new Match(set, from.st) : new Match(set); if (from) this.m.ev.push(...from.ev); this.com = new Commentator(this.m, booth) }
   get phase() { return this.state }
+  /** the moment of film on the screen now */
+  get at() { return this.play }
   private tick() { this.m.step(); const v = this.view; if (v) v.log.push(this.m); const n = this.m.ev.length; while (this.evAt.length < n) this.evAt.push(v ? v.log.time : this.m.s.tick * DT) }
   begin(mode: ViewMode) {
     this.mode = mode
@@ -64,7 +66,7 @@ export class Session {
     if (M.s.phase === 'goal' && M.s.pt > 13 && !this.clips.length && this.closeT <= 0) { while (M.s.phase === 'goal') M.step(); while (M.s.dead && M.s.dead.min - M.s.dead.t > 2.4) M.step(); this.relog() }
     if (this.clips.length && this.clips[0].to < v!.log.time - 0.5 && this.play > this.clips[0].to + this.clips[0].hold) this.startReplay()
     else if (M.s.tick > this.until && this.mode !== 'full' && !this.clips.length && M.s.phase !== 'goal' && M.s.phase !== 'var' && !M.s.shot && !(M.s.dead && ['penalty', 'corner'].includes(M.s.dead.kind)) && !M.s.so) { if (this.next) this.jump(); else this.scout(5); return }
-    this.scout(dt < 0.022 ? 4 : 2)
+    this.scout(dt < 0.022 ? Math.min(4, dt * 240) : 2)
   }
   /** run the second copy a little further and see whether it reaches something worth cutting to */
   private scout(ms: number) {

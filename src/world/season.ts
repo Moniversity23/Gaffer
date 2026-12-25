@@ -13,8 +13,11 @@ for (let k = 4; LEAGUE_WK.length < 30; k++) if (!BREAKS.includes(k) && !CUP_WK.i
 export const intlWeek = (wk: number) => BREAKS.includes(wk)
 export const windowOpen = (d: number) => d < 63 || (d >= 147 && d < 182)
 export const windowDays = (d: number) => (d < 63 ? 63 - d : d >= 147 && d < 182 ? 182 - d : d < 147 ? -(147 - d) : -(364 - d))
-const M = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'], ML = [31, 31, 30, 31, 30, 31, 31, 28, 31, 30, 31, 30]
-export function dateStr(d: number, yr: number, long = false) { let m = 0, x = d; while (x >= ML[m] && m < 11) { x -= ML[m]; m++ } const y = m < 6 ? yr : yr + 1, wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d % 7]; return long ? `${wd} ${x + 1} ${M[m]} ${y}` : `${x + 1} ${M[m]}` }
+/** The first day of a season is the Monday nearest to 1 July, so the dates shown are real ones. */
+const DAY = 864e5, day0 = (yr: number) => { const t = Date.UTC(yr, 6, 1), d = (new Date(t).getUTCDay() + 6) % 7; return t - (d > 3 ? d - 7 : d) * DAY }
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export function dateStr(d: number, yr: number, long = false) { const x = new Date(day0(yr) + d * DAY), s = `${x.getUTCDate()} ${MON[x.getUTCMonth()]}`; return long ? `${WD[x.getUTCDay()]} ${s} ${x.getUTCFullYear()}` : s }
+export const yearOf = (d: number, yr: number) => new Date(day0(yr) + d * DAY).getUTCFullYear()
 export const seasonName = (yr: number) => `${yr}/${String((yr + 1) % 100).padStart(2, '0')}`
 
 export const squad = (w: World, c: number, sq?: 0 | 1 | 2) => { const o: Player[] = []; w.P.forEach(p => { if (p && p.club === c && (sq === undefined || p.sq === sq)) o.push(p) }); return o }

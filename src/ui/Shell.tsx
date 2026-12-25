@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { go, S, setTab, toast, useGame, W } from '../state/store'
-import { nextFx, today } from '../world/game'
+import { today } from '../world/game'
 import { eur } from '../world/market'
 import { dateStr, windowDays, windowOpen } from '../world/season'
 import { DAILY_XP, dailyView, level } from '../world/progress'
@@ -36,8 +36,13 @@ export function Tiles({ onPlay }: { onPlay: () => void }) {
     {d && <button className="tl" onClick={() => { if (d.done) toast('A new challenge arrives tomorrow'); else onPlay() }} aria-label={`Daily challenge: ${d.t}, ${d.v} of ${d.n}`}><span className="ic gold"><Ic n="gift" s={27} /></span><span className="g"><b>Daily Challenge</b><small>{d.done ? <span className="good">Done, +{DAILY_XP} XP</span> : <>{d.t} <em>{d.n > 1 ? `${d.v}/${d.n}` : `+${DAILY_XP} XP`}</em></>}</small></span></button>}
     <button className="tl" onClick={() => setTab('market')}><span className={'ic ' + (o ? 'grn' : '')}><Ic n="market" s={27} /></span><span className="g"><b>Transfer Window</b><small className={o ? 'good' : ''}>{o ? `Open for ${n} day${n > 1 ? 's' : ''}` : `Opens in ${-n} day${n < -1 ? 's' : ''}`}</small></span></button></>
 }
-/** the row at the bottom: what is next, and the button that moves time on */
-export function Dock({ onPlay, children }: { onPlay: () => void; children?: ReactNode }) {
-  const s = useGame(), w = W(), f = today(w), nx = nextFx(w)
-  return <footer className="cont dockb"><div className="tiles"><Tiles onPlay={onPlay} /></div>{children ?? <><div className="g sm el nxt">{f ? <b>Match day</b> : nx ? <><span className="mu">Next: </span>{w.C[nx.h === w.user ? nx.a : nx.h].name}<br /><span className="mu">{dateStr(nx.day, w.yr, true)}</span></> : <span className="mu">Season finished</span>}</div><button className="btn go" disabled={!!s.busy} onClick={onPlay}><Ic n="world" s={26} />{s.busy ? dateStr(w.day, w.yr) : f ? 'To the match' : 'Continue Career'}<Ic n="arr" s={20} /></button></>}</footer>
+/** the row at the bottom of a wide screen: notices, and the button that moves time on */
+export function Dock({ onPlay, resume }: { onPlay: () => void; resume?: () => void }) {
+  const s = useGame(), w = W(), f = today(w)
+  return <footer className="cont dockb"><div className="tiles"><Tiles onPlay={onPlay} /></div>{resume ? <button className="btn go" onClick={resume}><Ic n="play" s={24} />Resume the match<Ic n="arr" s={20} /></button> : <button className="btn go" disabled={!!s.busy} onClick={onPlay}><Ic n="world" s={26} />{s.busy ? dateStr(w.day, w.yr) : f ? 'To the match' : 'Continue Career'}<Ic n="arr" s={20} /></button>}</footer>
+}
+/** the one bar at the bottom of a phone or tablet: the five main pages, and the gold button that moves time on */
+export function Tabs({ onPlay, half }: { onPlay: () => void; half: boolean }) {
+  const s = useGame(), w = W(), top = s.stack.length > 0, f = today(w), un = w.msg.filter(m => !m.read || (m.act && !m.act.done)).length, [i, n, a] = s.busy ? ['cal', dateStr(w.day, w.yr), 'Time is passing'] : half ? ['play', 'Resume', 'Resume the match'] : f ? ['ball', 'Match', 'To the match'] : ['next', 'Continue', 'Continue career']
+  return <nav className="tabs" aria-label="Main menu">{([['home', 'Home'], ['squad', 'Squad'], ['market', 'Transfers'], ['world', 'World'], ['club', 'Club']] as const).map(([k, n]) => { const on = s.tab === k && !top; return <button key={k} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => setTab(k)}><Ic n={k} s={23} /><span>{n}</span>{k === 'home' && un > 0 && <i className="dot">{un > 9 ? '9+' : un}</i>}</button> })}<button className="gob" disabled={!!s.busy} aria-label={a} onClick={onPlay}><Ic n={i} s={25} /><span>{n}</span></button></nav>
 }
