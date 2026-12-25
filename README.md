@@ -15,7 +15,7 @@ On Android, open the link in Chrome and choose *Install app*. On iPhone, use Saf
 
 - **Matches.** Full 3D with broadcast, tactical, sideline, behind-goal, ball and player cameras, automatic replays, VAR, extra time and penalties. Watch everything, extended highlights, key moments, a 2D pitch with written commentary, or skip to the result. All of them play the same match, at 1x, 2x, 3x or 4x. Changes you make on the touchline last for that match only.
 - **Commentary.** Two recorded voices that name players and clubs and only talk about what is in the event log.
-- **Players.** About 7,300 people with 36 attributes. Each has one face, used on the pitch, on his card and in every list.
+- **Players.** About 7,300 people with 36 attributes. Each has one face, built from their background, age and build, and used on the pitch, on the card and in every list. Names come from about 3,000 first names and surnames, and pairs that belong to well-known footballers are never used.
 - **Career.** 256 clubs in 8 countries, two divisions each, cups, two continental competitions, a Nations Cup, transfers, loans, clauses, agents, rival bids, scouting with incomplete information, five regional academies, training, finances, buildings, staff, a board that can sack you, job offers, awards and a Hall of Fame.
 - **Your own club.** Name it, design the kits and the badge, create your coach, and start with a poor club at the bottom of the lowest division. Or take over any of the 256.
 - **Home page.** Your star players in a floodlit ground, the next match with your chance to win and a tip on the opponent, board objectives, manager level, a daily challenge, squad cards, academy and scouting.
