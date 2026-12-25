@@ -137,7 +137,7 @@ export function bodyMaterial(o: BodyMatOpts): THREE.MeshStandardMaterial {
     tA: { value: o.skinA }, tB: { value: o.skinB }, tM: { value: o.mask }, tN: { value: o.sheet.tex }, uMix: { value: L.skin[2] }, uRa: { value: new THREE.Vector3(...L.ref[0]) }, uRb: { value: new THREE.Vector3(...L.ref[1]) }, uSk: { value: new THREE.Vector4(L.con, L.flush, L.freck, L.mole) }, uLip: { value: new THREE.Vector4(...L.lip) }, uBw: { value: new THREE.Vector4(...L.browP) }, uBc: { value: new THREE.Color(...L.browCol) }, uTint: { value: new THREE.Vector3(...L.tint) },
     uHair: { value: new THREE.Color(...L.hairCol) }, uCut: { value: new THREE.Vector4(L.hair ? CUTS[L.hair].y0 : 1.5, L.hair ? CUTS[L.hair].y1 : 1.51, L.hair ? Math.min(1, 0.42 + CUTS[L.hair].side * 110) : L.buzz, L.hair ? 1 : L.buzz) }, uRec: { value: L.rec }, uBeard: { value: new THREE.Vector3(L.beard, L.goatee, L.stubble) },
     uKa: { value: col(K.a) }, uKb: { value: col(K.b) }, uKc: { value: col(K.c) }, uPat: { value: K.pat }, uSh: { value: col(K.shorts) }, uSo: { value: col(K.socks) }, uBo: { value: col(o.boots ?? '#f4f4f4') },
-    uCell: { value: new THREE.Vector4((o.cell % o.sheet.cols) / o.sheet.cols, 1 - (Math.floor(o.cell / o.sheet.cols) + 1) / o.sheet.rows, 1 / o.sheet.cols, 1 / o.sheet.rows) }, uWet: { value: 0.25 }, uCap: { value: o.capt ? 1 : 0 },
+    uCell: { value: new THREE.Vector4((o.cell % o.sheet.cols) / o.sheet.cols, 1 - (Math.floor(o.cell / o.sheet.cols) + 1) / o.sheet.rows, 1 / o.sheet.cols, 1 / o.sheet.rows) }, uWet: { value: 0.25 }, uCap: { value: o.capt ? 1 : 0 }, uRim: { value: 0 },
   }
   m.userData.u = u
   m.onBeforeCompile = s => {
@@ -145,7 +145,7 @@ export function bodyMaterial(o: BodyMatOpts): THREE.MeshStandardMaterial {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPid;attribute float aAo;attribute float aEdge;varying float vEdge;attribute vec3 aRest;varying float vPid;varying float vAo;varying vec3 vRest;varying vec2 vU;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPid=aPid;vAo=aAo;vEdge=aEdge;vRest=aRest;vU=uv;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tA,tB,tM,tN;uniform vec4 uCut;uniform float uRec;varying float vEdge;uniform float uMix,uPat,uWet,uCap;uniform vec3 uRa,uRb;uniform vec4 uSk,uLip,uBw;uniform vec3 uBc;uniform vec3 uTint,uHair,uBeard,uKa,uKb,uKc,uSh,uSo,uBo;uniform vec4 uCell;
+uniform sampler2D tA,tB,tM,tN;uniform float uRim;uniform vec4 uCut;uniform float uRec;varying float vEdge;uniform float uMix,uPat,uWet,uCap;uniform vec3 uRa,uRb;uniform vec4 uSk,uLip,uBw;uniform vec3 uBc;uniform vec3 uTint,uHair,uBeard,uKa,uKb,uKc,uSh,uSo,uBo;uniform vec4 uCell;
 varying float vPid;varying float vAo;varying vec3 vRest;varying vec2 vU;${NOISE}${HASH}${HAIRLINE}${CLOTH}
 float gRough;float gBump;vec3 gSss;
 `).replace('#include <map_fragment>', `
@@ -217,7 +217,9 @@ diffuseColor.rgb=c*mix(ao,1.,.15);
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 vp=-vViewPosition;vec3 sx=dFdx(vp),sy=dFdy(vp);float bx=dFdx(gBump),by=dFdy(gBump);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1)*faceDirection;vec3 gr=sign(dt)*(bx*r1+by*r2);vec3 nn=abs(dt)*normal-gr;if(dot(nn,nn)>1e-20)normal=normalize(nn);}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-{float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.5);reflectedLight.indirectDiffuse+=gSss*(.05+fr*.10)*${o.hi ? '1.0' : '.6'};}`)
+{float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.5);reflectedLight.indirectDiffuse+=gSss*(.05+fr*.10)*${o.hi ? '1.0' : '.6'};
+// the lamps behind him draw a bright edge along his head, shoulders and arms, which lifts him off the grass
+if(uRim>0.){float up=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);reflectedLight.directSpecular+=(diffuseColor.rgb*1.5+.05)*vec3(.92,.97,1.1)*fr*smoothstep(-.35,.75,up)*uRim;}}`)
   }
   m.customProgramCacheKey = () => 'body' + (o.hi ? 'H' : 'L')
   return m

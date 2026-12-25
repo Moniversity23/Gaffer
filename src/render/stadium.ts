@@ -55,8 +55,11 @@ else if(uPat<1.5){s=.5*(smoothstep(-e,e,sin(p.x*3.14159/5.25))+smoothstep(-e,e,s
 else{s=.62*smoothstep(-e,e,sin(p.x*3.14159/5.25))+.38*smoothstep(-e,e,sin((p.x+p.y)*3.14159/9.));}
 float ins=1.-smoothstep(0.,.6,max(a.x-54.5,a.y-36.));s=mix(.35,s,ins);
 float n1=fbm(p*.23),n2=fbm(p*1.7);
-vec3 lo=vec3(.028,.092,.018),hi=vec3(.066,.165,.034);vec3 c=mix(lo,hi,s*.56+.2);
-c*=.80+n1*.30+n2*.16;c*=mix(vec3(1.),vec3(1.18,1.03,.72),clamp(uHue*.35+n2*.45-.18,0.,.6));
+vec3 lo=vec3(.017,.074,.018),hi=vec3(.046,.138,.031);float n4=fbm(p*5.2+11.),st=vn(p*vec2(5.5,.22))*.6+vn(p*vec2(13.,.5)+3.)*.4;vec3 c=mix(lo,hi,s*.66+.14);
+// long faint streaks where the mower's roller has passed, clumps, and dry patches
+c*=.62+n1*.34+n2*.24+n4*.16+st*.16;c*=mix(vec3(1.),vec3(1.30,1.05,.62),clamp(uHue*.30+n2*.60+n4*.30-.40,0.,.6));
+// the floodlights meet in the middle: the edges fall away a little
+c*=mix(1.12,.74,smoothstep(.25,1.12,length(p/vec2(58.,43.))));
 // wear: goalmouths, centre, the assistant's line
 float w=0.;w+=1.-smoothstep(1.2,5.2,length((a-vec2(50.6,0.))*vec2(1.25,.62)));w+=.42*(1.-smoothstep(1.,4.4,length(p)));w+=.45*(1.-smoothstep(.3,2.6,length((a-vec2(41.5,0.))*vec2(1.,1.))));w+=.30*(1.-smoothstep(.2,1.3,abs(a.y-35.2)))*(.4+n1);
 w=clamp(w*uWear*(.35+n2*1.15)-.12,0.,.86);
@@ -78,7 +81,7 @@ float ln(float d,float w,float a){return 1.-smoothstep(w*.5-a*.6,w*.5+a*.6,abs(d
 `).replace('#include <map_fragment>', `
 vec2 p=vP;vec2 a=abs(p);
 vec4 B=texture2D(uTurf,p/vec2(${PW.toFixed(1)},${PH.toFixed(1)})+.5),N=texture2D(uGrain,p*.125,-.7);float fine=N.r,n3=N.g,w=B.a;
-vec3 c=B.rgb*B.rgb*.25;c*=.74+.34*fine+.16*n3;c=mix(c,mix(vec3(.13,.105,.05),vec3(.085,.062,.034),n3),w*.85);
+vec3 c=B.rgb*B.rgb*.25;{float nr=1.-smoothstep(16.,46.,length(vViewPosition));c*=mix(.76+.32*fine+.16*n3,.50+.70*fine+.34*n3,nr);}c=mix(c,mix(vec3(.13,.105,.05),vec3(.085,.062,.034),n3),w*.85);
 // markings: every line sits next to grass that is flat for metres, so one measure of how big a pixel is serves them all across, and one along
 vec2 px=fwidth(p);float L=0.;
 if(a.x<52.8&&a.y<34.3){
@@ -96,6 +99,8 @@ diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.93,.52,uWet)-.012;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {float k=1.-smoothstep(12.,60.,length(vViewPosition));normal=normalize(normal+vec3(N.b-.5,0.,N.a-.5)*${hi ? '.42' : '.28'}*k);}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{float g=1.-saturate(dot(normal,normalize(vViewPosition)));reflectedLight.directDiffuse*=.94+.42*g*g*g;}`)
   }
   const q = new THREE.Mesh(g, m); q.receiveShadow = true; return q
 }
@@ -154,6 +159,8 @@ export class Stadium {
     // seating
     const rows = tiers === 1 ? [Math.round(clamp(spec.cap / 900, 9, 22))] : tiers === 2 ? [18, Math.round(clamp((spec.cap - 21000) / 1500, 12, 24))] : [18, 14, 26]
     const corner = (x: number, z: number, o: number) => !bowl && Math.abs(x) > HL + o * 0.42 && Math.abs(z) > HW + o * 0.42
+    // the wall round the pitch wears the club's colour and name
+    const wall = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide, map: canvasTex(1024, 128, g => { const h = new THREE.Color(spec.home), sh = (k: number) => '#' + h.clone().multiplyScalar(k).getHexString(), lum = h.r * 0.2 + h.g * 0.7 + h.b * 0.1, a = g.createLinearGradient(0, 0, 0, 128); a.addColorStop(0, sh(0.5)); a.addColorStop(1, sh(0.2)); g.fillStyle = a; g.fillRect(0, 0, 1024, 128); g.fillStyle = lum > 0.4 ? 'rgba(16,20,30,.8)' : 'rgba(255,255,255,.62)'; g.fillRect(0, 8, 1024, 5); g.font = 'italic 800 74px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 0.5; g.translate(1024, 0); g.scale(-1, 1); g.fillText(spec.name.toUpperCase(), 512, 74, 900) }, true) })
     const conc = new THREE.MeshStandardMaterial({ color: '#4a4f57', roughness: 0.95, side: THREE.DoubleSide }), dark = new THREE.MeshStandardMaterial({ color: '#1c1f25', roughness: 0.95, side: THREE.DoubleSide })
     // the seating carries a painted crowd, so gaps between the animated supporters read as more people and not as empty plastic
     const seatT = canvasTex(512, 512, g => {
@@ -172,7 +179,7 @@ export class Stadium {
       const rise = [0.4, 0.52, 0.62][t], run = 0.8, y0 = y, o0 = off, p: [number, number][] = [[o0, y0]]
       for (let i = 0; i < nr; i++) seats.push({ off: o0 + 0.45 + i * run, y: y0 + i * rise + 0.05, row: i, tier: t })
       p.push([o0 + nr * run, y0 + nr * rise]); G.add(new THREE.Mesh(sweep(p, rad, n, [16, 16], corner), seat))
-      G.add(new THREE.Mesh(sweep([[o0 - 0.02, y0 - 1.15], [o0 - 0.02, y0 + 0.75], [o0 + 0.18, y0 + 0.75]], rad, n, [4, 4], corner), t ? dark : conc))
+      G.add(new THREE.Mesh(sweep([[o0 - 0.02, y0 - 1.15], [o0 - 0.02, y0 + 0.75], [o0 + 0.18, y0 + 0.75]], rad, n, t ? [4, 4] : [16, 2.1], corner), t ? dark : wall))
       const topO = o0 + nr * run, topY = y0 + nr * rise; prof.push({ o: topO, y: topY })
       if (t < rows.length - 1) { // concourse, then the next deck hangs over it
         G.add(new THREE.Mesh(sweep([[topO, topY], [topO + 1.2, topY], [topO + 1.2, topY + 3.6]], rad, n, [6, 6], corner), dark))
@@ -187,7 +194,14 @@ export class Stadium {
       const o1 = top.o + 6, inner = Math.max(9, top.o - (tiers === 1 ? 8 : 17)), y1 = H + 9 + tiers * 1.6
       const rm = new THREE.MeshStandardMaterial({ color: '#23272e', roughness: 0.8, side: THREE.DoubleSide })
       const skip = (x: number, z: number, o: number) => corner(x, z, o) || (tiers === 1 && z > 30 && false)
-      G.add(new THREE.Mesh(sweep([[o1, y1 - 2.4], [inner + 1, y1], [inner, y1 - 0.4], [inner + 1.2, y1 - 1], [o1, y1 - 3.4]], rad, n, [8, 8], skip), rm))
+      G.add(new THREE.Mesh(sweep([[o1, y1 - 2.4], [inner + 1, y1], [inner, y1 - 0.4], [inner + 1.2, y1 - 1]], rad, n, [8, 8], skip), rm))
+      // the underside, which is what you see from the gantry: steel ribs, rows of lights and a wash of the club's colour along the back
+      const deep = Math.hypot(o1 - inner - 1.2, 2.4), under = canvasTex(256, 256, g => {
+        const a = g.createLinearGradient(0, 0, 0, 256), hc = new THREE.Color(spec.home), t = (k: number, b: number) => '#' + hc.clone().multiplyScalar(k).add(new THREE.Color(b * 0.8, b * 0.95, b * 1.25)).getHexString(); a.addColorStop(0, t(0.2, 0.02)); a.addColorStop(0.35, t(0.05, 0.02)); a.addColorStop(1, t(0.02, 0.055)); g.fillStyle = a; g.fillRect(0, 0, 256, 256)
+        g.fillStyle = 'rgba(0,0,0,.42)'; for (let i = 0; i < 4; i++) g.fillRect(i * 64, 0, 7, 256); g.fillStyle = 'rgba(190,205,235,.16)'; for (let i = 0; i < 4; i++) g.fillRect(i * 64 + 7, 0, 2, 256); g.fillStyle = 'rgba(0,0,0,.3)'; for (const y of [70, 150, 226]) g.fillRect(0, y, 256, 4)
+        for (const [y, w, k] of [[112, 26, 0.75], [190, 30, 1]]) for (let i = 0; i < 4; i++) { const cx = i * 64 + 36, b = g.createRadialGradient(cx, y, 0, cx, y, 34); b.addColorStop(0, `rgba(225,235,255,${0.42 * k})`); b.addColorStop(1, 'rgba(200,220,255,0)'); g.fillStyle = b; g.fillRect(cx - 34, y - 34, 68, 68); g.fillStyle = `rgba(250,252,255,${0.95 * k})`; g.fillRect(cx - w / 2, y - 3, w, 6) }
+      }, true), um = new THREE.MeshBasicMaterial({ map: under, side: THREE.DoubleSide })
+      G.add(new THREE.Mesh(sweep([[inner + 1.2, y1 - 1], [o1, y1 - 3.4]], rad, n, [26, deep], skip), um))
       const rg: [number, number, number, number][] = []; ring(top.o + 3, rad, 40, rg); const col = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.22, y1 - H + 3, 6), conc, 40), mt = new THREE.Matrix4(); let ci = 0
       for (let i = 0; i < 40; i++) if (!corner(rg[i][0], rg[i][1], top.o)) col.setMatrixAt(ci++, mt.makeTranslation(rg[i][0], (y1 + H) / 2 - 1.5, rg[i][1])); col.count = ci; G.add(col)
       // rim: a bright line and the lamp clusters
@@ -220,13 +234,14 @@ export class Stadium {
     // dugouts, tunnel, photographers
     const glass = new THREE.MeshStandardMaterial({ color: '#9fb4c8', transparent: true, opacity: 0.28, roughness: 0.1 })
     for (const s of [-1, 1]) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(9, 0.5, 1.2), new THREE.MeshStandardMaterial({ color: s < 0 ? spec.home : spec.away, roughness: 0.7 })); b.position.y = 0.35; const rf = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 9.4, 14, 1, true, 0, Math.PI * 0.62), glass); rf.material.side = THREE.DoubleSide; rf.rotation.z = Math.PI / 2; rf.position.y = 0.55; g.add(b, rf); g.position.set(s * 13, 0, -HW - 6.6); G.add(g) }
-    const tun = new THREE.Mesh(new THREE.BoxGeometry(5, 2.7, 5), new THREE.MeshStandardMaterial({ color: '#05060a' })); tun.position.set(0, 1.35, -HW - 9.6); G.add(tun)
+    const tun = new THREE.Mesh(new THREE.BoxGeometry(5, 2.7, 5), new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.home).multiplyScalar(0.45), roughness: 0.7 })); tun.position.set(0, 1.35, -HW - 9.6); G.add(tun)
+    const mouth = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.3), new THREE.MeshBasicMaterial({ map: canvasTex(128, 64, g => { g.fillStyle = '#07080c'; g.fillRect(0, 0, 128, 64); const a = g.createRadialGradient(64, 40, 0, 64, 40, 46); a.addColorStop(0, 'rgba(255,240,214,.95)'); a.addColorStop(0.3, 'rgba(255,226,180,.42)'); a.addColorStop(1, 'rgba(255,220,170,0)'); g.fillStyle = a; g.fillRect(0, 0, 128, 64); g.fillStyle = 'rgba(6,8,12,.75)'; g.beginPath(); g.moveTo(0, 64); g.lineTo(44, 48); g.lineTo(84, 48); g.lineTo(128, 64); g.fill() }) })); mouth.position.set(0, 1.18, -HW - 7.08); G.add(mouth)
     // corner flags
     const flag = new THREE.MeshStandardMaterial({ color: spec.home, side: THREE.DoubleSide }), pole = new THREE.MeshStandardMaterial({ color: '#f4e04d' }); for (const x of [-HL, HL]) for (const z of [-HW, HW]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6), pole); p.position.set(x, 0.75, z); const f = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), flag); f.position.set(x + 0.21 * Math.sign(-x), 1.32, z); G.add(p, f) }
     this.crowd(seats, rad, q, bowl, corner, spec, r)
     if (q.glow && spec.cap > 15000) this.makeSmoke(spec, r)
     // night sky dome
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){float h=clamp(v.y,0.,1.);vec3 c=mix(vec3(.030,.040,.062),vec3(.004,.007,.016),pow(h,.45));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' })); G.add(sky)
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){float h=clamp(v.y,0.,1.);vec3 c=mix(vec3(.052,.074,.125),vec3(.005,.009,.026),pow(h,.42));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' })); G.add(sky)
     this.drawScreen(0, 0, '00:00', 'HOM', 'AWY')
   }
   private crowd(seats: { off: number; y: number; row: number; tier: number }[], rad: number, q: Quality, _bowl: boolean, corner: (x: number, z: number, o: number) => boolean, spec: StadiumSpec, r: { s: number }) {
@@ -249,14 +264,24 @@ export class Stadium {
     g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4)); g.setAttribute('iN', new THREE.InstancedBufferAttribute(nrm, 2)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(cel, 3)); g.setAttribute('iCol', new THREE.InstancedBufferAttribute(colr, 3)); g.instanceCount = want; void wide
     const m = new THREE.ShaderMaterial({
       uniforms: this.crowdU, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 iPos;attribute vec2 iN;attribute vec3 iC;attribute vec3 iCol;uniform float uT;uniform vec2 uEx;varying vec2 vUv;varying vec3 vC,vS;varying float vL;
+      vertexShader: `attribute vec4 iPos;attribute vec2 iN;attribute vec3 iC;attribute vec3 iCol;uniform float uT;uniform vec2 uEx;varying vec2 vUv;flat varying vec3 vC,vS;varying float vL;
 void main(){float ex=iC.y>.5?uEx.y:uEx.x;float ph=iPos.w*6.283;float up=step(iPos.w*.98+.01,ex);float wave=.5+.5*sin(uT*(5.+iPos.w*2.)+ph);
 vec3 f=vec3(iN.x,0.,iN.y);vec3 rt=normalize(vec3(f.z,0.,-f.x));vec3 toC=normalize(cameraPosition-iPos.xyz);float back=step(dot(toC.xz,iN),-.12);
 float row=back>.5?0.:(up>.5?(wave>.52?2.:1.):3.);
 float bob=up*abs(sin(uT*(4.6+iPos.w)+ph))*.24+(1.-up)*sin(uT*.9+ph)*.012;
 float w=1.95*1.04,h=1.08*iC.z;vec3 p=iPos.xyz+rt*position.x*w*(back>.5?-1.:1.)+vec3(0.,position.y*h+.06+up*.16+bob,0.)-f*position.y*.10;
-vUv=uv;vS=vec3(iPos.w,row,ex);vC=iCol;vL=.70+.30*smoothstep(26.,2.,iPos.y)+.1*up;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-      fragmentShader: `uniform sampler2D uMap;uniform float uDim;varying vec2 vUv;varying vec3 vC,vS;varying float vL;void main(){float sx=vUv.x*3.,ci=floor(sx);float hs=fract(sin((vS.x+ci*.317)*917.13)*4375.5);if(hs>.965)discard;float cell=floor(hs*16.);float jy=fract(hs*37.)*.10;vec2 q=vec2((cell+.03+fract(sx)*.94)/16.,(vS.y+clamp(vUv.y*1.09-jy,0.,.985)+.004)/4.);vec4 t=textureGrad(uMap,q,dFdx(vUv)*vec2(3./16.,.25),dFdy(vUv)*vec2(3./16.,.25));vec2 fw=max(abs(dFdx(vUv)),abs(dFdy(vUv)))*vec2(192.,96.);float lod=log2(max(max(fw.x,fw.y),1.));if(t.a<max(.06,.42-lod*.135))discard;float cm=fract(hs*91.);vec3 vCC=cm>.80?vec3(.75):cm>.70?vec3(.05,.06,.09):vC*(.72+cm*.5);float k=clamp((min(t.r,t.b)-t.g)*2.6,0.,1.);float l=max(t.r,t.b);vec3 c=mix(t.rgb*t.rgb*.95,vCC*(.16+l*l*1.05),k);gl_FragColor=vec4(c*uDim*vL,1.);
+vUv=uv;vS=vec3(iPos.w,row,ex);vC=iCol;vL=.44+.62*smoothstep(27.,2.,iPos.y)+.1*up;gl_Position=distance(cameraPosition,iPos.xyz)<7.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
+      fragmentShader: `uniform sampler2D uMap;uniform float uDim,uT;varying vec2 vUv;flat varying vec3 vC,vS;varying float vL;
+void main(){float sx=vUv.x*3.,ci=clamp(floor(sx),0.,2.),fx=sx-ci;float hs=fract(sin((vS.x+ci*.317)*917.13)*4375.5);if(hs>.965)discard;float cell=floor(hs*16.);float jy=fract(hs*37.)*.10;
+vec2 fw=max(abs(dFdx(vUv)),abs(dFdy(vUv)))*vec2(192.,96.);float lod=log2(max(max(fw.x,fw.y),1.));
+// a phone taken out for a picture: one bright frame somewhere in the stand, many more when something has happened
+float fl=fract(sin((vS.x+ci*.71)*613.7+floor(uT*9.+hs*9.)*12.989)*43758.5);vec2 fp=(vec2(fx,vUv.y)-vec2(.5,.74))*vec2(1.,1.7);float flash=step(.99987-vS.z*.0032,fl)*smoothstep(.5,.0,length(fp));
+// far away the picture of the next fan along would run into this one, so the edge is left out
+float ed=clamp(exp2(lod)*.022,.03,.13);if(flash<.02&&(fx<ed||fx>1.-ed))discard;
+vec2 q=vec2((cell+.03+fx*.94)/16.,(vS.y+clamp(vUv.y*1.09-jy,0.,.985)+.004)/4.);vec4 t=textureGrad(uMap,q,dFdx(vUv)*vec2(3./16.,.25),dFdy(vUv)*vec2(3./16.,.25));if(flash<.02&&t.a<max(.06,.42-lod*.135))discard;
+float cm=fract(hs*91.);vec3 vCC=cm>.80?vec3(.75):cm>.70?vec3(.05,.06,.09):vC*(.72+cm*.5);float k=clamp((min(t.r,t.b)-t.g)*2.6,0.,1.);float l=max(t.r,t.b);vec3 c=mix(t.rgb*t.rgb*.95,vCC*(.16+l*l*1.05),k);
+// the light comes from above: heads and shoulders catch it, laps are in the shade of the row in front
+c*=mix(.42,1.14,smoothstep(.12,.72,vUv.y));gl_FragColor=vec4(c*uDim*vL+flash*vec3(2.6,2.8,3.2),1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,

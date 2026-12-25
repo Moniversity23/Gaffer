@@ -4,9 +4,9 @@ import { Session, type ViewMode } from '../src/match/session'
 import { FrameLog } from '../src/render/frames'
 import { mkTeam } from './fixture'
 export function stub() { const log = new FrameLog(18), b = new Float32Array(9); let cuts = 0, at = 0, draws = 0; return { log, at: () => at, draws: () => draws, special: null as any, cuts: () => cuts, cut() { cuts++ }, lineup() {}, render(t: number) { at = t; draws++; if (log.n > 3) log.ball(t, b) }, ballPos: () => b, tag: () => null, stadium: { excite() {}, flare() {}, drawScreen() {}, goals: [{ strike() {} }, { strike() {} }] } } as any }
-export function play(mode: ViewMode, seed: number, dt = 1 / 30, o: { ko?: boolean; speed?: number } = {}) {
+export function play(mode: ViewMode, seed: number, dt = 1 / 30, o: { ko?: boolean; speed?: number; reach?: number } = {}) {
   const set = { seed, teams: [mkTeam(75, 1, {}, 3, true), mkTeam(74, 2)] as any, wet: 0.1, extraTime: !!o.ko }, v = mode === 'text' || mode === 'instant' ? null : stub()
-  const booth: any = { who: () => null, club: ['', ''], clubName: ['Home', 'Away'], home: 0 }; let s: Session, breaks = 0, goalsShown = 0, end = false; s = new Session(set, v, booth, i => (i < 0 ? '' : 'P' + s.m.s.p[i].ref)); if (o.speed) s.speed = o.speed
+  const booth: any = { who: () => null, club: ['', ''], clubName: ['Home', 'Away'], home: 0 }; let s: Session, breaks = 0, goalsShown = 0, end = false; s = new Session(set, v, booth, i => (i < 0 ? '' : 'P' + s.m.s.p[i].ref)); if (o.speed) s.speed = o.speed; s.reach = o.reach ?? 250
   s.onBreak = () => { breaks++ }; s.onEnd = () => { end = true }; s.onEvent = e => { if (e.k === 'goal') goalsShown++ }; s.begin(mode); let t = 0, n = 0, still = 0, stall = 0, blank = 0, run = 0; const sec = (c: string) => { const m = /^(\d+):(\d+)$/.exec(c); return m ? +m[1] * 60 + +m[2] : -1 }; const st: Record<string, number> = {}, seq: string[] = []; let last = ''
   while (!end && n++ < 4e5) {
     // the promise to the viewer: every frame of a 3D match draws, and unless it cuts, time in the picture moves on with the clock

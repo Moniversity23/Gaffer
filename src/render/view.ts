@@ -13,20 +13,43 @@ export const CAMS: { k: CamMode; name: string }[] = [{ k: 'broadcast', name: 'Br
 export interface Cast { key: string; name: string; num: number; look: Look; foot: 0 | 1; gk: boolean; boots: string; capt?: boolean }
 export interface ViewSetup { stadium: StadiumSpec; quality: string; kits: [Kit, Kit]; gk: [Kit, Kit]; cast: [Cast[], Cast[]]; refLook: Look }
 
+/** the look of the broadcast: the film curve, then a little more colour and bite, cool in the shade and warm in the light. Part of drawing each point, so it costs no extra pass over the picture */
+const GRADE = `vec3 CustomToneMapping(vec3 color){vec3 c=ACESFilmicToneMapping(color);c=max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.08));vec3 g=sqrt(c);g=mix(g,g*g*(3.-2.*g),.26);g+=(1.-g)*g*vec3(-.012,.0,.022)*(1.-2.*g);return g*g;}`
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(/vec3 CustomToneMapping\([^}]*}/, GRADE)
+
 const ballMat = () => {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.34 })
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.34, emissive: '#ffffff', emissiveIntensity: 0.12 })
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=normalize(position);')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <map_fragment>', `
 {vec3 n=normalize(vL);float g=1.618034;float best=-1.,sec=-1.;vec3 bc=vec3(0.);for(int i=0;i<12;i++){int k=i/4;float a=(i%2==0)?1.:-1.,b=((i/2)%2==0)?g:-g;vec3 v=k==0?vec3(0.,a,b):k==1?vec3(a,b,0.):vec3(b,0.,a);float d=dot(n,normalize(v));if(d>best){sec=best;best=d;bc=normalize(v);}else if(d>sec)sec=d;}
 float seam=1.-smoothstep(.004,.018,best-sec);vec3 t=normalize(cross(bc,vec3(.31,.72,.62)));vec3 u=cross(bc,t);float an=atan(dot(n,t),dot(n,u));float star=smoothstep(.02,-.02,acos(best)-(.26+.10*cos(an*5.)));vec3 c=mix(vec3(.90,.91,.93),vec3(.06,.07,.20),star);c=mix(c,vec3(.75,.06,.14),smoothstep(.02,-.02,acos(best)-(.11+.05*cos(an*5.))));diffuseColor.rgb=mix(c,vec3(.45),seam*.6);}`) }
   return m
 }
-const V = new THREE.Vector3(), W = new THREE.Vector3()
+const V = new THREE.Vector3(), W = new THREE.Vector3(), WHITE = new THREE.Color('#fff')
+
+/** a pale streak behind a ball that has really been hit, so that a shot can be followed on a small screen */
+class Streak {
+  private n = 14; private P = new Float32Array(this.n * 6); private A = new Float32Array(this.n * 2); private g = new THREE.BufferGeometry(); private a = new Float32Array(9); private b = new Float32Array(9); private d = new THREE.Vector3(); private s = new THREE.Vector3(); mesh: THREE.Mesh
+  constructor() {
+    const I: number[] = []; for (let i = 0; i < this.n - 1; i++) { const k = i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) }
+    this.g.setAttribute('position', new THREE.BufferAttribute(this.P, 3)); this.g.setAttribute('al', new THREE.BufferAttribute(this.A, 1)); this.g.setIndex(I)
+    this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute float al;varying float v;void main(){v=al;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(.95,.98,1.,v);}' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4
+  }
+  update(L: FrameLog, t: number, cam: THREE.Vector3, size: number) {
+    const { a, b, d, s, P, A, n } = this; let on = false, live = true; L.ball(t, a)
+    for (let i = 0; i < n; i++) {
+      L.ball(Math.max(L.first + 0.02, t - (i + 1) * 0.02), b); d.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); const v = d.length() / 0.02; if (v > 55) live = false // the picture was cut here
+      s.set(cam.x - a[0], cam.y - a[1], cam.z - a[2]).cross(d).normalize().multiplyScalar(size * 0.92 * (1 - i / n)); const al = live ? smooth(13, 27, v) * 0.42 * Math.pow(1 - i / (n - 1), 1.4) : 0; if (al > 0.01) on = true
+      for (const k of [0, 1]) { const o = (i * 2 + k) * 3, q = k ? 1 : -1; P[o] = a[0] + s.x * q; P[o + 1] = a[1] + s.y * q; P[o + 2] = a[2] + s.z * q; A[i * 2 + k] = al } a.set(b)
+    }
+    this.mesh.visible = on; if (on) { this.g.attributes.position.needsUpdate = true; this.g.attributes.al.needsUpdate = true }
+  }
+}
 
 export class MatchView {
   R: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 1, 0.3, 700)
   stadium!: Stadium; men: (Human | null)[] = []; log = new FrameLog(18); an!: Animator
-  private setup!: ViewSetup; private ball!: THREE.Mesh; private sun!: THREE.DirectionalLight; private blobs!: THREE.InstancedMesh; private q!: Quality
+  private setup!: ViewSetup; private ball!: THREE.Mesh; private streak = new Streak(); private ring!: THREE.Mesh; private ringA = 0; private sun!: THREE.DirectionalLight; private blobs!: THREE.InstancedMesh; private q!: Quality
   private pos = new THREE.Vector3(0, 18, 60); private tgt = new THREE.Vector3(); private fov = 30; private wall = 0; private actor: Actor[] = []; private samp = Array.from({ length: NA }, newSample); private b = new Float32Array(9)
   private spare = new Map<string, Human>(); private vis: string[] = []; mode: CamMode = 'broadcast'; private snap = true
   /** a temporary camera chosen by the match director: close-ups and replay angles */
@@ -34,7 +57,7 @@ export class MatchView {
   private yawS = new Float32Array(NA); lift = 0
   constructor(public canvas: HTMLCanvasElement) {
     this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false })
-    this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.18; this.R.outputColorSpace = THREE.SRGBColorSpace
+    this.R.toneMapping = THREE.CustomToneMapping; this.R.toneMappingExposure = 1.22; this.R.outputColorSpace = THREE.SRGBColorSpace
   }
   async build(s: ViewSetup, progress: (p: number, t: string) => void) {
     this.setup = s; const q = (this.q = QUALITY[s.quality] ?? QUALITY.balanced)
@@ -46,17 +69,23 @@ export class MatchView {
     this.sun = new THREE.DirectionalLight('#fff8ee', 2.5); this.scene.add(this.sun, this.sun.target)
     const f = new THREE.DirectionalLight('#dbe7ff', 1.35); f.position.set(46, 40, 44); this.scene.add(f); const g = new THREE.DirectionalLight('#cfdcff', 0.8); g.position.set(-50, 36, 40); this.scene.add(g)
     if (q.shadows) { const c = this.sun.shadow; this.sun.castShadow = true; c.mapSize.set(q.map, q.map); const o = c.camera; o.left = -26; o.right = 26; o.top = 24; o.bottom = -24; o.near = 10; o.far = 130; c.bias = -0.0008; c.normalBias = 0.03; c.intensity = 0.72 }
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.112, 24, 16), ballMat()); this.ball.castShadow = true; this.scene.add(this.ball)
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.112, 24, 16), ballMat()); this.ball.castShadow = true; this.scene.add(this.ball, this.streak.mesh)
     // soft contact + the pale crossed shadows floodlights throw
     const bt = document.createElement('canvas'); bt.width = bt.height = 64; const x = bt.getContext('2d')!, a = x.createRadialGradient(32, 32, 0, 32, 32, 32); a.addColorStop(0, 'rgba(0,0,0,1)'); a.addColorStop(0.45, 'rgba(0,0,0,.5)'); a.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = a; x.fillRect(0, 0, 64, 64)
     this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bt), transparent: true, depthWrite: false, opacity: q.shadows ? 0.22 : 0.3, color: '#000' }), (NA + 1) * 5); this.blobs.frustumCulled = false; this.blobs.renderOrder = 1; this.scene.add(this.blobs)
+    // a soft ring in his team's colour under the man on the ball
+    const rt = document.createElement('canvas'); rt.width = rt.height = 128; const y = rt.getContext('2d')!; for (const [w, al] of [[15, 0.16], [9, 0.3], [4, 1]]) { y.lineWidth = w; y.strokeStyle = `rgba(255,255,255,${al})`; y.beginPath(); y.arc(64, 64, 52, 0, 7); y.stroke() }
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(rt), transparent: true, depthWrite: false, toneMapped: false })); this.ring.renderOrder = 2; this.ring.visible = false; this.scene.add(this.ring)
     this.men = new Array(NA).fill(null)
     let n = 0; const tot = s.cast[0].length + s.cast[1].length
     for (const t of [0, 1] as const) {
       const sheet = numberSheet(s.cast[t].map(c => ({ num: c.num, name: c.name })), s.kits[t].num, numberEdge(s.kits[t])), gks = numberSheet(s.cast[t].map(c => ({ num: c.num, name: c.name })), s.gk[t].num, 'rgba(0,0,0,0)')
-      for (let i = 0; i < s.cast[t].length; i++) { const c = s.cast[t][i]; const h = await makeHuman(pk, c.look, c.gk ? s.gk[t] : s.kits[t], c.gk ? gks : sheet, i, { hi: q.hi, boots: c.boots, capt: c.capt }); this.spare.set(t + ':' + i, h); progress(0.35 + (0.6 * ++n) / tot, 'Players in the tunnel') }
+      for (let i = 0; i < s.cast[t].length; i++) { const c = s.cast[t][i]; const h = await makeHuman(pk, c.look, c.gk ? s.gk[t] : s.kits[t], c.gk ? gks : sheet, i, { hi: q.hi, boots: c.boots, capt: c.capt }); (h.mesh.material as THREE.Material).userData.u.uRim.value = 1.5; this.spare.set(t + ':' + i, h); progress(0.35 + (0.6 * ++n) / tot, 'Players in the tunnel') }
     }
-    const rs = numberSheet([], '#fff', '#fff'); const r = await makeHuman(pk, s.refLook, { a: '#0d0e12', b: '#0d0e12', c: '#e8d21d', pat: 0, shorts: '#0d0e12', socks: '#0d0e12', num: '#fff' }, rs, 24, { boots: '#111' }); this.men[22] = r; this.scene.add(r.group)
+    // The referee wears black unless a team plays in something close to it, then the first bright colour that nobody on the pitch has on
+    const rgb = (h: string) => new THREE.Color(h).toArray().map(v => Math.sqrt(v)), gap = (h: string) => Math.min(...[...s.kits, ...s.gk].map(k => { const a = rgb(h), b = rgb(k.a); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) }))
+    const tops = ['#0d0e12', '#e9d820', '#59c2ee', '#ef6a1f', '#d43a8c'], shirt = tops.find(h => gap(h) > 0.45) ?? tops.sort((a, b) => gap(b) - gap(a))[0]
+    const rs = numberSheet([], '#fff', '#fff'); const r = await makeHuman(pk, s.refLook, { a: shirt, b: shirt, c: shirt === '#0d0e12' ? '#e8d21d' : '#0d0e12', pat: 0, shorts: '#0d0e12', socks: '#0d0e12', num: '#fff' }, rs, 24, { boots: '#111' }); this.men[22] = r; this.scene.add(r.group)
     for (let i = 0; i < NA; i++) this.actor.push(idleActor(i))
     this.resize(); progress(0.97, 'Kick-off'); await this.R.compileAsync(this.scene, this.cam)
   }
@@ -97,6 +126,7 @@ export class MatchView {
     const L = this.log; if (L.n < 3) return; this.wall += dt; const b = this.b; L.ball(t, b); const gd = dt * Math.max(1, this.rate)
     this.ball.position.set(b[0], b[1], b[2]); this.ball.quaternion.set(b[3], b[4], b[5], b[6]); const goal = b[8] > 0.5
     this.camera(t, dt)
+    const far = this.cam.position.distanceTo(this.ball.position), big = clamp(far / 36, 1, 1.36); this.ball.scale.setScalar(big); this.streak.update(L, t, this.cam.position, 0.112 * big)
     const H = this.canvas.height, k = 1.8 / (2 * Math.tan((this.cam.fov * Math.PI) / 360)), mt = new THREE.Matrix4(), fr = new THREE.Frustum().setFromProjectionMatrix(mt.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)), sph = new THREE.Sphere(new THREE.Vector3(), 1.6)
     let bi = 0; const ease = [1, 1.5, 2.2][this.sharp?.level ?? 0], bm = this.blobs, e = new THREE.Matrix4()
     for (let i = 0; i < NA; i++) {
@@ -110,7 +140,7 @@ export class MatchView {
       h.group.position.set(s.x, 0, s.z); h.group.rotation.y = Math.PI / 2 - yaw
       sph.center.set(s.x, 0.9, s.z); const seen = fr.intersectsSphere(sph); h.group.visible = seen || this.moving
       const d = this.cam.position.distanceTo(sph.center), px = (k / d) * H
-      h.setLod(px > 230 * ease ? 0 : px > 62 * ease ? 1 : 2)
+      h.setLod(px > 230 * ease ? 0 : px > 74 * ease ? 1 : 2)
       if (seen || d < 40) {
         a.fwd = s.vx * c + s.vz * sn; a.side = s.vx * sn - s.vz * c; a.phase = s.phase; a.act = s.act; a.at = s.at; a.ad = s.ad; a.ax = s.ax; a.ay = s.ay; a.az = s.az; a.lean = s.lean; a.pitch = s.pitch; a.tired = 1 - s.en; a.time = t; a.gk = i === 0 || i === 11
         if (s.act === 'dive') a.ax = s.ax * -(Math.sin(yaw + Math.PI / 2) > 0 ? 1 : -1) // world side → his own side
@@ -123,6 +153,9 @@ export class MatchView {
       bm.setMatrixAt(bi++, e.makeScale(1.05 * lie, 1, 1.05 * lie).setPosition(s.x, 0.012, s.z))
       for (let j = 0; j < 4; j++) { const an = Math.PI / 4 + (j * Math.PI) / 2, cx = Math.cos(an), cz = Math.sin(an), l = 1.9; e.makeRotationY(-an); e.scale(V.set(l, 1, 0.46 * air)); e.setPosition(s.x + cx * l * 0.42, 0.014 + j * 0.001, s.z + cz * l * 0.42); bm.setMatrixAt(bi++, e) }
     }
+    const o = b[7], who = o >= 0 && o < 22 ? this.samp[o] : null, rm = this.ring.material as THREE.MeshBasicMaterial, show = !!who && !this.special && !goal && this.mode !== 'player'
+    if (show) { if (this.ring.userData.o !== o) { this.ring.userData.o = o; this.ringA = Math.min(this.ringA, 0.25); const c = this.setup.kits[o < 11 ? 0 : 1].a; rm.color.set(c).lerp(WHITE, 0.2) } this.ring.position.set(who!.x, 0.022, who!.z) }
+    this.ringA += ((show ? 0.85 : 0) - this.ringA) * Math.min(1, dt * 7); if (this.fresh) this.ringA = 0; rm.opacity = this.ringA; this.ring.visible = this.ringA > 0.02
     const by = clamp(1 - b[1] / 6, 0.25, 1); bm.setMatrixAt(bi++, e.makeScale(0.34 / by, 1, 0.34 / by).setPosition(b[0], 0.016, b[2])); bm.count = bi; bm.instanceMatrix.needsUpdate = true
     if (this.moving) { const tx = this.tgt.x, tz = clamp(this.tgt.z, -26, 26); this.sun.target.position.set(tx, 0, tz); this.sun.position.set(tx - 24, 52, tz - 30); this.sun.target.updateMatrixWorld() } else this.sun.position.set(-24, 52, -30)
     this.fresh = false; this.stadium.update(this.wall, dt, this.cam)
@@ -154,7 +187,9 @@ export class MatchView {
       }
       default: { // broadcast: a gantry on the halfway line that slides a little and pans a lot
         const near = smooth(-34, 34, bz), wide = clamp(Math.hypot(lead[0] - b[0], lead[2] - b[2]) * 0.5, 0, 3.5)
-        P.set(bx * 0.66, tall ? 13.2 + near * 2.4 : 16.5, (tall ? 47 : 58) + near * 2.5); T.set(lerp(bx, bx * 0.97, 0.5) + lx, 0.3, bz * (tall ? 0.86 : 0.62) - (tall ? 1.5 : 1)); hf = (tall ? 18.8 + near * 9.8 : 32.5 + near * 5.4) + wide + this.zoom; k = 2.3; kp = 1.7
+        // it stands just in front of the upper deck, so no seat or fan is ever in the way, and closes in as an attack nears the goal
+        const box = smooth(22, 40, Math.abs(bx)), snug = tall ? 1 : lerp(0.86, 1, smooth(1.25, 1.95, asp)), high = clamp(b[1] - 2, 0, 9) * 0.16
+        P.set(bx * (tall ? 0.5 : 0.62), tall ? 12.2 + near * 2.6 : 14.2 + near * 0.5, tall ? 47 + near * 2.5 : 51.6 + near * 1.2); T.set(lerp(bx, bx * 0.97, 0.5) + lx + Math.sign(bx) * box * (tall ? 1.6 : 2.6), 0.5 + high, bz * (tall ? (bz < 0 ? 0.76 : 0.86) : 0.64) - (tall ? 1.2 : 0.6)); hf = ((tall ? 16.6 + near * 9.4 : 31.4 + near * 7) * (1 - 0.13 * box) + wide + high) * snug + this.zoom; k = 2.4; kp = 1.8
       }
     }
     if (this.snap) { this.pos.copy(P); this.tgt.copy(T); this.fov = hf; this.snap = false }

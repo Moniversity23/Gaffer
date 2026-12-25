@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { hash } from '../core/rng'
 import { sound } from '../audio/audio'
 import type { Booth } from '../audio/commentary'
@@ -75,7 +76,7 @@ export function MatchScreen() {
   const [load, setLoad] = useState<{ p: number; t: string } | null>({ p: 0, t: 'Walking out' }), [h, setH] = useState<Hud | null>(null), [pane, setPane] = useState(''), [cam, setCam] = useState<CamMode>('broadcast'), [sp, setSp] = useState(0), [goal, setGoal] = useState<{ n: number; name: string; team: number; txt: string } | null>(null), [brk, setBrk] = useState(false), [small, setSmall] = useState(false), [mute, setMute] = useState(w.prefs.vol <= 0), [mode, setMode] = useState<ViewMode>(M.mode as ViewMode), [talked, setTalked] = useState(''), [err, setErr] = useState('')
   const flat2 = mode === 'text' || mode === 'instant'; useEffect(() => { hold(!flat2); return () => hold(false) }, [flat2])
   useEffect(() => {
-    let raf = 0, dead = false, s: Session, view: any = null, last = performance.now(), hudT = 0, radT = 0, saveT = 0, fails = 0, skip = false, away = false, gn = 0, lock: any = null
+    let raf = 0, dead = false, s: Session, view: any = null, last = performance.now(), hudT = 0, radT = 0, saveT = 0, fails = 0, skip = false, away = false, gn = 0, lock: any = null, shown = '0false'
     const set: MatchSetup = M.live?.set ?? setupMatch(w, f), pid = (i: number) => set.teams[i < 11 ? 0 : 1].players[s.m.s.p[i].ref].id, names = (i: number) => (i < 0 ? '' : set.teams[i < 11 ? 0 : 1].players[s.m.s.p[i].ref].name)
     const booth: Booth = { who: i => { const p = i >= 0 ? w.P[pid(i)] : null; return p ? { grp: p.grp, li: p.li, name: p.l } : null }, club: [H, A].map(c => (c.own ? '' : `clubs:${c.nat}_${c.id % 32}`)) as [string, string], clubName: [H.name, A.name], home: 0 }
     // the screen lock is dropped by the phone whenever you leave the app, so it has to be asked for again each time you come back
@@ -90,9 +91,10 @@ export function MatchScreen() {
       raf = requestAnimationFrame(loop); if (!s) return; if (w.prefs.quality === 'saver' && (skip = !skip)) return; const real = away ? 0 : (now - last) / 1000, dt = real > 1.5 || away ? 0.016 : Math.max(0, real); last = now; away = false // a slow frame is a slow frame: only a trip to another app is left out
       try { s.frame(dt); fails = 0 } catch (e) { console.error(e); if (++fails > 4) { fails = 0; flatten('The 3D picture stopped. Carrying on in 2D') } else s.rescue() }
       if (view && (s.phase === 'live' || s.phase === 'replay') && !s.paused) view.pace(real)
-      const o = s.hud(), tg = tagR.current; if (tg) { if (o.tag && !o.replay) { tg.style.display = ''; tg.style.left = o.tag.x * 100 + '%'; tg.style.top = o.tag.y * 100 + '%'; const n = names(o.tag.i); if (tg.textContent !== n) tg.textContent = n } else tg.style.display = 'none' }
+      const o = s.hud(), tg = tagR.current; if (tg) { if (o.tag && !o.replay) { tg.style.display = ''; tg.style.left = o.tag.x * 100 + '%'; tg.style.top = o.tag.y * 100 + '%'; const n = names(o.tag.i); if (tg.textContent !== n) { tg.textContent = n; tg.style.borderColor = o.tag.i < 11 ? H.kit.a : kits[1].a } } else tg.style.display = 'none' }
       radT += dt; const c = rad.current; if (c && c.width && radT > 0.03) { radT = 0; const g = c.getContext('2d')!, d = c.width / c.clientWidth; g.setTransform(d, 0, 0, d, 0, 0); flat(g, c.clientWidth, c.clientHeight, s.m, kits, false, names) } const b = big.current; if (b && b.width && b.clientWidth) { const g = b.getContext('2d')!, d = b.width / b.clientWidth; g.setTransform(d, 0, 0, d, 0, 0); flat(g, b.clientWidth, b.clientHeight, s.m, kits, true, names) }
-      hudT += dt; saveT += dt; if (hudT > 0.12) { hudT = 0; setH(o) } if (saveT > 15) { saveT = 0; if (!s.paused && s.phase !== 'break') freeze() }
+      hudT += dt; saveT += dt; const cut = `${o.cuts}${o.replay}`; if (cut !== shown) { shown = cut; hudT = 0; flushSync(() => setH(o)) } else if (hudT > 0.12) { hudT = 0; setH(o) } // the wipe has to be there in the very frame the picture changes
+      if (saveT > 15) { saveT = 0; if (!s.paused && s.phase !== 'break') freeze() }
     }
     ;(async () => {
       try {
@@ -108,19 +110,21 @@ export function MatchScreen() {
       } catch (e) { console.error(e); setErr((e as Error).message || 'The 3D view could not start') }
     })()
     addEventListener('resize', size); document.addEventListener('visibilitychange', hide); addEventListener('pagehide', freeze)
-    return () => { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', size); document.removeEventListener('visibilitychange', hide); removeEventListener('pagehide', freeze); sound.stop(); view?.dispose(); lock?.release?.().catch(() => {}) }
+    return () => { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', size); document.removeEventListener('visibilitychange', hide); removeEventListener('pagehide', freeze); sound.stop(); s?.close(); view?.dispose(); lock?.release?.().catch(() => {}) }
   }, [])
   const paneR = useRef(''); paneR.current = pane; const s = ses.current
   useEffect(() => { if (s) s.paused = !!pane; dispatchEvent(new Event('resize')) }, [pane, small, load, flat2, brk])
   const tac = s?.m.s.tm[me].tac, T = (x: Partial<Tactics>, t: string) => { if (!s) return; s.tactics(me, x); s.note(t, me); setH(s.hud()) }
   const view = (m: ViewMode) => { if (!s) return; setMode(m); w.prefs.view = m; const go3 = m !== 'text' && m !== 'instant'; setPane(''); if (go3 && !s.view) (s as any).make().then(() => s.setMode(m)).catch(() => { setLoad(null); setMode('text'); s.setMode('text'); s.paused = false; toast('The 3D picture could not start on this device', 'bad') }); else s.setMode(m) }
+  const rep = useRef(false), key = useRef(''), now = `${h?.cuts}${h?.replay}`; if (now !== key.current) { rep.current = key.current.endsWith('true'); key.current = now } // coming back from a replay gets the long wipe too
   const last = s?.feed[s.feed.length - 1], subsLeft = s ? 5 - s.m.s.tm[me].subs - s.m.s.subQ.filter(q => q.team === me).length : 5, x = h?.xg ?? [0, 0]
-  const Score = <button className="gl bug" onClick={() => setPane('stats')} aria-label={`${H.name} ${h?.score[0] ?? 0}, ${A.name} ${h?.score[1] ?? 0}. Tap for match stats`}><span className="r1b"><span className="t">{h?.clock ?? '00:00'}</span><i style={{ background: H.kit.a }} /><span>{H.code}</span><b>{h?.score[0] ?? 0}</b><b>{h?.score[1] ?? 0}</b><span>{A.code}</span><i style={{ background: kits[1].a }} /></span><span className="r2b"><small>xG {x[0].toFixed(2)}</small><i style={{ background: kits[1].a }}><i style={{ width: `${50 + Math.max(-1, Math.min(1, h?.mom ?? 0)) * 42}%`, background: H.kit.a }} /></i><small>{x[1].toFixed(2)}</small></span></button>
+  const Score = <button className="gl bug" onClick={() => setPane('stats')} aria-label={`${H.name} ${h?.score[0] ?? 0}, ${A.name} ${h?.score[1] ?? 0}. Tap for match stats`}><span className="r1b"><span className="t">{h?.clock ?? '00:00'}</span><i style={{ background: H.kit.a }} /><span>{H.code}</span><b>{h?.score[0] ?? 0}</b><b>{h?.score[1] ?? 0}</b><span>{A.code}</span><i style={{ background: kits[1].a }} /></span><span className="r2b"><small>xG {x[0].toFixed(2)}</small><i style={{ background: kits[1].a }}><i style={{ width: `${50 + Math.max(-1, Math.min(1, h?.mom ?? 0)) * 42}%`, background: H.kit.a }} /></i><small>{x[1].toFixed(2)}</small></span><span className="r3b"><i style={{ width: `${(h?.prog ?? 0) * 100}%` }} />{(s?.goals() ?? []).map((g, i) => <em key={i} style={{ left: `${g.at * 100}%`, background: g.team ? kits[1].a : H.kit.a }} />)}</span></button>
   return <div className="mt">
     <canvas ref={cv} className="v" style={{ visibility: flat2 ? 'hidden' : 'visible' }} />
     {!flat2 && <div ref={tagR} className="nt" style={{ display: 'none' }} />}
     {flat2 && s && <div className="flt"><canvas ref={big} /><div className="scroll">{[...s.feed].reverse().slice(0, 60).map(l => <Say key={l.id} l={l} me={me} />)}</div></div>}
-    {!flat2 && !brk && !!h?.cuts && <div key={h.cuts} className="cutm num" aria-hidden>{h.clock.split(':')[0].replace(/^0/, '')}'</div>}
+    {!flat2 && !brk && h && (h.cuts > 0 || h.replay || rep.current) && <div key={`${h.cuts}${h.replay}`} className={'wipe' + (h.replay || rep.current ? ' r' : '')} aria-hidden style={{ '--w1': H.kit.a, '--w2': kits[1].a } as any}><i /><i /><i>{(h.replay || rep.current) && <Crest c={H} s={128} />}</i></div>}
+    {!flat2 && !brk && !!h?.cuts && !h.replay && <div key={h.cuts} className="cutm num" aria-hidden style={{ '--w1': H.kit.a, '--w2': kits[1].a } as any}><span>{Number(h.clock.split(':')[0])}'</span></div>}
     {goal && !h?.replay && <div key={goal.n} className="goal" style={{ '--gc': goal.team ? kits[1].a : H.kit.a, '--go': onCol(goal.team ? kits[1].a : H.kit.a) } as any}><h1 style={goal.txt.length > 6 ? { fontSize: 'min(17vw,110px)' } : undefined}>{goal.txt}</h1><p>{goal.name}</p></div>}
     {!load && <><div className="hudt">{Score}<div className="g" /><button className="gl pse" aria-label="Pause" onClick={() => setPane('menu')}><Ic n="pause" s={24} /></button></div>
       {h?.replay ? <><div className="rp">REPLAY</div><button className="gl skp" onClick={() => s?.skipReplay()}>Skip<Ic n="next" s={18} /></button></> : <div className={'sml' + (flat2 ? ' fl' : '')}><div className="gl spd" role="radiogroup" aria-label="Speed">{SPEEDS.map(([n, v], i) => <button key={n} role="radio" aria-checked={sp === i} aria-label={`Speed ${n}`} className={sp === i ? 'on' : ''} onClick={() => { setSp(i); if (s) s.speed = v }}>×{n[0]}</button>)}</div><div className="row" style={{ gap: 7 }}>{!flat2 && <button className="gl" aria-label={`Camera: ${SHOW[cam]}. Tap to change`} onClick={() => { const k = Object.keys(SHOW) as CamMode[], n = k[(k.indexOf(cam) + 1) % k.length]; setCam(n); s?.view?.setMode(n) }}><Ic n="cam" s={19} /><span className="cn2">{SHOW[cam]}</span></button>}<button className="gl" aria-label={mute ? 'Turn sound on' : 'Turn sound off'} onClick={() => { sound.unlock(); sound.setVol({ master: mute ? Math.max(0.6, w.prefs.vol) : 0 }); setMute(!mute) }}><Ic n={mute ? 'mute' : 'snd'} s={19} /></button></div></div>}
