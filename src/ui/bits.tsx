@@ -47,8 +47,8 @@ export const Bar = ({ v, c }: { v: number; c?: string }) => <div className="bar"
 export const Form = ({ f }: { f: string[] }) => <span className="fm">{f.slice(-5).map((x, i) => <b key={i} className={x}>{x}</b>)}</span>
 /** keeps the chosen tab in sight when a row of tabs is wider than the phone */
 export const inView = (e: HTMLElement | null) => { const p = e?.parentElement; if (e && p && p.scrollWidth > p.clientWidth && !p.dataset.s) { p.dataset.s = '1'; p.scrollLeft = e.offsetLeft - p.offsetLeft - p.clientWidth / 2 + e.clientWidth / 2 } }
-export const Seg = ({ v, set, o }: { v: string; set: (k: string) => void; o: [string, string][] }) => <div className="seg" role="tablist">{o.map(([k, n]) => <button key={k} ref={v === k ? inView : undefined} role="tab" aria-selected={v === k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{n}</button>)}</div>
-export const Sld = ({ v, set, o }: { v: number; set: (k: number) => void; o: [number, string][] }) => <div className="sld">{o.map(([k, n]) => <button key={k} aria-pressed={v === k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{n}</button>)}</div>
+export const Seg = ({ v, set, o }: { v: string; set: (k: string) => void; o: [string, string][] }) => <div className={'seg' + (o.length > 6 ? ' many' : o.length > 4 ? ' five' : '')} role="tablist">{o.map(([k, n]) => <button key={k} ref={v === k ? inView : undefined} role="tab" aria-selected={v === k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{n}</button>)}</div>
+export const Sld = ({ v, set, o }: { v: number; set: (k: number) => void; o: [number, string][] }) => <div className={'sld' + (o.length > 4 ? ' five' : '')}>{o.map(([k, n]) => <button key={k} aria-pressed={v === k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{n}</button>)}</div>
 export const Stat = ({ v, t, c = '' }: { v: ReactNode; t: string; c?: string }) => <div className="st"><b className={c}>{v}</b><span>{t}</span></div>
 export function Sheet({ children, close }: { children: ReactNode; close: () => void }) { const c = useRef(close); c.current = close; useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') c.current() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, []); return <div className="sheet" onClick={close} role="dialog" aria-modal="true"><div onClick={e => e.stopPropagation()}><div className="shx"><button aria-label="Close" onClick={close}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>{children}</div></div> }
 /** the last step of a page sits in its own bar under the page, so it never lies over what you are reading */
@@ -83,6 +83,7 @@ export const Fact = ({ n, v, w, c = '' }: { n: string; v: ReactNode; w?: boolean
 /** a named bar, for anything out of a hundred */
 export const Meter = ({ n, v, t, c }: { n: string; v: number; t?: ReactNode; c?: string }) => <div className="mtr"><div className="row sb"><span>{n}</span><b>{t ?? Math.round(v)}</b></div><Bar v={v} c={c} /></div>
 /** what a rating out of ten looks like: green for a fine game, amber for a poor one */
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 export const Mark = ({ v }: { v: number }) => <b className={'mk ' + (v >= 8 ? 'a' : v >= 7 ? 'b' : v >= 6.3 ? 'c' : 'd')}>{v.toFixed(1)}</b>
 /** six sides of a player drawn as one shape */
 export function Radar({ v }: { v: [string, number][] }) {

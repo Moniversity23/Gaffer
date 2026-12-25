@@ -13,7 +13,7 @@ On Android, open the link in Chrome and choose *Install app*. On iPhone, use Saf
 
 ## What is in it
 
-- **Matches.** Full 3D with broadcast, tactical, sideline, behind-goal, ball and player cameras, automatic replays, VAR, extra time and penalties. Watch everything, extended highlights, key moments, a 2D pitch with written commentary, or skip to the result. All of them play the same match, at 1x, 2x or 4x. Changes you make on the touchline last for that match only.
+- **Matches.** Full 3D with broadcast, tactical, sideline, behind-goal, ball and player cameras, automatic replays, VAR, extra time and penalties. Watch everything, extended highlights, key moments, a 2D pitch with written commentary, or skip to the result. All of them play the same match, at 1x, 2x, 3x or 4x. Changes you make on the touchline last for that match only.
 - **Commentary.** Two recorded voices that name players and clubs and only talk about what is in the event log.
 - **Players.** About 7,300 people with 36 attributes. Each has one face, used on the pitch, on his card and in every list.
 - **Career.** 256 clubs in 8 countries, two divisions each, cups, two continental competitions, a Nations Cup, transfers, loans, clauses, agents, rival bids, scouting with incomplete information, five regional academies, training, finances, buildings, staff, a board that can sack you, job offers, awards and a Hall of Fame.

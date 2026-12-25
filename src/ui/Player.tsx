@@ -7,7 +7,7 @@ import { agentFee, askPrice, endLoan, eur, interest, loanOut, makeBid, movePlaye
 import { money, seasonName, squad, windowOpen } from '../world/season'
 import { face, tier } from '../world/ratings'
 import { COUNTRY, PERS, type Player as P, TRAITS } from '../world/types'
-import { ask, Bar, Crest, Fact, flag, HeroShot, Meter, Mark, Radar, Seg, Sheet, sheet, Sld, Stat } from './bits'
+import { ask, Bar, Crest, Fact, flag, HeroShot, Meter, Mark, Radar, Seg, Sheet, sheet, Sld, Stat, cap } from './bits'
 
 const G: [string, AttrKey[]][] = [['Technical', ['pas', 'fir', 'dri', 'ctl', 'sho', 'fin', 'lon', 'cro', 'hea', 'tac', 'fk']], ['Mental', ['vis', 'dec', 'com', 'pos', 'ant', 'con', 'tea', 'wor', 'agg', 'lea']], ['Physical', ['pac', 'acc', 'agi', 'bal', 'str', 'sta', 'jum', 'nat']]]
 const GK: AttrKey[] = ['ref', 'han', 'gkp', 'div', 'aer', 'one', 'dis']
@@ -25,7 +25,7 @@ export function Player({ id }: { id: number }) {
       <div className="who"><div className="rt"><b>{oa === ob ? oa : `${oa}-${ob}`}</b><small>{p.pos}</small></div><h1><small>{p.f}</small>{p.l}</h1>
         <p>{flag(p.nat)} {COUNTRY[p.nat][0]}, {p.age}<br />{p.h} cm, {p.foot ? 'right' : 'left'} foot{mine && `, No. ${shirt(w, p)}`}</p>
         {c ? <button className="clb" onClick={() => go('club', c.id)}><Crest c={c} s={26} /><b className="el">{c.name}</b></button> : <span className={'chip ' + (gone ? '' : 'good')}>{gone ? 'Retired' : 'Free agent'}</span>}</div>
-      <div className="six">{six.map(([n, v]) => <div key={n}><b className={v >= 80 ? 'hi' : ''}>{v || '??'}</b><small>{n}</small><Bar v={v} c={v >= 80 ? 'var(--good)' : v >= 62 ? 'var(--at)' : '#7d8cab'} /></div>)}</div>
+      <div className="six">{six.map(([n, v]) => <div key={n}><b className={v >= 80 ? 'hi' : ''}>{v || '??'}</b><small>{n}</small><Bar v={v} c={v >= 80 ? 'var(--good)' : v >= 65 ? 'var(--info)' : '#7d8cab'} /></div>)}</div>
     </section>
     {(p.trait.length > 0 || p.alt.length > 0 || icon) && <div className="tags">{icon && <span className="chip gold">Hall of Fame</span>}{p.trait.map(i => <span className="chip" key={i}>{TRAITS[i]}</span>)}{p.alt.length > 0 && <span className="chip dim">Also plays {p.alt.join(', ')}</span>}</div>}
     {!mine && !gone && k < 92 && <div className="pn"><Meter n={scout ? `${scout.name} is watching him` : 'What your scouts know'} v={k} t={Math.round(k) + '%'} c="var(--info)" /></div>}
@@ -40,7 +40,7 @@ export function Player({ id }: { id: number }) {
     {t === 'hi' && <>{p.log.length > 2 && <Growth l={p.log} />}<div className="pn t"><table><thead><tr><th style={{ width: 66 }}>Season</th><th>Club</th><th>Apps</th><th>Gls</th><th>Ast</th><th>Avg</th></tr></thead><tbody>{[...p.hist].reverse().map((h, i) => <tr key={i}><td>{seasonName(h.yr)}</td><td>{h.club >= 0 ? <span className="row" style={{ gap: 7 }}><Crest c={w.C[h.club]} s={20} /><span className="el">{w.C[h.club].name}</span></span> : '–'}</td><td>{h.ap}</td><td>{h.g}</td><td>{h.as}</td><td>{h.av.toFixed(2)}</td></tr>)}</tbody></table>{!p.hist.length && <p className="mu sm ct" style={{ padding: 14, margin: 0 }}>His record starts this season.</p>}</div>{p.caps > 0 && <div className="pn"><Line n="International" v={`${p.caps} caps, ${p.cg} goals`} /></div>}{w.awards.some(a => a.pid === p.id) && <div className="pn"><h3>Awards</h3>{w.awards.filter(a => a.pid === p.id).map((a, i) => <div className="row" key={i} style={{ padding: '6px 0' }}><Cup /><b className="g">{a.t}</b><span className="mu sm">{seasonName(a.yr)}</span></div>)}</div>}</>}
   </>
 }
-const mid = (v: [number, number]) => (v[0] + v[1]) / 2, cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+const mid = (v: [number, number]) => (v[0] + v[1]) / 2
 export const Cup = ({ off, s = 26 }: { off?: boolean; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" fill={off ? '#465063' : '#f2c14e'} aria-hidden="true"><path d="M6 3h12v3h3v3c0 2.500-1.700 4.300-4 4.800A6 6 0 0 1 13 17v2h4v2H7v-2h4v-2a6 6 0 0 1-4-3.200C4.700 13.300 3 11.500 3 9V6h3z" /></svg>
 export const Line = ({ n, v }: { n: string; v: any }) => <div className="row sb"><span className="mu">{n}</span><span className="b r">{v}</span></div>
 function Growth({ l }: { l: number[] }) { const d = l.slice(-48), a = Math.min(...d) - 1, b = Math.max(...d) + 1, X = (i: number) => 24 + (i / (d.length - 1)) * 290, Y = (v: number) => 74 - ((v - a) / (b - a)) * 66; return <div className="pn"><h3>Rating over time</h3><svg viewBox="0 0 320 84" width="100%" role="img" aria-label={`Rating moved from ${d[0]} to ${d[d.length - 1]}`}><path d={`M24 ${Y(a + 1)}H314M24 ${Y(b - 1)}H314`} stroke="rgba(255,255,255,.1)" /><text x="0" y={Y(a + 1) + 4} fill="#8d97a8" fontSize="11">{a + 1}</text><text x="0" y={Y(b - 1) + 4} fill="#8d97a8" fontSize="11">{b - 1}</text><path d={'M' + d.map((v, i) => `${X(i)} ${Y(v)}`).join('L')} fill="none" stroke="var(--ac)" strokeWidth="2.5" strokeLinejoin="round" /></svg></div> }

@@ -53,3 +53,15 @@
 .brw{max-width:980px;margin:0 auto}.brk .mh .tm:disabled{color:inherit}
 .pb.mvp{display:block;width:calc(100% + 28px);margin:0 -14px 12px;text-align:left}.pb.mvp .who{display:block;padding:18px 0 18px 16px;min-height:176px}.pb.mvp .who>small{font:600 15px/1.2 var(--cond);color:#ffe08a}.pb.mvp h1{margin:4px 0 11px}.pb.mvp .rt{background:linear-gradient(180deg,#ffe06a,#ffb811);color:#181203}.pb.mvp .hp.big{bottom:0;height:196px;right:-26px}
 @media (min-width:620px){.scroll>.pb.mvp,.pb.mvp{width:100%;margin:0 auto 14px}.pb.mvp .hp.big{height:220px;right:4%}.pb.mvp .who{min-height:200px;padding-left:24px}}
+/* tabs with more words than a phone is wide */
+.seg.five button{padding:0 5px}.seg.many{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.seg.many::-webkit-scrollbar{display:none}.seg.many button{min-width:46px}
+@media (max-width:619px){.seg.five button{font-size:13px}.sld.five button{font-size:12.5px;padding:0 3px}.mkh b{font-size:17.5px}}
+.grid2>.mtr,.two>.mtr{margin-top:0}
+.selb.on{position:sticky;bottom:6px;z-index:6;background:#0d1930;box-shadow:inset 0 0 0 1px rgba(150,185,245,.32),0 6px 18px rgba(0,0,0,.5)}
+/* the 2D match: the buttons sit in a row of their own, so nothing covers the pitch */
+.flt{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:calc(124px + var(--sat));background:var(--bg)}.flt>canvas{width:100%;aspect-ratio:1.5;max-height:40dvh;display:block;flex:none}.flt>.scroll{padding-bottom:calc(var(--dk,150px) + 18px)}
+.sml.fl{left:10px;flex-direction:row;justify-content:space-between}.dock.solid{background:#0c1629}
+@media (min-width:700px) and (min-height:561px){.flt{padding-top:calc(140px + var(--sat))}.flt>canvas{max-height:46dvh}}
+@media (min-width:1000px) and (min-height:561px){.flt{flex-direction:row;gap:14px;padding:calc(92px + var(--sat)) 14px calc(var(--dk,150px) + 24px)}.flt>canvas{flex:1.7;width:auto;min-width:0;aspect-ratio:auto;height:100%;max-height:none}.flt>.scroll{flex:1;padding:0}.sml.fl{left:auto;top:calc(12px + var(--sat));right:78px}}
+@media (orientation:landscape) and (max-height:560px){.flt{flex-direction:row;gap:8px;padding:calc(62px + var(--sat)) 8px 8px}.flt>canvas{flex:1;width:auto;min-width:0;aspect-ratio:auto;height:100%;max-height:none}.flt>.scroll{flex:none;width:346px;padding:0 0 calc(var(--dk,120px) + 10px)}.sml.fl{left:auto}}
+@media (hover:hover) and (pointer:fine){*{scrollbar-width:thin;scrollbar-color:#33456a transparent}}
