@@ -9,9 +9,9 @@ export function play(mode: ViewMode, seed: number, dt = 1 / 30, o: { ko?: boolea
   const booth: any = { who: () => null, club: ['', ''], clubName: ['Home', 'Away'], home: 0 }; let s: Session, breaks = 0, goalsShown = 0, end = false; s = new Session(set, v, booth, i => (i < 0 ? '' : 'P' + s.m.s.p[i].ref)); if (o.speed) s.speed = o.speed; s.reach = o.reach ?? 250
   s.onBreak = () => { breaks++ }; s.onEnd = () => { end = true }; s.onEvent = e => { if (e.k === 'goal') goalsShown++ }; s.begin(mode); let t = 0, n = 0, still = 0, stall = 0, blank = 0, run = 0; const sec = (c: string) => { const m = /^(\d+):(\d+)$/.exec(c); return m ? +m[1] * 60 + +m[2] : -1 }; const st: Record<string, number> = {}, seq: string[] = []; let last = ''
   while (!end && n++ < 4e5) {
-    // the promise to the viewer: every frame of a 3D match draws, and unless it cuts, time in the picture moves on with the clock
-    const p0 = s.phase, a = v?.at() ?? 0, c = v?.cuts() ?? 0, d = v?.draws() ?? 0, k = sec(s.clock()); s.frame(dt); t += dt; const p = s.phase
-    if (v && p0 === 'live' && !end) { if (v.draws() === d) blank++; const same = v.cuts() === c, moved = v.at() - a; if (same && moved < dt * s.speed * 0.5) { still += dt; stall = Math.max(stall, still) } else still = 0; const k1 = sec(s.clock()); if (same && k >= 0 && k1 >= 0) run = Math.max(run, k1 - k - dt * s.speed) }
+    // the promise to the viewer: every frame of a 3D match draws, and unless it cuts, time in the picture moves on with the clock (penalties go by nearer to real time)
+    const p0 = s.phase, a = v?.at() ?? 0, c = v?.cuts() ?? 0, d = v?.draws() ?? 0, k = sec(s.clock()), pace = (s as any).play < (s as any).calm ? 1 : s.speed; s.frame(dt); t += dt; const p = s.phase
+    if (v && p0 === 'live' && !end) { if (v.draws() === d) blank++; const same = v.cuts() === c, moved = v.at() - a; if (same && moved < dt * pace * 0.5) { still += dt; stall = Math.max(stall, still) } else still = 0; const k1 = sec(s.clock()); if (same && k >= 0 && k1 >= 0) run = Math.max(run, k1 - k - dt * s.speed) }
     st[p] = (st[p] ?? 0) + dt; if (p !== last) { seq.push(`${s.clock()} ${p}`); last = p } if (p === 'break') s.resume(); const h = s.hud(); if (h.score[0] < 0 || h.score[1] < 0) throw new Error('negative score on screen'); if (!Number.isFinite((s as any).play)) throw new Error('lost the clock') }
   return { s, t, st, breaks, goalsShown, end, seq, frames: n, stall, blank, run, cuts: v?.cuts() ?? 0 }
 }

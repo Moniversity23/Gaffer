@@ -53,7 +53,7 @@ export class MatchView {
   private pos = new THREE.Vector3(0, 18, 60); private tgt = new THREE.Vector3(); private fov = 30; private wall = 0; private actor: Actor[] = []; private samp = Array.from({ length: NA }, newSample); private b = new Float32Array(9)
   private spare = new Map<string, Human>(); private vis: string[] = []; mode: CamMode = 'broadcast'; private snap = true
   /** a temporary camera chosen by the match director: close-ups and replay angles */
-  special: null | { kind: 'close' | 'goalcam' | 'low' | 'high' | 'reverse' | 'behind'; who?: number; side?: number; t: number } = null
+  special: null | { kind: 'close' | 'goalcam' | 'low' | 'high' | 'reverse' | 'behind' | 'pen'; who?: number; side?: number; t: number } = null
   private yawS = new Float32Array(NA); lift = 0; side = 0
   constructor(public canvas: HTMLCanvasElement) {
     this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false })
@@ -181,6 +181,8 @@ export class MatchView {
         else if (S.kind === 'goalcam') { P.set(sd * 54.9, 2.9, 1.2); T.set(b[0], 0.8 + b[1] * 0.4, b[2] * 0.9); hf = tall ? 46 : 74; k = 8; kp = 9 }
         else if (S.kind === 'behind') { // over the shoulder of the move: the ball stays in the middle, the goal opens up beyond it
           const gx = sd * 60 - b[0], gz = -b[2], gl = Math.hypot(gx, gz) || 1, ux = gx / gl, uz = gz / gl, d = tall ? 13 : 14; P.set(b[0] - ux * d, tall ? 6 : 4.6, b[2] - uz * d); T.set(b[0] + ux * 7, 0.5 + b[1] * 0.35, b[2] + uz * 7); hf = tall ? 31 : 46; k = 6; kp = 3.6 }
+        else if (S.kind === 'pen') { // behind the man over the ball, a step to one side, with the whole goal in front of him
+          P.set(sd * (tall ? 32.4 : 32.8), tall ? 3.6 : 3.05, sd * (tall ? 1.6 : 2.4)); T.set(sd * 52.5, tall ? 0.5 : 0.8, sd * -0.2); hf = (tall ? 32 : 47) - Math.min(2, S.t * 0.4); k = kp = 6 }
         else if (S.kind === 'reverse') { P.set(bx * 0.8, 13, -46); T.set(bx, 0.6, bz); hf = tall ? 25 : 32; k = 4; kp = 3 }
         else { P.set(sd * 40, 27, 26); T.set(bx, 0, bz); hf = tall ? 24 : 32; k = 4; kp = 3 }
         break
@@ -196,10 +198,10 @@ export class MatchView {
     const gd = dt * Math.max(1, this.rate), a = 1 - Math.exp(-k * gd), c = 1 - Math.exp(-kp * gd); this.tgt.lerp(T, a); this.pos.lerp(P, c); this.fov += (hf - this.fov) * (1 - Math.exp(-1.4 * dt))
     // aim above centre when a panel covers the bottom of the screen
     const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / asp); this.cam.fov = clamp((vf * 180) / Math.PI, 8, 82); this.cam.position.copy(this.pos); this.cam.lookAt(this.tgt)
-    if (this.lift && !this.special) this.cam.rotateX(-Math.tan(vf / 2) * this.lift * 0.9)
+    const free = !this.special || this.special.kind === 'pen'; if (this.lift && free) this.cam.rotateX(-Math.tan(vf / 2) * this.lift * 0.9)
     this.cam.updateProjectionMatrix()
     // and left of centre when a panel stands on the right, as on a phone held sideways: the lens slides, so nothing is bent. Less so at the left goal, which has to stay in the picture
-    if (this.side && !this.special) { this.cam.projectionMatrix.elements[8] += this.side * lerp(0.1, 1, smooth(-36, -6, this.tgt.x)); this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert() }
+    if (this.side && free) { this.cam.projectionMatrix.elements[8] += this.side * (this.special ? 1 : lerp(0.1, 1, smooth(-36, -6, this.tgt.x))); this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert() }
     this.cam.updateMatrixWorld()
   }
   zoom = 0; private lastOwner = 9

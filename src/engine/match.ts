@@ -101,23 +101,27 @@ export class Match {
   // ───────────────────────────── main step ─────────────────────────────
   step() {
     const s = this.s
-    if (s.phase === 'end' || s.phase === 'break') { s.pt += DT; return }
+    if (s.phase === 'end' || s.phase === 'break') { s.pt += DT; if (this.over) this.afterStep(); return }
     s.tick++; s.pt += DT
     if (s.phase === 'pre') { if (s.pt > 1) this.setDead('kickoff', s.kickTeam, 0, 0); return }
     s.clock += DT
-    for (const p of s.p) if (p.on) {
+    this.timers()
+    if (s.phase === 'play') { if (s.so) this.soPlay(); else this.play() }
+    else if (s.phase === 'dead') this.deadStep()
+    else if (s.phase === 'goal' || s.phase === 'var') this.goalStep()
+    this.moveAll()
+    this.refMove()
+    if (s.tick % 60 === 0) this.second()
+  }
+
+  private timers() {
+    for (const p of this.s.p) if (p.on) {
       if (p.act) { p.at += DT; if (p.at >= p.ad) { p.act = ''; p.at = 0 } }
       if (p.cool > 0) p.cool -= DT
       if (p.react > 0) p.react -= DT
       if (p.think > 0) p.think -= DT
       if (p.run > 0) p.run -= DT
     }
-    if (s.phase === 'play') { this.play(); if (s.so) this.soLive() }
-    else if (s.phase === 'dead') this.deadStep()
-    else if (s.phase === 'goal' || s.phase === 'var') this.goalStep()
-    this.moveAll()
-    this.refMove()
-    if (s.tick % 60 === 0) this.second()
   }
 
   private second() {
@@ -154,7 +158,7 @@ export class Match {
     s.half++
     s.clock = 0; s.added = 0; s.stop = 0
     for (const p of s.p) { p.en = Math.min(1, p.en + (s.half === 2 ? 0.035 : 0.015)); p.burst = 1 }
-    if (s.half === 5) { s.so = { turn: chance(s.rng, 0.5) ? 0 : 1, g: [0, 0], n: [0, 0], t: 0, res: 0 }; s.tm[0].dir = 1; s.tm[1].dir = -1; this.nextKick(); return }
+    if (s.half === 5) { s.so = { turn: chance(s.rng, 0.5) ? 0 : 1, g: [0, 0], n: [0, 0], t: 0, res: 0 }; s.tm[0].dir = 1; s.tm[1].dir = -1; this.emit('half', -1, -1, -1, 5); this.nextKick(); return }
     s.tm[0].dir = (s.tm[0].dir * -1) as 1 | -1; s.tm[1].dir = (s.tm[1].dir * -1) as 1 | -1
     for (const p of s.p) { p.x = -p.x; p.z = -p.z }
     if (s.half === 2) s.kickTeam = (1 - s.kickTeam) as 0 | 1
@@ -249,10 +253,10 @@ export class Match {
       s.last = i; s.lastTeam = p.team; this.predOk = false
     }
   }
+  private inHands(p: PState) { const b = this.s.ball; b.x = p.x + Math.cos(p.yaw) * 0.32; b.z = p.z + Math.sin(p.yaw) * 0.32; b.y = p.act === 'dive' ? 0.3 : 1.12; b.vx = b.vy = b.vz = 0; b.wx = b.wy = b.wz = 0 }
   private keeperHold(p: PState) {
-    const s = this.s, b = s.ball
-    s.gkHold -= DT
-    b.x = p.x + Math.cos(p.yaw) * 0.32; b.z = p.z + Math.sin(p.yaw) * 0.32; b.y = p.act === 'dive' ? 0.3 : 1.12; b.vx = b.vy = b.vz = 0; b.wx = b.wy = b.wz = 0
+    const s = this.s
+    s.gkHold -= DT; this.inHands(p)
     if (s.plan) { this.runPlan(); return }
     p.tx = -s.tm[p.team].dir * 40; p.tz = p.z * 0.6; p.ts = 1.6; p.look = 0
     if (s.gkHold <= 0.6 && !p.act) { s.gkHold = 0.6; this.keeperDistribute(p) }
@@ -1123,7 +1127,6 @@ export class Match {
     if (isGoal(b)) { this.goal(); return true }
     const ox = Math.abs(b.x) > HALF_L + R, oz = Math.abs(b.z) > HALF_W + R
     if (!ox && !oz) return false
-    if (s.so) return false
     if (ox && Math.abs(b.x) < HALF_L + NET_DEPTH && Math.abs(b.z) < GOAL_HALF && b.y < GOAL_H) return false
     const last = s.last >= 0 ? s.p[s.last].team : 0
     if (s.shot && !s.shot.resolved) { this.emit('miss', s.p[s.shot.p].team, s.shot.p, -1, s.shot.xg); s.shot.resolved = 1 }
@@ -1138,7 +1141,6 @@ export class Match {
   private goal() {
     const s = this.s, side = s.ball.x > 0 ? 1 : -1
     const team: 0 | 1 = s.tm[0].dir === side ? 0 : 1
-    if (s.so) { s.so.res = 1; return }
     // whose goal?
     let sc = s.shot && s.p[s.shot.p].team === team ? s.shot.p : s.last, og = 0
     if (sc < 0) sc = team * 11 + 9
@@ -1187,8 +1189,8 @@ export class Match {
     const min = { kickoff: 6, throw: 13, corner: 32, goalkick: 28, freekick: 25, penalty: 40, drop: 4 }[kind] * (T.tac.timewaste ? 1.5 : 1) * (T.tac.tempo === 2 ? 0.8 : 1)
     let taker = -1
     const st = this.set.teams[team], X = x * D
-    const by = (f: (p: PState) => number) => { let m = -1e9, r = -1; for (let k = team * 11, e = k + 11; k < e; k++) { const p = s.p[k]; if (!p.on || p.inj) continue; const v = f(p); if (v > m) { m = v; r = k } } return r }
-    if (kind === 'goalkick') taker = team * 11
+    const by = (f: (p: PState) => number) => { let m = -1e9, r = -1; for (let k = team * 11, e = k + 11; k < e; k++) { const p = s.p[k]; if (!p.on || p.inj) continue; const v = f(p); if (v > m) { m = v; r = k } } return r < 0 ? team * 11 : r }
+    if (kind === 'goalkick') taker = s.p[team * 11].inj ? by(p => -hyp(p.x - x, p.z - z)) : team * 11
     else if (kind === 'throw') taker = by(p => (p.slot === 0 ? -99 : -hyp(p.x - x, p.z - z) + (Math.abs(this.slotOf(p).z) > 0.7 ? 6 : 0)))
     else if (kind === 'corner') taker = by(p => (p.slot === 0 ? -9 : (st.cornerTaker !== undefined && p.ref === st.cornerTaker ? 9 : 0) + this.A[p.i].cro - (this.slotOf(p).pos === 'CB' || this.slotOf(p).pos === 'ST' ? 0.5 : 0)))
     else if (kind === 'penalty') taker = by(p => (p.slot === 0 ? -9 : (st.penTaker !== undefined && p.ref === st.penTaker ? 9 : 0) + this.A[p.i].fin * 0.6 + this.A[p.i].com * 0.6))
@@ -1210,20 +1212,25 @@ export class Match {
     if (d.kind === 'throw' && d.ready) { const k = s.p[d.taker]; if (hyp(k.x - d.x, k.z - d.z) < 1.2) { b.x = k.x + Math.cos(k.yaw) * 0.2; b.z = k.z + Math.sin(k.yaw) * 0.2; b.y = 1.95; b.vx = b.vy = b.vz = 0 } }
     if (s.tick % 6 === 0) { this.placeDead(d); if (!d.ready) for (const p of s.p) p.ts = Math.min(p.ts, 5) }
     const k = s.p[d.taker]
-    if (!k.on || k.inj) { this.setDead(d.kind, d.team, d.x, d.z); return }
+    // the man over the ball has gone off or been hurt: somebody else takes it. If there is nobody better he takes it himself, or play would never start again
+    if (!k.on || (k.inj && !d.hurt)) { this.setDead(d.kind, d.team, d.x, d.z); if (s.p[s.dead!.taker].inj) s.dead!.hurt = 1; return }
     if (s.plan) { this.runPlan(); if (!s.plan) this.live(d); return }
     const back = d.kind === 'penalty' ? 3.2 : d.kind === 'freekick' && d.x * d.dir > 14 ? 2.6 : d.kind === 'corner' ? 2.2 : d.kind === 'goalkick' ? 2.6 : 0.4
     const set = hyp(k.x - d.x, k.z - d.z) < back + 1.4
-    if (d.ready && d.t > d.min && (set || d.t > d.min + 14)) {
-      if (d.t > d.min + 14) { k.x = d.x; k.z = d.z }
-      if (d.kind === 'kickoff' && d.t < d.min + 6) for (const p of s.p) if (p.on && p.i !== d.taker && p.x * s.tm[p.team].dir > 0.6) return
-      if (back > 1 && hyp(k.x - b.x, k.z - b.z) > 1) { k.tx = b.x; k.tz = b.z; k.ts = d.kind === 'penalty' ? 4 : 4.6; k.look = 1; d.ready = 2; return }
-      this.takeRestart(d)
+    let go = d.ready > 0 && d.t > d.min && (set || d.t > d.min + 14), late = d.t > d.min + 14
+    if (s.so) { // he waits for the goalkeeper to settle, takes a breath and goes
+      if (d.ready < 2) s.so.h = this.soFar() < 0.45 ? (s.so.h ?? 0) + DT : 0
+      go = d.ready === 2 || s.so.h! > 1 + (d.taker % 4) * 0.14 || d.t > 26; late = d.t > 32
     }
+    if (!go) return
+    if (late) { k.x = d.x; k.z = d.z }
+    if (d.kind === 'kickoff' && d.t < d.min + 6) for (const p of s.p) if (p.on && p.i !== d.taker && p.x * s.tm[p.team].dir > 0.6) return
+    if (back > 1 && hyp(k.x - b.x, k.z - b.z) > 1) { k.tx = b.x; k.tz = b.z; k.ts = d.kind === 'penalty' ? 4 : 4.6; k.look = 1; d.ready = 2; return }
+    this.takeRestart(d)
   }
   private live(d: Dead) {
     const s = this.s
-    if (s.so) { s.phase = 'play'; s.dead = null; s.so.t = 0; return }
+    if (s.so) { const k = s.p[d.taker]; s.phase = 'play'; s.dead = null; s.so.t = s.so.w = 0; s.so.by = d.taker; k.tx = k.x + 0.9 * d.dir; k.tz = k.z; k.ts = 2; return }
     s.phase = 'play'; s.pt = 0; s.dead = null
     for (const p of s.p) p.think = 0
     this.emit('restart', d.team, d.taker, -1, ['kickoff', 'throw', 'corner', 'goalkick', 'freekick', 'penalty', 'drop'].indexOf(d.kind))
@@ -1241,7 +1248,7 @@ export class Match {
       if (d.kind === 'throw') k.look = hyp(k.x - k.tx, k.z - k.tz) < 1 ? 0 : 1
       if (d.kind === 'throw' && hyp(k.x - k.tx, k.z - k.tz) < 1) k.yaw += clamp(angDiff(k.yaw, Math.atan2(-d.z, 8 * D)), -0.3, 0.3)
     }
-    if (s.so) { for (const p of s.p) if (p.on && p.i !== d.taker && p.i !== (1 - atk) * 11) this.walk(p, (p.i % 11) * 0.9 * (p.team ? -1 : 1) - (p.team ? 1 : -1) * 0.5, p.team ? 1 : -1, 3); const g = s.p[(1 - atk) * 11]; this.walk(g, HALF_L * D - 0.2 * D, 0, 4); return }
+    if (s.so) { this.soPlaces(d); return }
     const slotsOf = (t: number) => FORMATIONS[s.tm[t].tac.formation]
     for (const t of [0, 1] as const) {
       const T = s.tm[t], TD = T.dir, us = t === atk
@@ -1318,32 +1325,107 @@ export class Match {
       const u = open * 0.12 + clamp(l, -0.4, 0.5) * (d.kind === 'throw' ? 0.3 : 0.8) + (m.x * D - X) * 0.006 * (1 + 0.5 * t.passing) - dd * 0.012 + rnd(s.rng) * 0.15
       if (u > bu) { bu = u; bm = m; lo = l < 0 ? 1 : 0 }
     }
-    if (d.kind === 'throw') { const m = bm ?? mates()[5]; const dd = hyp(m.x - b.x, m.z - b.z); this.plan(p.i, 'throw', m.i, m.x + m.vx * 0.5, 0.9, m.z + m.vz * 0.5, 0, 1, 0, 0, 0); s.plan!.v = Math.min(14, 7 + dd * 0.35); return }
+    if (d.kind === 'throw') { const m = bm ?? mates()[5] ?? mates()[0]; const dd = hyp(m.x - b.x, m.z - b.z); this.plan(p.i, 'throw', m.i, m.x + m.vx * 0.5, 0.9, m.z + m.vz * 0.5, 0, 1, 0, 0, 0); s.plan!.v = Math.min(14, 7 + dd * 0.35); return }
     const goLong = d.kind === 'goalkick' && (bu < 0.35 || chance(s.rng, [0.15, 0.42, 0.85][t.passing]))
     if (goLong || !bm) { let tg: PState | null = null, bv = -9; for (const m of mates()) { const v = this.A[m.i].hea + this.slotOf(m).x * 0.8 + rnd(s.rng) * 0.5; if (v > bv) { bv = v; tg = m } } this.plan(p.i, 'long', tg!.i, clamp(tg!.x, -20, 20), 1.7, tg!.z, 0, 1, 0, 0, 0); return }
     this.plan(p.i, lo ? 'long' : 'pass', bm.i, bm.x + bm.vx * 0.4, 0, bm.z + bm.vz * 0.4, groundSpeed(hyp(bm.x - b.x, bm.z - b.z), 7), lo, 0, 0, 0)
   }
 
   // ── penalty shoot-out ──
-  private soTaker(team: number) { const s = this.s, o = s.p.filter(p => p.team === team && p.on && p.slot).sort((a, b) => this.A[b.i].fin + this.A[b.i].com - this.A[a.i].fin - this.A[a.i].com || a.i - b.i); return o[s.so!.n[team] % o.length].i }
+  /** the best man who has not been yet. Hurt men stay out of it as long as anybody else can walk */
+  private soTaker(team: number) {
+    const s = this.s, on = s.p.filter(p => p.team === team && p.on && p.slot), fit = on.filter(p => !p.inj)
+    const o = (fit.length ? fit : on.length ? on : s.p.filter(p => p.team === team && p.on)).sort((a, b) => this.A[b.i].fin + this.A[b.i].com - this.A[a.i].fin - this.A[a.i].com || a.i - b.i)
+    return o[s.so!.n[team] % o.length].i
+  }
+  /** who has won it: -1 while it is still open */
+  soWon(): -1 | 0 | 1 {
+    const { g: [g0, g1], n: [n0, n1] } = this.s.so!, left = (n: number) => Math.max(0, 5 - n)
+    if (n0 === n1 && n0 >= 5) return g0 > g1 ? 0 : g1 > g0 ? 1 : -1
+    if (n0 > 5 || n1 > 5) return -1
+    return g0 > g1 + left(n1) ? 0 : g1 > g0 + left(n0) ? 1 : -1
+  }
   private nextKick() {
-    const s = this.s, so = s.so!, [g0, g1] = so.g, [n0, n1] = so.n
-    const left = (n: number) => Math.max(0, 5 - n)
-    if (n0 === n1 && n0 >= 5 && g0 !== g1) return this.finish()
-    if (n0 <= 5 && n1 <= 5 && (g0 > g1 + left(n1) || g1 > g0 + left(n0))) return this.finish()
-    so.turn = 1 - so.turn; so.res = 0; so.t = 0
+    const s = this.s, so = s.so!
+    if (this.soWon() >= 0) return this.finish()
+    so.turn = 1 - so.turn; so.res = 0; so.t = so.w = so.h = 0
     const t = so.turn as 0 | 1
     s.tm[t].dir = 1; s.tm[1 - t].dir = -1
     s.phase = 'dead'; this.setDead('penalty', t, HALF_L - 11, 0); s.dead!.min = 7
   }
-  /** runs instead of open play while the shoot-out ball is live */
-  private soLive() {
-    const s = this.s, so = s.so!
-    so.t += DT
-    if (so.res || so.t > 2.4 || s.shot?.resolved || Math.abs(s.ball.x) > HALF_L + 2.5) {
-      const t = so.turn; so.n[t]++; if (so.res === 1) so.g[t]++
-      this.emit(so.res === 1 ? 'sogoal' : 'somiss', t, s.last); s.shot = null; s.owner = -1; this.nextKick()
+  /** everyone waits on the halfway line, the goalkeeper who is not needed beside the box */
+  private soPlaces(d: Dead) {
+    const s = this.s, D = d.dir
+    for (const p of s.p) {
+      if (!p.on || p.i === d.taker) continue
+      if (p.i === (1 - d.team) * 11) this.walk(p, (HALF_L - 0.2) * D, 0, 5)
+      else if (p.slot === 0) this.walk(p, (HALF_L - 0.8) * D, -18.6, 4.4)
+      else this.walk(p, 0, (p.team ? 1 : -1) * (0.8 + (p.i % 11) * 0.74), 3.4)
     }
+  }
+  /** how far the taker or the goalkeeper still has to walk before the kick can be taken, in metres */
+  soFar() { const s = this.s, d = s.dead; if (!s.so || !d) return 0; const f = (p: PState) => hyp(p.tx - p.x, p.tz - p.z); return d.t < 0.12 ? 99 : Math.max(f(s.p[d.taker]), f(s.p[(1 - d.team) * 11])) }
+  /** a kick in the shoot-out, from the strike of the ball until everybody has seen what became of it. Only the goalkeeper may touch it again */
+  private soPlay() {
+    const s = this.s, b = s.ball, so = s.so!, t = so.turn as 0 | 1, D = s.tm[t].dir, gk = s.p[(1 - t) * 11]
+    so.t += DT
+    if (!so.w && s.shot && !s.shot.resolved) this.keeper(gk.team)
+    if (s.owner >= 0) this.inHands(s.p[s.owner])
+    else for (let k = 0; k < 2; k++) {
+      const c = stepBall(b, PHYS_DT, this.set.wet)
+      if (!so.w && (c === 'post' || c === 'bar') && s.shot && !s.shot.resolved) { this.emit('post', t, s.shot.p, -1, s.shot.xg); s.shot.resolved = 2 }
+      if (!so.w && isGoal(b)) so.res = 1
+      if (Math.abs(b.x) > HALF_L + 5.5 && b.vx * b.x > 0) { b.vx *= -0.2; b.vz *= 0.4 } // the boards
+    }
+    if (!so.w) {
+      const sh = s.shot
+      if (!so.res && s.owner < 0 && Math.abs(b.x) < HALF_L + 0.6 && !((!sh || sh.resolved) && b.vx * D < 0.15) && so.t < 3) return
+      const by = so.by ?? (sh ? sh.p : s.last), how = so.res ? 0 : s.owner >= 0 || s.lastTeam !== t ? 1 : sh?.resolved === 2 ? 2 : 0
+      if (!so.res) so.res = 2
+      so.n[t]++; if (so.res === 1) so.g[t]++
+      this.emit(so.res === 1 ? 'sogoal' : 'somiss', t, by, gk.i, how)
+      so.w = this.soWon() >= 0 ? 2.4 : 2; s.shot = null; s.plan = null
+      const act = (p: PState, k: 'celebrate' | 'despair', wait: number) => { if (p.on && p.act !== 'dive') { p.act = k; p.at = -wait; p.ad = 4 } }, up = so.res === 1 ? t : 1 - t, end = this.soWon() >= 0
+      act(s.p[by], so.res === 1 ? 'celebrate' : 'despair', 0.12); s.p[by].tx = s.p[by].x; s.p[by].tz = s.p[by].z
+      for (const p of s.p) if (p.slot && p.i !== by) { if (p.team === up) { if (end || p.i % 3) act(p, 'celebrate', 0.2 + (p.i % 5) * 0.09) } else if (end) act(p, 'despair', 0.2 + (p.i % 4) * 0.12) }
+      return
+    }
+    if (!gk.act && s.owner !== gk.i) { gk.act = so.res === 1 ? 'despair' : 'celebrate'; gk.at = 0; gk.ad = 4; gk.tx = gk.x; gk.tz = gk.z }
+    if (so.res === 2 && b.x * D > HALF_L - 0.15 && b.x * D < HALF_L + 0.2 && Math.abs(b.z) < GOAL_HALF && b.y < GOAL_H && b.vx * D > 0) b.vx *= -0.3 // it has been given as a miss, so it does not trickle in afterwards
+    if ((so.w -= DT) <= 0) { so.w = 0; s.owner = -1; s.gkHold = 0; this.nextKick() }
+  }
+
+  // ── after the whistle ──
+  private over = false
+  /** for the pictures after the last whistle. Play it on a copy, so that the match itself stays exactly as it finished */
+  curtain() {
+    const s = this.s; if (s.phase !== 'end' || this.over) return; this.over = true
+    const w = s.so ? this.soWon() : s.tm[0].score > s.tm[1].score ? 0 : s.tm[1].score > s.tm[0].score ? 1 : -1, hero = this.hero()
+    s.plan = null; s.shot = null; s.dead = null
+    for (const p of s.p) {
+      if (!p.on) continue; p.run = 0; p.look = 1; p.tx = p.x; p.tz = p.z
+      if (p.act === 'dive' || p.act === 'fall' || p.act === 'slide') continue
+      if (w < 0) { p.act = ''; p.tx = p.x * 0.55; p.tz = p.z * 0.7; p.ts = 1.5; p.look = 0 }
+      else if (p.team !== w) { if (p.act !== 'despair') { p.act = 'despair'; p.at = -(p.i % 5) * 0.18 } p.ad = 20 }
+      else if (p.i === hero) { p.tx = p.x * 0.72; p.tz = p.z * 0.72; p.ts = s.so ? 5.4 : 2; p.act = ''; p.look = 0 }
+      else { const h = s.p[hero], a = p.i * 2.4, q = 1.1 + (p.i % 3) * 0.5; p.act = ''; p.tx = h.x * 0.72 + Math.cos(a) * q; p.tz = h.z * 0.72 + Math.sin(a) * q; p.ts = 5.2 + (p.i % 4) * 0.5; p.look = 0 }
+    }
+  }
+  /** the man they all run to: whoever settled it, or the best of the winners */
+  hero() {
+    const s = this.s, w = s.so ? this.soWon() : s.tm[0].score >= s.tm[1].score ? 0 : 1
+    if (s.so) return s.so.res === 1 && s.so.by !== undefined && s.p[s.so.by].team === w ? s.so.by : Math.max(0, w) * 11
+    return s.p.filter(p => p.on && p.team === w).sort((a, b) => b.st.g * 3 + b.st.as - a.st.g * 3 - a.st.as || a.i - b.i)[0]?.i ?? 0
+  }
+  private afterStep() {
+    const s = this.s; s.tick++; this.timers()
+    if (s.owner < 0) for (let k = 0; k < 2; k++) stepBall(s.ball, PHYS_DT, this.set.wet)
+    const w = s.so ? this.soWon() : s.tm[0].score > s.tm[1].score ? 0 : s.tm[1].score > s.tm[0].score ? 1 : -1
+    if (w >= 0) for (const p of s.p) if (p.on && !p.act) {
+      if (p.team !== w) { p.act = 'despair'; p.at = 0; p.ad = 20 }
+      else if (hyp(p.tx - p.x, p.tz - p.z) < 1.3 || (s.pt > 1.6 && p.slot === 0) || (s.pt > 3 && hyp(p.vx, p.vz) < 1.5)) { p.act = 'celebrate'; p.at = 0; p.ad = 20; p.tx = p.x; p.tz = p.z }
+    }
+    this.moveAll(); this.refMove()
   }
 
   // ── substitutions ──

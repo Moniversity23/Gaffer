@@ -68,7 +68,7 @@ export interface TeamState {
 }
 export interface TStats { sho: number; sot: number; xg: number; cor: number; foul: number; yel: number; red: number; off: number; pas: number; pasC: number; tac: number; big: number; sav: number; third: number }
 export type Restart = 'kickoff' | 'throw' | 'corner' | 'goalkick' | 'freekick' | 'penalty' | 'drop'
-export interface Dead { kind: Restart; team: 0 | 1; x: number; z: number; t: number; min: number; taker: number; ready: number; dir: number }
+export interface Dead { kind: Restart; team: 0 | 1; x: number; z: number; t: number; min: number; taker: number; ready: number; dir: number; hurt?: number }
 export interface MEvent { t: number; k: string; team: number; p: number; p2: number; x: number; z: number; v: number }
 export interface MatchState {
   tick: number
@@ -92,7 +92,7 @@ export interface MatchState {
   tm: [TeamState, TeamState]
   ref: { x: number; z: number; vx: number; vz: number; yaw: number }
   pend: null | { team: 0 | 1; p: number; kind: string; near: number }
-  so: null | { turn: number; g: [number, number]; n: [number, number]; t: number; res: number }
+  so: null | { turn: number; g: [number, number]; n: [number, number]; t: number; res: number; by?: number; h?: number; w?: number } // by: who took this kick, h: how long he has stood ready, w: time left to take in what happened
   chase: [number, number]
   plan: null | { i: number; k: ActKind; to: number; tx: number; ty: number; tz: number; v: number; loft: number; curl: number; first: number; kind: number }
   subQ: { team: 0 | 1; out: number; inn: number }[]

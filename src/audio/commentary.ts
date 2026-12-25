@@ -49,9 +49,11 @@ export class Commentator {
       case 'sub': this.say(3, 6, this.pick('sub', 'L')); C('sub', 0.4); break
       case 'injury': this.say(5, 4, this.pick('injury', 'L')); C('injury', 0.5); break
       case 'added': this.say(4, 6, this.pick('added')); break
-      case 'half': if (e.v === 2) this.say(6, 5, this.pick('half2', 'L')); break
+      case 'half': if (e.v === 2) this.say(6, 5, this.pick('half2', 'L')); else if (e.v === 5) this.say(6, 5, this.pickN('late', [3])); break
+      case 'sogoal': this.say(9, 1.2, ...(Math.random() < 0.55 && this.nm(e.p).length ? this.does(e.p, 'goal_n') : [this.pickN('goal', [0, 1, 2, 4, 6])])); break
+      case 'somiss': if (e.v === 0) this.say(8, 1.2, this.pickN('miss', [2, 5])); break // a save or the post has already been called
       case 'ht': this.say(7, 6, this.pick('halftime', 'L')); this.say(5, 9, this.pick('halftime', 'C')); break
-      case 'ft': { const d = T[0].score - T[1].score, k = d > 0 ? 'fulltime_home' : d < 0 ? 'fulltime_away' : 'fulltime_draw'; this.say(8, 6, this.pick(k, 'L')); this.say(5, 10, this.pick(k, 'C')); break }
+      case 'ft': { const w = s.so ? this.m.soWon() : -1, d = w >= 0 ? 1 - w * 2 : T[0].score - T[1].score, k = d > 0 ? 'fulltime_home' : d < 0 ? 'fulltime_away' : 'fulltime_draw'; this.say(8, 6, this.pick(k, 'L')); this.say(5, 10, this.pick(k, 'C')); break }
       case 'tactic': if (Math.random() < 0.5) this.say(2, 5, e.v > 0 ? this.pick('tac_attack', 'C') : e.v < 0 ? this.pick('tac_deep', 'C') : null); break
       case 'pass': case 'long': // names called as the ball moves, the way a commentator fills open play
         if (!sound.speaking && e.p2 >= 0 && e.p2 !== this.lastName && this.quiet > 0.9 && Math.random() < 0.55) { this.lastName = e.p2; if (Math.random() < 0.78) this.say(0, 0.6, this.nm(e.p2)); else this.say(0, 0.6, ...this.does(e.p2, 'pass_n')) } break
@@ -91,7 +93,7 @@ export function describe(e: MEvent, n: (p: number) => string, club: (t: number) 
     case 'tackle': return X > -20 ? { t: V([`${a} wins it from ${b}`, `Good challenge by ${a}`, `${a} takes it off ${b}`]), big: 0 } : { t: `${a} with a vital tackle on ${b}`, big: 0 }
     case 'dribble': return { t: `${a} goes past ${b}`, big: 0 }; case 'injury': return { t: `${a} is down injured`, big: 1 }; case 'added': return { t: `${e.v} minute${e.v > 1 ? 's' : ''} added`, big: 1 }
     case 'ht': return { t: 'Half-time', big: 1 }; case 'ft': return { t: 'Full-time', big: 2 }; case 'half': return { t: e.v === 2 ? 'Second half under way' : e.v === 5 ? 'It goes to penalties' : 'Extra time', big: 1 }
-    case 'tactic': return { t: `${club(e.team)} change their approach`, big: 1 }; case 'sogoal': return { t: `${a} scores his penalty`, big: 1 }; case 'somiss': return { t: `${a} does not score`, big: 1 }
+    case 'tactic': return { t: `${club(e.team)} change their approach`, big: 1 }; case 'sogoal': return { t: `${a} scores for ${club(e.team)}`, big: 1 }; case 'somiss': return { t: e.v === 1 ? `${a} has his penalty saved` : e.v === 2 ? `${a}'s penalty comes back off the frame` : `${a} misses the target`, big: 1 }
   }
   return null
 }
