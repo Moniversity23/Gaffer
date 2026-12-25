@@ -72,10 +72,25 @@ export function Mini({ p }: { p: Player }) {
   return <button className={'mc ' + tier(p)} onClick={() => go('player', p.id)} aria-label={`${p.f} ${p.l}, ${p.pos}, rated ${a}`}><span className="in"><PFace p={p} cls="M" big /><b className="o">{a === b ? a : `${a}-${b}`}<small>{p.pos}</small></b><i className="fl">{flag(p.nat)}</i>{p.club >= 0 && <i className="cr"><Crest c={w.C[p.club]} s={17} /></i>}<span className="nm">{p.l}</span></span></button>
 }
 /** the man himself, chest-up in his club shirt */
-export function HeroShot({ p, cls }: { p: Player; cls: string }) {
-  const kt = kitOf(p), u = useShot({ id: p.id, grp: p.grp, age: p.age, h: p.h, w: p.w, num: shirt(W(), p) }, kt, 'H')
-  return <button className={'hp ' + cls} onClick={() => go('player', p.id)} aria-label={`${p.f} ${p.l}`}>{u && <img src={u} alt="" draggable={false} />}</button>
+export function HeroShot({ p, cls, still }: { p: Player; cls: string; still?: boolean }) {
+  const kt = kitOf(p), u = useShot({ id: p.id, grp: p.grp, age: p.age, h: p.h, w: p.w, num: shirt(W(), p) }, kt, 'H'), img = u && <img src={u} alt="" draggable={false} />
+  return still ? <span className={'hp ' + cls}>{img}</span> : <button className={'hp ' + cls} onClick={() => go('player', p.id)} aria-label={`${p.f} ${p.l}`}>{img}</button>
 }
+/** a small heading, with a word or two on its right */
+export const H = ({ children, r }: { children: ReactNode; r?: ReactNode }) => <div className="hh"><h3 className="hd">{children}</h3>{r !== undefined && <small>{r}</small>}</div>
+/** one fact in a tile: what it is, then what it says */
+export const Fact = ({ n, v, w, c = '' }: { n: string; v: ReactNode; w?: boolean; c?: string }) => <div className={'fct' + (w ? ' w' : '')}><small>{n}</small><b className={c}>{v}</b></div>
+/** a named bar, for anything out of a hundred */
+export const Meter = ({ n, v, t, c }: { n: string; v: number; t?: ReactNode; c?: string }) => <div className="mtr"><div className="row sb"><span>{n}</span><b>{t ?? Math.round(v)}</b></div><Bar v={v} c={c} /></div>
+/** what a rating out of ten looks like: green for a fine game, amber for a poor one */
+export const Mark = ({ v }: { v: number }) => <b className={'mk ' + (v >= 8 ? 'a' : v >= 7 ? 'b' : v >= 6.3 ? 'c' : 'd')}>{v.toFixed(1)}</b>
+/** six sides of a player drawn as one shape */
+export function Radar({ v }: { v: [string, number][] }) {
+  const P = (i: number, r: number) => { const a = (i / 6) * Math.PI * 2 - Math.PI / 2; return [100 + Math.cos(a) * r, 92 + Math.sin(a) * r] }, ring = (r: number) => v.map((_, i) => P(i, r).map(x => x.toFixed(1)).join(' ')).join('L'), R = (x: number) => 8 + Math.max(0, Math.min(1, (x - 20) / 75)) * 58
+  return <svg className="rdr" viewBox="0 0 200 186" role="img" aria-label={v.map(([n, x]) => `${n} ${x}`).join(', ')}>{[66, 47, 28].map(r => <path key={r} d={`M${ring(r)}Z`} fill={r === 66 ? 'rgba(150,185,245,.07)' : 'none'} stroke="rgba(150,185,245,.24)" />)}<path d={v.map((_, i) => `M100 92L${P(i, 66).join(' ')}`).join('')} stroke="rgba(150,185,245,.16)" /><path d={`M${v.map(([, x], i) => P(i, R(x)).map(n => n.toFixed(1)).join(' ')).join('L')}Z`} fill="var(--at)" fillOpacity=".34" stroke="var(--at)" strokeWidth="2.4" strokeLinejoin="round" />{v.map(([n, x], i) => { const [a, b] = P(i, 81); return <g key={n} textAnchor="middle"><text x={a} y={b - 1} fill="#9fadc7" fontSize="11" fontWeight="600">{n}</text><text x={a} y={b + 13} fill="#fff" fontSize="15" fontWeight="700" fontFamily="Barlow Condensed">{x}</text></g> })}</svg>
+}
+/** one button that says what is chosen now; the choices open in a sheet */
+export const Pick = ({ ic, n, t, onClick }: { ic: ReactNode; n: ReactNode; t: ReactNode; onClick: () => void }) => <button className="pkr" onClick={onClick}><span className="ic">{ic}</span><span className="g"><b className="el">{n}</b><small className="el">{t}</small></span><Ic n="chev" s={20} /></button>
 export function PRow({ p, right, sub, onClick, ctl }: { p: Player; right?: ReactNode; sub?: ReactNode; onClick?: () => void; ctl?: ReactNode }) {
   if (ctl) return <div className="li"><PRow p={p} sub={sub} right={<></>} onClick={onClick} />{ctl}</div>
   return <button className="li" onClick={onClick ?? (() => go('player', p.id))}><PFace p={p} /><div className="g"><div className="el b">{p.f[0]}. {p.l} {p.inj > 0 && <span className="bad xs">Injured</span>}{p.susp > 0 && <span className="bad xs"> Suspended</span>}{p.loan && <span className="xs mu"> Loan</span>}{p.want === 'leave' && <span className="warn xs"> Wants out</span>}</div><div className="mu sm el">{sub ?? <>{flag(p.nat)} {p.age} · {p.club >= 0 ? W().C[p.club].name : 'Free agent'}</>}</div></div><PosTag p={p.pos} />{right ?? <Ovr p={p} />}</button>

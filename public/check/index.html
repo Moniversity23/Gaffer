@@ -1,4 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Screen sizes</title><style>body{margin:0;background:#333;display:flex;gap:10px;align-items:flex-start}div{flex:none;overflow:hidden}iframe{border:0;transform-origin:0 0;display:block;background:#000}</style></head><body><script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Screen sizes</title><style>body{margin:0;background:#333}</style></head><body><script>
+// the frames live in a closed shadow root, so a reader of this page sees the picture and not every word in every frame
+const host = document.createElement('div'); document.body.append(host); const root = host.attachShadow({ mode: 'closed' }); root.innerHTML = '<style>:host{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}div{flex:none;overflow:hidden}iframe{border:0;transform-origin:0 0;display:block;background:#000}</style>'
 // The game at several screen sizes side by side: ?d=360x690,800x1100*.8  &demo=1 opens a sample career  &pic=name shows a still picture where the match is drawn
 const q = new URLSearchParams(location.search), req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
 const gz = async f => { const r = await fetch(f, { cache: 'no-store' }); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) }
@@ -16,7 +18,7 @@ async function walk(f, L) {
     else { let e = null; for (let i = 0; i < 40 && !e; i++) { e = /^[.#[]/.test(s) ? [...D.querySelectorAll(s)].find(seen) : [...D.querySelectorAll('button,a,[role=button],input,select')].filter(seen).reverse().find(b => (b.textContent.trim().startsWith(s) || (b.getAttribute('aria-label') || '').startsWith(s))); if (!e) await nap(150) } if (e) e.click(); else ok = false }
     await nap(s[0] === '=' ? 0 : 450); out.push(`${s}${ok ? '' : ' MISSING'} ${long.length ? Math.max(...long) + 'ms' : '-'}`)
   }
-  if (q.get('log')) { const p = document.createElement('p'); p.textContent = out.join('  ·  '); p.style.cssText = 'font:11px sans-serif;color:#fff;width:300px;margin:4px'; f.parentElement.after(p) }
+  if (q.get('log')) { const p = document.createElement('p'); p.textContent = out.join('  ·  '); p.style.cssText = 'font:11px sans-serif;color:#fff;margin:4px;position:relative;z-index:9'; document.body.append(p) }
 }
 (async () => {
   if (q.get('demo')) {
@@ -25,9 +27,10 @@ async function walk(f, L) {
     const t = d.transaction(['saves', 'meta', 'kv', 'faces'], 'readwrite'); t.objectStore('saves').put({ w, live: null }, 'auto'); t.objectStore('kv').delete('live'); for (const [k, b] of F) t.objectStore('faces').put(b, k)
     t.objectStore('meta').put({ slot: 'auto', at: Date.now(), club: c.name, mgr: w.me.name, yr: w.yr, day: w.day, v: 1, colors: [c.kit.a, c.kit.b] }, 'auto'); await new Promise((ok, no) => { t.oncomplete = ok; t.onerror = () => no(t.error) }); d.close()
   }
-  for (const s of (q.get('d') || '360x690').split(',')) { const [, w, h, k = 1] = s.match(/^(\d+)x(\d+)(?:\*([\d.]+))?$/), b = document.createElement('div'), f = document.createElement('iframe'); b.style.cssText = `width:${w * k}px;height:${h * k}px`; f.width = w; f.height = h; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.transform = `scale(${k})`; f.src = '../index.html' + (q.get('u') || ''); b.append(f); document.body.append(b)
+  // &m=steps;steps;... opens one frame for each list of steps
+  const M = q.get('m')?.split(';'), D0 = (q.get('d') || '360x690').split(','); for (const s of M ? M.map((_, i) => D0[i % D0.length]) : D0) { const [, w, h, k = 1] = s.match(/^(\d+)x(\d+)(?:\*([\d.]+))?$/), b = document.createElement('div'), f = document.createElement('iframe'); b.style.cssText = `width:${w * k}px;height:${h * k}px`; f.width = w; f.height = h; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.style.transform = `scale(${k})`; f.src = '../index.html' + (q.get('u') || ''); b.append(f); root.append(b)
     all.push(f); const p = q.get('pic'); if (p) f.addEventListener('load', () => { const e = f.contentDocument.createElement('style'); e.textContent = `.mt>canvas{background:url(check/${p}-${w}.webp) 50%/cover!important}`; f.contentDocument.head.append(e) }) }
-  if (q.get('s')) for (const f of all) await walk(f, q.get('s').split('|'))
+  if (M) await Promise.all(all.map((f, i) => walk(f, M[i].split('|').filter(Boolean)))); else if (q.get('s')) for (const f of all) await walk(f, q.get('s').split('|'))
   document.title = 'Ready'; const r = document.createElement('p'); r.textContent = 'Ready'; r.style.cssText = 'position:fixed;left:0;bottom:0;margin:0;font:11px sans-serif;color:#fff;background:#000'; document.body.append(r)
 })()
 </script></body></html>
