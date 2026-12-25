@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { cached, faceKey, portrait } from '../render/portraits'
+import { cached, faceKey, forget, portrait } from '../render/portraits'
+import type { Shot, Sitter } from '../render/studio'
 import type { Kit } from '../render/human'
 import { bump, go, S, W } from '../state/store'
 import { face as faceStats, tier } from '../world/ratings'
@@ -21,10 +22,22 @@ export function Crest({ c, s = 34 }: { c: Pick<Club, 'kit' | 'seed' | 'name' | '
 }
 const PLAIN: Kit = { a: '#2b3341', b: '#2b3341', c: '#fff', pat: 0, shorts: '#222', socks: '#222', num: '#fff' }
 export const kitOf = (p: Player) => (p.club >= 0 ? (p.pos === 'GK' ? W().C[p.club].gk : W().C[p.club].kit) : PLAIN)
-export function Face({ p, kit, cls = '', big }: { p: { id: number; grp: string; age: number; h: number; w: number }; kit: Kit; cls?: string; big?: boolean }) {
-  const k = faceKey(p, kit, big), [u, set] = useState(cached(k)), r = useRef<HTMLSpanElement>(null)
-  useEffect(() => { const c = cached(k); if (c) { set(c); return } let live = true, o: IntersectionObserver | null = null; set(undefined); const f = () => portrait(p, kit, big).then(x => live && x && set(x)); if (r.current && 'IntersectionObserver' in window) { o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { o!.disconnect(); f() } }, { rootMargin: '160px' }); o.observe(r.current) } else f(); return () => { live = false; o?.disconnect() } }, [k])
-  return <span ref={r} className={'face ' + cls}>{u && <img src={u} alt="" draggable={false} />}</span>
+/** one watcher for every picture on the page, telling each when its place comes near the screen and when it leaves */
+const spots = new Map<Element, (on: boolean) => void>(); let eye: IntersectionObserver | null = null
+function near(e: Element, f: (on: boolean) => void) { if (!('IntersectionObserver' in window)) { f(true); return () => {} } eye ??= new IntersectionObserver(l => { for (const x of l) spots.get(x.target)?.(x.isIntersecting) }, { rootMargin: '120px' }); spots.set(e, f); eye.observe(e); return () => { spots.delete(e); eye!.unobserve(e) } }
+/** a picture of this man: asked for when its place comes into sight, given up if you scroll or move on before it is taken */
+function useShot(p: Sitter, kit: Kit, shot: Shot, r?: { current: Element | null }) {
+  const k = faceKey(p, kit, shot), [u, set] = useState(cached(k))
+  useEffect(() => {
+    const c = cached(k); set(c); if (c) return
+    let on = false, live = true, stop = () => {}; const f = (x: boolean) => { if (x === on || !live) return; on = x; if (x) void portrait(p, kit, shot).then(v => { if (live && v) { set(v); stop() } }); else forget(p, kit, shot) }
+    if (r?.current) stop = near(r.current, f); else f(true); return () => { f(false); live = false; stop() }
+  }, [k])
+  return u
+}
+export function Face({ p, kit, cls = '', big }: { p: Sitter; kit: Kit; cls?: string; big?: boolean }) {
+  const r = useRef<HTMLSpanElement>(null), u = useShot(p, kit, !!big, r)
+  return <span ref={r} className={'face ' + cls}>{u && <img src={u} alt="" draggable={false} decoding="async" />}</span>
 }
 export const PFace = ({ p, cls, big }: { p: Player; cls?: string; big?: boolean }) => <Face p={p} kit={kitOf(p)} cls={cls} big={big} />
 export const zone = (p: Pos) => (p === 'GK' ? 'GK' : ['CB', 'LB', 'RB'].includes(p) ? 'D' : ['DM', 'CM', 'AM', 'LM', 'RM'].includes(p) ? 'M' : 'F')
@@ -46,8 +59,7 @@ export const ask = (q: string, yes: string, f: () => void) => sheet(<Sheet close
 
 /** the collectable face of a player: same portrait, same numbers the match engine uses */
 export function Card({ p, onClick }: { p: Player; onClick?: () => void }) {
-  const w = W(), t = tier(p), k = known(w, p), full = k >= 92, kid = p.age <= 20 && p.pot >= 80, icon = w.hof.some(h => h.pid === p.id), [a, b] = seen(w, p, 90, p.ovr), [pa, pb] = seen(w, p, 91, p.pot), kt = kitOf(p), kk = faceKey(p, kt, true), [u, set] = useState(cached(kk))
-  useEffect(() => { let l = true; portrait(p, kt, true).then(x => l && set(x)); return () => { l = false } }, [kk])
+  const w = W(), t = tier(p), k = known(w, p), full = k >= 92, kid = p.age <= 20 && p.pot >= 80, icon = w.hof.some(h => h.pid === p.id), [a, b] = seen(w, p, 90, p.ovr), [pa, pb] = seen(w, p, 91, p.pot), u = useShot(p, kitOf(p), true)
   return <button className={`card ${icon ? 'icon' : t} ${kid ? 'prospect' : ''}`} onClick={onClick ?? (() => go('player', p.id))} aria-label={`${p.f} ${p.l}, ${p.pos}, rated ${a}`}>
     {u ? <img src={u} alt="" draggable={false} /> : <span className="ph" />}<div className="o">{full ? p.ovr : `${a}-${b}`}<small>{p.pos}</small></div><div className="fl">{flag(p.nat)}<br />{p.club >= 0 && <Crest c={w.C[p.club]} s={20} />}</div>
     <div className="rr">{icon ? 'HALL OF FAME' : t.toUpperCase()}{kid && <><br />PROSPECT</>}{p.caps > 40 && <><br />{p.caps} CAPS</>}{p.trait.slice(0, 1).map(i => <div key={i} style={{ maxWidth: 62, marginLeft: 'auto', lineHeight: 1.05, marginTop: 3, fontWeight: 600 }}>{TRAITS[i]}</div>)}</div>
@@ -61,9 +73,7 @@ export function Mini({ p }: { p: Player }) {
 }
 /** the man himself, chest-up in his club shirt */
 export function HeroShot({ p, cls }: { p: Player; cls: string }) {
-  const kt = kitOf(p), s = { id: p.id, grp: p.grp, age: p.age, h: p.h, w: p.w, num: shirt(W(), p) }, k = faceKey(s, kt, 'H'), [u, set] = useState(cached(k))
-  // asked for last, so it is drawn first
-  useEffect(() => { let l = true; const t = setTimeout(() => void portrait(s, kt, 'H').then(x => l && set(x)), 60); return () => { l = false; clearTimeout(t) } }, [k])
+  const kt = kitOf(p), u = useShot({ id: p.id, grp: p.grp, age: p.age, h: p.h, w: p.w, num: shirt(W(), p) }, kt, 'H')
   return <button className={'hp ' + cls} onClick={() => go('player', p.id)} aria-label={`${p.f} ${p.l}`}>{u && <img src={u} alt="" draggable={false} />}</button>
 }
 export function PRow({ p, right, sub, onClick, ctl }: { p: Player; right?: ReactNode; sub?: ReactNode; onClick?: () => void; ctl?: ReactNode }) {

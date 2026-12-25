@@ -22,8 +22,10 @@ export function useSub(t: string, first: string): [string, (k: string) => void] 
 let tn = 0; export function toast(t: string, k = '') { const n = ++tn; S.toast = { t, k, n }; bump(); setTimeout(() => { if (S.toast?.n === n) { S.toast = null; bump() } }, 3400) }
 
 let timer = 0, writing = false, again = false
-/** autosave: soon after any change, and at once when the app is about to disappear */
-export function autosave(now = false) { clearTimeout(timer); if (now) void flush(); else timer = window.setTimeout(() => void flush(), 700) }
-export async function flush() { if (!S.w) return; if (writing) { again = true; return } writing = true; try { await db.save('auto', S.w, S.live); S.saved = Date.now(); if (!S.match) bump() } catch (e) { toast('Autosave failed: ' + (e as Error).message, 'bad') } writing = false; if (again) { again = false; void flush() } }
+/** when you last touched the screen: a save waits until you pause, because writing a whole world takes a slow device a moment */
+let touch = 0; if (typeof window !== 'undefined') for (const e of ['pointerdown', 'pointerup', 'touchmove', 'wheel', 'keydown']) addEventListener(e, () => { touch = Date.now() }, { capture: true, passive: true })
+/** autosave: at the first pause after a change, and at once when the app is about to disappear */
+export function autosave(now = false) { clearTimeout(timer); if (now) { void flush(); return } const t0 = Date.now(), go = () => { const n = Date.now(); if (n - touch < 1100 && n - t0 < 15000) timer = window.setTimeout(go, 400); else void flush() }; timer = window.setTimeout(go, 1200) }
+export async function flush() { if (!S.w) return; if (writing) { again = true; return } writing = true; try { await db.save('auto', S.w, S.live); S.saved = Date.now(); dispatchEvent(new Event('saved')) } catch (e) { toast('Autosave failed: ' + (e as Error).message, 'bad') } writing = false; if (again) { again = false; void flush() } }
 if (typeof window !== 'undefined') { addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosave(true) }); addEventListener('pagehide', () => autosave(true)); addEventListener('beforeunload', () => autosave(true)); addEventListener('popstate', () => { if (S.sheet) { S.sheet = null; history.pushState({ g: 1 }, ''); bump() } else if (S.stack.length) { back(); if (S.stack.length) history.pushState({ g: 1 }, '') } }) }
 export function commit() { autosave(); bump() }

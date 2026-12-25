@@ -27,7 +27,7 @@ export function Side() {
   return <nav className="side" aria-label="Main menu">{MENU.map(([i, n, t, sub]) => { const on = !top && s.tab === t && (sub ? cur === sub : true); return <button key={n} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => setTab(t, sub)}><Ic n={i} s={26} />{n}</button> })}<button className={top?.k === 'set' ? 'on' : ''} onClick={() => go('set')}><Ic n="cog" s={26} />Settings</button></nav>
 }
 
-function Saved() { const [, r] = useState(0); useEffect(() => { const t = setInterval(() => r(x => x + 1), 20000); return () => clearInterval(t) }, []); const m = S.saved ? Math.floor((Date.now() - S.saved) / 60000) : -1; return <>{m < 0 ? 'Saves as you play' : m < 1 ? 'Saved just now' : m < 60 ? `Saved ${m}m ago` : `Saved ${Math.floor(m / 60)}h ago`}</> }
+function Saved() { const [, r] = useState(0); useEffect(() => { const f = () => r(x => x + 1), t = setInterval(f, 20000); addEventListener('saved', f); return () => { clearInterval(t); removeEventListener('saved', f) } }, []); const m = S.saved ? Math.floor((Date.now() - S.saved) / 60000) : -1; return <>{m < 0 ? 'Saves as you play' : m < 1 ? 'Saved just now' : m < 60 ? `Saved ${m}m ago` : `Saved ${Math.floor(m / 60)}h ago`}</> }
 /** auto save, notifications, daily challenge and transfer window */
 export function Tiles({ onPlay }: { onPlay: () => void }) {
   useGame(); const w = W(), p = post(), d = dailyView(w), o = windowOpen(w.day), n = windowDays(w.day)

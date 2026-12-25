@@ -8,7 +8,7 @@ import type { MatchSetup, Tactics } from '../engine/types'
 import { type Feed, type Hud, minute, Session, SPEEDS, type ViewMode, VIEWS } from '../match/session'
 import type { Kit } from '../render/human'
 import { makeLook } from '../render/identity'
-import { release } from '../render/portraits'
+import { hold, release } from '../render/portraits'
 import type { CamMode, Cast, ViewSetup } from '../render/view'
 import * as db from '../state/db'
 import { autosave, bump, commit, go, S, type Summary, setTab, toast, useGame, W } from '../state/store'
@@ -72,7 +72,7 @@ export function MatchScreen() {
   const st = useGame(), M = st.match!, w = W(), { f } = M, H = w.C[f.h], A = w.C[f.a], me = (f.h === w.user ? 0 : 1) as 0 | 1, kits = useRef(matchKits(H, A)).current
   const cv = useRef<HTMLCanvasElement>(null), rad = useRef<HTMLCanvasElement>(null), big = useRef<HTMLCanvasElement>(null), tagR = useRef<HTMLDivElement>(null), dock = useRef<HTMLDivElement>(null), ses = useRef<Session | null>(null)
   const [load, setLoad] = useState<{ p: number; t: string } | null>({ p: 0, t: 'Walking out' }), [h, setH] = useState<Hud | null>(null), [pane, setPane] = useState(''), [cam, setCam] = useState<CamMode>('broadcast'), [sp, setSp] = useState(0), [goal, setGoal] = useState<{ n: number; name: string; team: number; txt: string } | null>(null), [brk, setBrk] = useState(false), [small, setSmall] = useState(false), [mute, setMute] = useState(w.prefs.vol <= 0), [mode, setMode] = useState<ViewMode>(M.mode as ViewMode), [talked, setTalked] = useState(''), [err, setErr] = useState('')
-  const flat2 = mode === 'text' || mode === 'instant'
+  const flat2 = mode === 'text' || mode === 'instant'; useEffect(() => { hold(!flat2); return () => hold(false) }, [flat2])
   useEffect(() => {
     let raf = 0, dead = false, s: Session, view: any = null, last = performance.now(), hudT = 0, radT = 0, saveT = 0, fails = 0, skip = false, away = false, gn = 0, lock: any = null
     const set: MatchSetup = M.live?.set ?? setupMatch(w, f), pid = (i: number) => set.teams[i < 11 ? 0 : 1].players[s.m.s.p[i].ref].id, names = (i: number) => (i < 0 ? '' : set.teams[i < 11 ? 0 : 1].players[s.m.s.p[i].ref].name)

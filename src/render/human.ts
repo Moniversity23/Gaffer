@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Look } from './identity'
-import { type Pack, tex } from './assets'
+import { mkCanvas, type Pack, tex } from './assets'
 import { CUTS, HAIRLINE, HASH, hairGeometry, type HairSpec, scalpOf, strandMaterial } from './hair'
 
 export interface Kit { a: string; b: string; c: string; pat: number; shorts: string; socks: string; num: string }
@@ -112,8 +112,8 @@ float drape(vec3 r){float s=sign(r.x),ax=abs(r.x);vec2 p=vec2(ax,r.y);
 export interface NumberSheet { tex: THREE.Texture; cols: number; rows: number }
 /** one sheet per team: number and name for every shirt */
 export function numberSheet(list: { num: number; name: string }[], color: string, outline: string): NumberSheet {
-  const cols = 5, rows = 5, c = document.createElement('canvas'); c.width = 1024; c.height = 1024
-  const g = c.getContext('2d')!, w = 1024 / cols, h = 1024 / rows
+  const cols = 5, rows = 5, c = mkCanvas(1024, 1024)
+  const g = c.getContext('2d') as CanvasRenderingContext2D, w = 1024 / cols, h = 1024 / rows
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
   list.slice(0, 25).forEach((p, i) => {
     const x = (i % cols) * w + w / 2, y = Math.floor(i / cols) * h
@@ -122,7 +122,7 @@ export function numberSheet(list: { num: number; name: string }[], color: string
     g.fillText(nm, x, y + 26)
     g.font = '800 150px "Barlow Condensed", Arial Narrow, Arial, sans-serif'; g.lineWidth = 9; g.strokeText(String(p.num), x, y + 124); g.fillText(String(p.num), x, y + 124)
   })
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter
+  const t = new THREE.CanvasTexture(c as HTMLCanvasElement); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter
   return { tex: t, cols, rows }
 }
 export interface BodyMatOpts { look: Look; kit: Kit; sheet: NumberSheet; cell: number; hi?: boolean; gk?: boolean; boots?: string; skinA: THREE.Texture; skinB: THREE.Texture; mask: THREE.Texture; capt?: boolean }
@@ -249,8 +249,8 @@ export class Human {
   }
   dispose() { this.mesh.skeleton.dispose(); (this.mesh.material as THREE.Material).dispose(); (this.face.material as THREE.Material).dispose(); this.face.geometry.dispose(); if (this.hair) { this.hair.geometry.dispose(); (this.hair.material as THREE.Material).dispose() } for (const g of this.body.geo) g.dispose() }
 }
-export async function makeHuman(pk: Pack, look: Look, kit: Kit, sheet: NumberSheet, cell: number, opt: { hi?: boolean; gk?: boolean; boots?: string; capt?: boolean } = {}): Promise<Human> {
-  const q = opt.hi ? '2' : '1'
+export async function makeHuman(pk: Pack, look: Look, kit: Kit, sheet: NumberSheet, cell: number, opt: { hi?: boolean; gk?: boolean; boots?: string; capt?: boolean; small?: boolean } = {}): Promise<Human> {
+  const q = opt.hi && !opt.small ? '2' : '1'
   const [a, b, mask, face] = await Promise.all([tex(look.skin[0] + q), tex(look.skin[1] + q), tex('mask', false, 'png'), tex('face')])
   const body = buildBody(pk, look), head = buildHead(pk, body)
   return new Human(pk, body, head, bodyMaterial({ look, kit, sheet, cell, skinA: a, skinB: b, mask, ...opt }), head.hair ? strandMaterial(hairSpec(look)) : null, faceMaterial(face, look.hairCol, look.scan && pk.heads ? 0 : 1), opt.hi)

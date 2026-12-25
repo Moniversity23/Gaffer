@@ -17,11 +17,14 @@ const fin = (t: IDBTransaction) => new Promise<void>((ok, no) => { t.oncomplete 
 export const get = async <T,>(store: string, key: string): Promise<T | undefined> => req((await open()).transaction(store).objectStore(store).get(key) as IDBRequest<T | undefined>)
 export async function put(store: string, key: string, v: unknown) { const t = (await open()).transaction(store, 'readwrite'); t.objectStore(store).put(v, key); await fin(t) }
 export async function del(store: string, key: string) { const t = (await open()).transaction(store, 'readwrite'); t.objectStore(store).delete(key); await fin(t) }
+/** the career as it stood when the game was opened: copied once per visit, because copying the whole world at every save made slower tablets stutter */
+let spare = false
+export const keys = async (store: string): Promise<string[]> => (await req((await open()).transaction(store).objectStore(store).getAllKeys())) as string[]
 export async function save(slot: string, w: World, live: Live | null) {
   const c = w.C[w.user], m: Meta = { slot, at: Date.now(), club: c?.name ?? 'Between jobs', mgr: w.me.name, yr: w.yr, day: w.day, v: VERSION, colors: [c?.kit.a ?? '#333', c?.kit.b ?? '#fff'] }
   const t = (await open()).transaction(['saves', 'meta'], 'readwrite', { durability: 'relaxed' } as IDBTransactionOptions), S = t.objectStore('saves')
-  if (slot === 'auto') { const g = S.get('auto'); g.onsuccess = () => { if (g.result) S.put(g.result, 'auto-prev'); S.put({ w, live }, slot); t.objectStore('meta').put(m, slot) } } else { S.put({ w, live }, slot); t.objectStore('meta').put(m, slot) }
-  await fin(t)
+  if (slot === 'auto' && !spare) { const g = S.get('auto'); g.onsuccess = () => { if (g.result) S.put(g.result, 'auto-prev'); S.put({ w, live }, slot); t.objectStore('meta').put(m, slot) } } else { S.put({ w, live }, slot); t.objectStore('meta').put(m, slot) }
+  await fin(t); if (slot === 'auto') spare = true
 }
 export async function saveLive(live: Live | null) { await put('kv', 'live', live) }
 export async function load(slot: string): Promise<{ w: World; live: Live | null } | null> { let r = await get<{ w: World; live: Live | null }>('saves', slot); if (!r && slot === 'auto') r = await get('saves', 'auto-prev'); return r ? { w: migrate(r.w), live: r.live } : null }

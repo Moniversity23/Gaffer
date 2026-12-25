@@ -2,7 +2,12 @@ import * as THREE from 'three'
 
 export interface PackHead { n: number; bones: string[]; par: number[]; joints: number[][]; jm: Record<string, number[][]>; sec: Record<string, [number, number]>; lod: [number, number][]; morph: Record<string, [[number, number], [number, number], number, number]>; px: Record<string, Record<'pos' | 'uv' | 'tri' | 'ref' | 'rw', [number, number]>> }
 export interface Clip { n: number; T: number; v: number; loop: number; c: number; q: Float32Array; h: Float32Array }
-export const base = () => import.meta.env.BASE_URL
+let root = ''
+export const base = () => root || import.meta.env.BASE_URL
+/** a background worker lives in another folder, so the page tells it where the game's files are */
+export const setRoot = (u: string) => { root = u }
+/** a canvas, on the page or in a background worker where there is no page */
+export function mkCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas { if (typeof document === 'undefined') return new OffscreenCanvas(w, h); const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
 async function bin(url: string): Promise<ArrayBuffer> {
   const r = await fetch(base() + url); if (!r.ok) throw new Error(url + ' ' + r.status)
   const b = await r.arrayBuffer(), u = new Uint8Array(b)
@@ -45,11 +50,17 @@ export class Pack {
   }
 }
 const cache = new Map<string, Promise<THREE.Texture>>()
+/** without a page there are no image elements: unpack the picture straight to a bitmap, the right way up, and let it go once the graphics chip has it */
+async function bitmap(url: string): Promise<THREE.Texture> {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const i = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  const t = new THREE.Texture(i as unknown as HTMLImageElement); t.flipY = false; t.needsUpdate = true; t.onUpdate = () => { i.close(); t.onUpdate = null as never }; return t
+}
 export function tex(name: string, srgb = true, ext = 'webp'): Promise<THREE.Texture> {
   const k = name + ext
   let p = cache.get(k)
-  if (!p) { p = new THREE.TextureLoader().loadAsync(base() + 'assets/tex/' + name + '.' + ext).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.flipY = true; return t }); cache.set(k, p) }
+  if (!p) { const u = base() + 'assets/tex/' + name + '.' + ext; p = (typeof document === 'undefined' ? bitmap(u) : new THREE.TextureLoader().loadAsync(u)).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; return t }); p.catch(() => cache.delete(k)); cache.set(k, p) }
   return p
 }
+export function dropTex(name: string) { const k = name + 'webp', p = cache.get(k); if (p) { cache.delete(k); void p.then(t => t.dispose(), () => {}) } }
 let pk: Promise<Pack> | null = null
 export const loadPack = () => (pk ??= new Pack().load())
