@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Animator, idleActor } from './anim'
 import { dropTex, loadPack, mkCanvas, type Pack } from './assets'
-import { type Human, type Kit, makeHuman, numberSheet } from './human'
+import { type Human, type Kit, makeHuman, numberEdge, numberSheet } from './human'
 import { makeLook } from './identity'
 
 export interface Sitter { id: number; grp: string; age: number; h: number; w: number; num?: number }
@@ -31,9 +31,9 @@ export class Studio {
   async ready() { this.pk = await loadPack(); this.an = new Animator(this.pk) }
   async shoot(p: Sitter, kit: Kit, shot: Shot): Promise<Blob | null> {
     const { R, scene, cam, an, pk } = this, look = makeLook(p.id, p.grp, p.age, p.h, p.w), hero = shot === 'H'; look.scale = 1
-    const nums = hero && p.num ? numberSheet([{ num: p.num, name: '' }], kit.num, 'rgba(0,0,0,0)') : null, h = await makeHuman(pk, look, kit, nums ?? this.blank, nums ? 0 : 24, { hi: true, small: !shot })
+    const nums = hero && p.num ? numberSheet([{ num: p.num, name: '' }], kit.num, numberEdge(kit)) : null, h = await makeHuman(pk, look, kit, nums ?? this.blank, nums ? 0 : 24, { hi: true, small: !shot })
     h.setLod(0); sit(an, h, p.id, 1 + ((p.id * 37) % 17) * 0.1, hero ? stance(p.id) : undefined); h.commit(); scene.add(h.group); const y = an.joint(5)[1] + 0.045
-    if (hero) frameHero(cam, y); else { cam.position.set(0.22, y + 0.02, 2.02); cam.lookAt(0, y - 0.035, 0.03) }
+    if (hero) frameHero(cam, y); else { cam.position.set(0.16, y + 0.012, shot ? 1.66 : 1.5); cam.lookAt(0.006, y - (shot ? 0.022 : 0.006), 0.03) }
     const [W, H] = SIZE(shot); cam.aspect = W / H; cam.updateProjectionMatrix(); R.setSize(W, H, false); if (this.cold) { this.cold = false; await R.compileAsync(scene, cam) } R.render(scene, cam); scene.remove(h.group)
     const c = R.domElement as HTMLCanvasElement & { convertToBlob?: (o: { type: string; quality: number }) => Promise<Blob> }, b = await (c.convertToBlob ? c.convertToBlob({ type: 'image/webp', quality: 0.9 }) : new Promise<Blob | null>(ok => c.toBlob(ok, 'image/webp', 0.9)))
     const n = R.info.programs?.length ?? 0; if (n > this.seen) { this.seen = n; this.keep.push(h) } else h.dispose(); nums?.tex.dispose()

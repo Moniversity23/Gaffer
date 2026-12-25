@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { loadPack } from './assets'
 import { Animator, idleActor, type Actor } from './anim'
 import { FrameLog, NA, newSample } from './frames'
-import { type Human, type Kit, makeHuman, numberSheet } from './human'
+import { type Human, type Kit, makeHuman, numberEdge, numberSheet } from './human'
 import type { Look } from './identity'
 import { Sharp, range } from './sharp'
 import { bakePitch, QUALITY, type Quality, Stadium, type StadiumSpec } from './stadium'
@@ -53,7 +53,7 @@ export class MatchView {
     this.men = new Array(NA).fill(null)
     let n = 0; const tot = s.cast[0].length + s.cast[1].length
     for (const t of [0, 1] as const) {
-      const sheet = numberSheet(s.cast[t].map(c => ({ num: c.num, name: c.name })), s.kits[t].num, 'rgba(0,0,0,0)'), gks = numberSheet(s.cast[t].map(c => ({ num: c.num, name: c.name })), s.gk[t].num, 'rgba(0,0,0,0)')
+      const sheet = numberSheet(s.cast[t].map(c => ({ num: c.num, name: c.name })), s.kits[t].num, numberEdge(s.kits[t])), gks = numberSheet(s.cast[t].map(c => ({ num: c.num, name: c.name })), s.gk[t].num, 'rgba(0,0,0,0)')
       for (let i = 0; i < s.cast[t].length; i++) { const c = s.cast[t][i]; const h = await makeHuman(pk, c.look, c.gk ? s.gk[t] : s.kits[t], c.gk ? gks : sheet, i, { hi: q.hi, boots: c.boots, capt: c.capt }); this.spare.set(t + ':' + i, h); progress(0.35 + (0.6 * ++n) / tot, 'Players in the tunnel') }
     }
     const rs = numberSheet([], '#fff', '#fff'); const r = await makeHuman(pk, s.refLook, { a: '#0d0e12', b: '#0d0e12', c: '#e8d21d', pat: 0, shorts: '#0d0e12', socks: '#0d0e12', num: '#fff' }, rs, 24, { boots: '#111' }); this.men[22] = r; this.scene.add(r.group)

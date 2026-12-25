@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { Match } from '../src/engine/match'
+import NAMES from '../src/data/names.json'
 import * as db from '../src/state/db'
 import { act, advance, autoXI, endSeason, finishMatch, fixXI, newCareer, setupMatch, today } from '../src/world/game'
 import { makeWorld } from '../src/world/gen'
@@ -17,6 +18,11 @@ describe('career', () => {
   it('gives every club a legal team and every league 30 rounds', () => {
     const w = fresh(); for (const c of w.C) { const s = squad(w, c.id); expect(s.length).toBeGreaterThanOrEqual(18); expect(s.filter(p => p.pos === 'GK').length).toBeGreaterThanOrEqual(2) }
     for (const c of w.comps.filter(c => c.k === 'league')) { const L = w.fx.filter(f => f.c === c.id); expect(L.length).toBe(240); for (const t of c.teams) expect(L.filter(f => f.h === t).length).toBe(15) }
+  })
+  it('has thousands of names, none of them a pair that spells a real footballer, and knows which ones are recorded', () => {
+    const all = new Set<string>(); let rec = 0, n = 0
+    for (const seed of [31, 32]) for (const p of makeWorld(seed).P) { if (!p) continue; const N = (NAMES as any)[p.grp], f = N.first.indexOf(p.f), row = N.not.split(';').find((x: string) => x.startsWith(f + ':')) as string | undefined; expect(N.last[p.li]).toBe(p.l); expect(row?.split(':')[1].split(',').includes('' + p.li) ?? false, p.f + ' ' + p.l).toBe(false); all.add(p.f + p.l); n++; if (p.li < N.rec) rec++ }
+    expect(all.size).toBeGreaterThan(10000); expect(rec / n).toBeGreaterThan(0.45)
   })
   it('never makes one club play twice on a day', () => { const w = fresh(), seen = new Set<string>(); for (const f of w.fx) for (const t of [f.h, f.a]) { const k = f.day + ':' + t; expect(seen.has(k)).toBe(false); seen.add(k) } })
   it('difficulty changes the coaches and never the players', () => { const a = fresh(9, 5, 1), b = fresh(9, 5, 5); expect(a.P.map(p => p?.ovr)).toEqual(b.P.map(p => p?.ovr)); const lv = (w: World) => w.C.reduce((s, c) => s + c.mgr.lvl, 0); expect(lv(b)).toBeGreaterThan(lv(a)) })

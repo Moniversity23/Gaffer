@@ -6,6 +6,7 @@ const base = async () => { const r = indexedDB.open('gaffer', 2); r.onupgradenee
 ;const all = [], nap = ms => new Promise(r => setTimeout(r, ms))
 // &s=Continue|Squad|~400|.sel|=1500 taps a button by its words, scrolls down, taps by selector, waits. &log=1 writes the longest freeze of every step under the picture
 async function walk(f, L) {
+  for (let i = 0; i < 80 && !f.contentDocument?.querySelector('#root button,#app button,button'); i++) await nap(100)
   const W = f.contentWindow, D = f.contentDocument, out = []; let long = []; try { new W.PerformanceObserver(l => { for (const e of l.getEntries()) long.push(Math.round(e.duration)) }).observe({ entryTypes: ['longtask'] }) } catch {}
   const seen = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && W.getComputedStyle(e).visibility !== 'hidden' }
   for (const s of L) {

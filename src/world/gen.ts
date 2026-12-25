@@ -7,20 +7,28 @@ import { FORMATION_NAMES } from '../engine/tactics'
 import { at, fairWage, makeAttrs, rate, value } from './ratings'
 import { type Club, NATS, type Nat, newSeason, PASS, type Player, type Staff, type World } from './types'
 
-const NAMES = names as Record<string, { lang: string; first: string[]; last: string[] }>
+// 'rec': how many of the surnames, from the start of the list, the commentator has a recording of. 'not': pairs that would spell a real footballer, as "first:last,last;first:last"
+const NAMES = names as Record<string, { lang: string; first: string[]; last: string[]; rec: number; not: string }>
+const NOT: Record<string, Set<number>> = {}
+const real = (g: string, f: number, l: number) => (NOT[g] ??= new Set(NAMES[g].not.split(';').flatMap(x => { const [a, b] = x.split(':'); return (b ?? '').split(',').map(y => +a * 1000 + +y) }))).has(f * 1000 + l)
+/** half the time a surname the commentator can say, and then a first name that does not turn it into somebody real */
+const surname = (g: string, v: number) => { const { rec, last } = NAMES[g]; return Math.floor(v < 0.5 ? v * 2 * rec : rec + (v * 2 - 1) * (last.length - rec)) }
+const forename = (g: string, i: number, l: number) => { const F = NAMES[g].first; while (real(g, i, l)) i = (i + 1) % F.length; return F[i] }
+const fullName = (r: RngState, g: string) => { const i = Math.floor(rnd(r) * NAMES[g].first.length), l = Math.floor(rnd(r) * NAMES[g].last.length); return forename(g, i, l) + ' ' + NAMES[g].last[l] }
+export const recorded = (g: string, li: number) => li < (NAMES[g]?.rec ?? 0)
 export const SQUAD: Pos[] = ['GK', 'GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'LB', 'LB', 'RB', 'RB', 'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM', 'LW', 'LW', 'RW', 'RW', 'ST', 'ST', 'ST']
 const ALT: Record<Pos, Pos[]> = { GK: [], CB: ['DM', 'RB', 'LB'], LB: ['LM', 'CB'], RB: ['RM', 'CB'], DM: ['CM', 'CB'], CM: ['DM', 'AM'], AM: ['CM', 'LW', 'RW'], LM: ['LW', 'LB'], RM: ['RW', 'RB'], LW: ['RW', 'LM', 'ST'], RW: ['LW', 'RM', 'ST'], ST: ['AM', 'RW', 'LW'] }
 const pickW = (r: RngState, a: [string, number][]) => weighted(r, a, x => x[1])[0]
 
 export function makePlayer(w: { rng: RngState; pid: number; yr: number }, o: { grp: string; pos: Pos; ovr: number; age: number; club: number; rep: number; pot?: number; sq?: 0 | 1 | 2; nat?: string }): Player {
-  const r = w.rng, N = NAMES[o.grp], li = Math.floor(rnd(r) * N.last.length), id = w.pid++
+  const r = w.rng, N = NAMES[o.grp], li = surname(o.grp, rnd(r)), id = w.pid++
   const ovr = clamp(o.ovr, 34, 94)
   const room = o.age >= 29 ? 0 : clamp((28 - o.age) * 1.35, 0, 17) * clamp(0.24 + rnd(r) * 0.66 + (chance(r, 0.05) ? 0.4 : 0), 0, 1.25)
   const pot = clamp(Math.round(o.pot ?? ovr + room), Math.ceil(ovr), 96)
   const a = makeAttrs(r, o.pos, ovr), tall = { GK: 190, CB: 187, ST: 182, DM: 182 }[o.pos as string] ?? 177
   const h = Math.round(clamp(tall + gauss(r) * 5, 163, 203)), bmi = clamp(23 + gauss(r) * 1.15 + (o.pos === 'CB' || o.pos === 'GK' ? 0.5 : 0), 20, 26.5)
   const p: Player = {
-    id, f: pick(r, N.first), l: N.last[li], grp: o.grp, li, nat: o.nat ?? pickW(r, PASS[o.grp]), age: o.age, bd: int(r, 0, 363), pos: o.pos, alt: shuffle(r, [...ALT[o.pos]]).slice(0, chance(r, 0.6) ? 1 : chance(r, 0.4) ? 2 : 0), foot: chance(r, ['LB', 'LW', 'LM'].includes(o.pos) ? 0.22 : 0.8) ? 1 : 0, h, w: Math.round(bmi * (h / 100) ** 2),
+    id, f: forename(o.grp, Math.floor(rnd(r) * N.first.length), li), l: N.last[li], grp: o.grp, li, nat: o.nat ?? pickW(r, PASS[o.grp]), age: o.age, bd: int(r, 0, 363), pos: o.pos, alt: shuffle(r, [...ALT[o.pos]]).slice(0, chance(r, 0.6) ? 1 : chance(r, 0.4) ? 2 : 0), foot: chance(r, ['LB', 'LW', 'LM'].includes(o.pos) ? 0.22 : 0.8) ? 1 : 0, h, w: Math.round(bmi * (h / 100) ** 2),
     a, ovr: Math.round(rate(a, o.pos)), pot, val: 0, wage: 0, until: w.yr + int(r, 1, 4), clause: 0, mor: int(r, 58, 80), cond: 100, sharp: int(r, 55, 75), inj: 0, injN: '', susp: 0, form: [], st: newSeason(), hist: [], caps: 0, cg: 0, pers: int(r, 0, 7), club: o.club, sq: o.sq ?? 0, loan: null, list: 0, tr: '', want: '', role: 0, joined: w.yr - int(r, 0, 4), paid: 0, home: chance(r, 0.24) ? o.club : -1, trait: [], log: [],
   }
   p.trait = traits(p, r); p.val = value(p.ovr, p.age, p.pot, p.until - w.yr); p.wage = Math.round((fairWage(p.ovr, p.age, o.rep) * range(r, 0.85, 1.2)) / 50) * 50
@@ -40,8 +48,7 @@ const COLS = [['#c8102e', '#ffffff', '#ffffff'], ['#0b3d91', '#ffffff', '#f2c230
 export const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255 }
 export const dist = (a: string, b: string) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)) }
 export const clash = (a: Club, b: Club) => dist(a.kit.a, b.kit.a) < 130
-const first = ['Andrea', 'Carlos', 'David', 'Erik', 'Frank', 'George', 'Hassan', 'Ivan', 'Jorge', 'Kenneth', 'Laurent', 'Miguel', 'Nuno', 'Owen', 'Patrick', 'Ralf', 'Simon', 'Tomas', 'Uwe', 'Victor', 'Walter', 'Samson', 'Emeka', 'Sunday']
-export function makeManager(r: RngState, nat: Nat, rep: number, yr: number) { const g = weighted(r, NATS[nat].grps, x => x[1])[0]; return { name: pick(r, first) + ' ' + pick(r, NAMES[g].last), lvl: clamp(Math.round(1 + (rep / 100) * 4.6 + gauss(r) * 0.5), 1, 5), rep: clamp(rep + gauss(r) * 6, 5, 99), since: yr, seed: hash(r.s, 3), grp: g } }
+export function makeManager(r: RngState, nat: Nat, rep: number, yr: number) { const g = weighted(r, NATS[nat].grps, x => x[1])[0]; return { name: fullName(r, g), lvl: clamp(Math.round(1 + (rep / 100) * 4.6 + gauss(r) * 0.5), 1, 5), rep: clamp(rep + gauss(r) * 6, 5, 99), since: yr, seed: hash(r.s, 3), grp: g } }
 export function styleTactics(r: RngState, lvl: number): Tactics {
   const t: Tactics = { ...DEFAULT_TACTICS, formation: pick(r, FORMATION_NAMES) }
   const s = int(r, 0, 5)
@@ -50,7 +57,7 @@ export function styleTactics(r: RngState, lvl: number): Tactics {
   t.corners = int(r, 0, 2); t.freekicks = int(r, 0, 2); return t
 }
 export const code = (n: string) => { const w = n.normalize('NFD').replace(/[^A-Za-z ]/g, '').toUpperCase().split(' ').filter(x => !['DE', 'DO', 'DU', 'LA', 'DI'].includes(x)); return (w.length > 1 ? w[0].slice(0, 2) + w[w.length - 1][0] : w[0].slice(0, 3)).padEnd(3, 'X') }
-export function makeStaff(r: RngState, id: number, kind: Staff['kind'], skill: number, nat: Nat, yr: number): Staff { const g = weighted(r, NATS[nat].grps, x => x[1])[0], s = clamp(Math.round(skill + gauss(r) * 9), 20, 96); return { id, name: pick(r, first) + ' ' + pick(r, NAMES[g].last), kind, skill: s, pot: clamp(Math.round(s + gauss(r) * 10), 15, 97), wage: Math.round((500 * Math.exp((s - 40) * 0.052)) / 50) * 50, until: yr + int(r, 1, 3), nat: PASS[g][0][0], job: null } }
+export function makeStaff(r: RngState, id: number, kind: Staff['kind'], skill: number, nat: Nat, yr: number): Staff { const g = weighted(r, NATS[nat].grps, x => x[1])[0], s = clamp(Math.round(skill + gauss(r) * 9), 20, 96); return { id, name: fullName(r, g), kind, skill: s, pot: clamp(Math.round(s + gauss(r) * 10), 15, 97), wage: Math.round((500 * Math.exp((s - 40) * 0.052)) / 50) * 50, until: yr + int(r, 1, 3), nat: PASS[g][0][0], job: null } }
 
 export function makeWorld(seed: number, yr = 2026): World {
   const rng = makeRng(seed), r = rng
@@ -73,7 +80,7 @@ export function makeWorld(seed: number, yr = 2026): World {
         const depth = SQUAD.slice(0, k).filter(x => x === pos).length, age = clamp(Math.round(25.6 + gauss(r) * 4.2 - (depth > 1 ? 2.5 : 0)), 17, 37)
         const o = lv + gauss(r) * 2.4 - depth * 2.7 - (age < 20 ? 6 : age < 22 ? 2.5 : 0) + (chance(r, 0.04) ? 3.5 : 0) + 1.1
         const pl = makePlayer(w, { grp: weighted(r, info.grps, x => x[1])[0], pos, ovr: o, age, club: id, rep, sq: k > 22 && t === 1 ? 0 : 0 })
-        const L = NAMES[pl.grp].last; for (let t = 0; t < L.length && used.has(pl.l); t++) { pl.li = (pl.li + 1) % L.length; pl.l = L[pl.li] } used.add(pl.l); w.P.push(pl)
+        const L = NAMES[pl.grp].last; for (let t = 0; t < L.length && used.has(pl.l); t++) { pl.li = (pl.li + 1) % L.length; pl.l = L[pl.li] } pl.f = forename(pl.grp, NAMES[pl.grp].first.indexOf(pl.f), pl.li); used.add(pl.l); w.P.push(pl)
       })
       if (t === 1 || i < 6) for (let k = 0; k < 4; k++) { const age = int(r, 16, 18), pt = clamp(info.lv[0] + gauss(r) * 7 + rep * 0.05, 50, 93); w.P.push(makePlayer(w, { grp: chance(r, 0.8) ? info.grps[0][0] : weighted(r, info.grps, x => x[1])[0], pos: pick(r, SQUAD), ovr: pt - 14 - rnd(r) * 9, age, club: id, rep: rep * 0.4, pot: pt, sq: 2 })) }
     })

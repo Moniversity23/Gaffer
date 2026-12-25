@@ -4,7 +4,7 @@ import type { Shot, Sitter, Studio } from './studio'
 import type { Answer, Ask } from './studio.worker'
 
 /** Headshots are photographs of the match model: same mesh, same skin, same hair, better light. Cached so each man is only shot once per season and shirt. */
-const V = 9, mem = new Map<string, string>(), wait = new Map<string, Promise<string>>(), want = new Map<string, number>()
+const V = 10, mem = new Map<string, string>(), wait = new Map<string, Promise<string>>(), want = new Map<string, number>()
 interface Job { k: string; p: Sitter; kit: Kit; shot: Shot; ok: (s: string) => void; at: number }
 /** the newest page goes first, its big pictures before its small ones, and each page from the top down */
 const queue: Job[] = []; let page0 = 0, last = -1e9
