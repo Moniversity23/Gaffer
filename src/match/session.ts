@@ -80,7 +80,7 @@ export class Session {
     const M = this.m, d = M.s.dead, t0 = M.s.tick; if (!d) return false
     if (M.s.so) { if (d.t > AHEAD - 0.1) { this.walkUp(); if (M.s.tick > t0) this.kick++ } } // the last kick has been seen to the end first
     else { // for a penalty you see the whistle and the fuss, and then the last seconds before he goes
-      const pen = d.kind === 'penalty', q = pen ? 2.2 * this.speed : Math.min(4.6, 1.3 * this.speed), to = pen ? 3.2 : q
+      const pen = d.kind === 'penalty', q = pen ? 2.2 * this.speed : Math.min(4.6, 1.3 * this.speed), to = pen ? 2.5 : q
       if (d.t > q && d.min - d.t > (pen ? to + 2 : q * 1.4)) while (M.s.dead === d && d.min - d.t > to) { M.step(); if (M.s.phase !== 'dead') break }
     }
     this.until += M.s.tick - t0; return M.s.tick > t0
@@ -90,7 +90,7 @@ export class Session {
   /** the camera behind the man taking a penalty, for as long as it lasts. The other cameras stay where you put them */
   private spot() {
     const v = this.view!, s = this.m.s, d = s.dead, now = v.special?.kind === 'pen'
-    if (!v.special && v.mode === 'broadcast' && (s.so || (d?.kind === 'penalty' && d.min - d.t < 3.4))) { v.special = { kind: 'pen', t: 0 }; v.cut() }
+    if (!v.special && v.mode === 'broadcast' && (s.so || (d?.kind === 'penalty' && d.min - d.t < 2.7))) { v.special = { kind: 'pen', t: 0 }; v.cut() }
     else if (now && !s.so && s.phase !== 'goal' && s.phase !== 'var' && (d ? d.kind !== 'penalty' && d.t > 1 : s.pt > 2.2)) { v.special = null; v.cut() }
   }
   /** real seconds ninety minutes should take in this view at this speed */
@@ -101,7 +101,7 @@ export class Session {
   /** seconds of football passing in one of yours right now: what the button says, easing off for the shot and the celebration when that is fast */
   private flow() {
     const sp = this.speed, d = this.m.s.dead; if (this.view) { // a penalty is worth watching at any speed: the breath, the run-up, the dive
-      const pen = !!this.m.s.so || (d?.kind === 'penalty' && d.min - d.t < 3.4) || this.m.s.shot?.kind === 5; if (pen) { this.calm = this.view.log.time + 0.35; if (!this.m.s.so) this.until = Math.max(this.until, this.m.s.tick + 150) }
+      const pen = !!this.m.s.so || (d?.kind === 'penalty' && d.min - d.t < 2.7) || this.m.s.shot?.kind === 5; if (pen) { this.calm = this.view.log.time + 0.35; if (!this.m.s.so) this.until = Math.max(this.until, this.m.s.tick + 150) }
       if (this.play < this.calm) return Math.min(sp, 1 + sp * 0.2, this.m.s.so?.w ? 1.9 : 9) }
     const slow = Math.min(sp, Math.max(3 + sp * 0.08, sp * 0.55)); if (slow >= sp || !this.view) return sp
     const M = this.m.s, pic = this.view.log.time - this.play, k = M.phase === 'goal' ? 1 : this.peak ? near((M.tick - this.peak) / 60 - pic) : 0; return sp + (slow - sp) * k
@@ -185,7 +185,7 @@ export class Session {
   hud0: [string, string] = ['HOM', 'AWY']
   private halt() { this.flush(); this.state = 'break'; this.clips = []; this.onBreak() }
   /** back out for the next period */
-  resume() { if (this.state !== 'break') return; this.m.resume(); this.forget(); if (this.mode === 'text' || this.mode === 'instant') this.state = 'seek'; else { if (this.m.s.so) this.walkUp(); else for (let i = 0; i < 60 * 3; i++) this.m.step(); this.goLive(this.m.s.so ? 1e9 : this.m.s.half > 2 ? 6 : 10) } this.flush() }
+  resume() { if (this.state !== 'break') return; this.m.resume(); this.forget(); if (this.mode === 'text' || this.mode === 'instant') this.state = 'seek'; else { if (this.m.s.so) { const e = this.m.ev.filter(e => e.k === 'half').pop(); this.flush(); if (e) this.com.on(e); this.walkUp() } else for (let i = 0; i < 60 * 3; i++) this.m.step(); this.goLive(this.m.s.so ? 1e9 : this.m.s.half > 2 ? 6 : 10) } this.flush() }
   private finish() { this.flush(); this.close(); if (this.state === 'end') return; this.state = 'end'; this.epilogue(); this.onEnd() }
   /** the men go on living after the last whistle, on a copy, so the match itself stays exactly as it finished. After a shoot-out the picture goes straight to the man who settled it */
   private epilogue() {
