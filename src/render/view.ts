@@ -54,7 +54,7 @@ export class MatchView {
   private spare = new Map<string, Human>(); private vis: string[] = []; mode: CamMode = 'broadcast'; private snap = true
   /** a temporary camera chosen by the match director: close-ups and replay angles */
   special: null | { kind: 'close' | 'goalcam' | 'low' | 'high' | 'reverse' | 'behind'; who?: number; side?: number; t: number } = null
-  private yawS = new Float32Array(NA); lift = 0
+  private yawS = new Float32Array(NA); lift = 0; side = 0
   constructor(public canvas: HTMLCanvasElement) {
     this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false })
     this.R.toneMapping = THREE.CustomToneMapping; this.R.toneMappingExposure = 1.22; this.R.outputColorSpace = THREE.SRGBColorSpace
@@ -197,7 +197,10 @@ export class MatchView {
     // aim above centre when a panel covers the bottom of the screen
     const vf = 2 * Math.atan(Math.tan((this.fov * Math.PI) / 360) / asp); this.cam.fov = clamp((vf * 180) / Math.PI, 8, 82); this.cam.position.copy(this.pos); this.cam.lookAt(this.tgt)
     if (this.lift && !this.special) this.cam.rotateX(-Math.tan(vf / 2) * this.lift * 0.9)
-    this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld()
+    this.cam.updateProjectionMatrix()
+    // and left of centre when a panel stands on the right, as on a phone held sideways: the lens slides, so nothing is bent. Less so at the left goal, which has to stay in the picture
+    if (this.side && !this.special) { this.cam.projectionMatrix.elements[8] += this.side * lerp(0.1, 1, smooth(-36, -6, this.tgt.x)); this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert() }
+    this.cam.updateMatrixWorld()
   }
   zoom = 0; private lastOwner = 9
   /** screen position (0..1) of a man's head, for name tags */
