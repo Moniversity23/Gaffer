@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Screen sizes</title><style>body{margin:0;background:#333;display:flex;gap:10px;align-items:flex-start}div{flex:none;overflow:hidden}iframe{border:0;transform-origin:0 0;display:block;background:#000}</style></head><body><script>
+// The game at several screen sizes side by side: ?d=360x690,800x1100*.8  &demo=1 opens a sample career  &pic=name shows a still picture where the match is drawn
+const q = new URLSearchParams(location.search), req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
+const gz = async f => { const r = await fetch(f, { cache: 'no-store' }); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) }
+const base = async () => { const r = indexedDB.open('gaffer', 2); r.onupgradeneeded = () => { for (const s of ['saves', 'meta', 'faces', 'kv']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s) }; return req(r) }
+;(async () => {
+  if (q.get('demo')) {
+    const w = (await (await gz('demo.bin')).json()).w, d = await base(), P = []; for (const p of w.P) P[p.id] = p; w.P = P; const c = w.C[w.user]
+    let F = []; try { const b = new Uint8Array(await (await gz('faces.bin')).arrayBuffer()), n = new DataView(b.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))); let o = 4 + n; F = h.map(([k, l]) => { const x = [k, new Blob([b.slice(o, o + l)], { type: 'image/webp' })]; o += l; return x }) } catch {}
+    const t = d.transaction(['saves', 'meta', 'kv', 'faces'], 'readwrite'); t.objectStore('saves').put({ w, live: null }, 'auto'); t.objectStore('kv').delete('live'); for (const [k, b] of F) t.objectStore('faces').put(b, k)
+    t.objectStore('meta').put({ slot: 'auto', at: Date.now(), club: c.name, mgr: w.me.name, yr: w.yr, day: w.day, v: 1, colors: [c.kit.a, c.kit.b] }, 'auto'); await new Promise((ok, no) => { t.oncomplete = ok; t.onerror = () => no(t.error) }); d.close()
+  }
+  for (const s of (q.get('d') || '360x690').split(',')) { const [, w, h, k = 1] = s.match(/^(\d+)x(\d+)(?:\*([\d.]+))?$/), b = document.createElement('div'), f = document.createElement('iframe'); b.style.cssText = `width:${w * k}px;height:${h * k}px`; f.width = w; f.height = h; f.style.transform = `scale(${k})`; f.src = '../index.html' + (q.get('u') || ''); b.append(f); document.body.append(b)
+    const p = q.get('pic'); if (p) f.onload = () => { const e = f.contentDocument.createElement('style'); e.textContent = `.mt>canvas{background:url(check/${p}-${w}.webp) 50%/cover!important}`; f.contentDocument.head.append(e) } }
+})()
+</script></body></html>
