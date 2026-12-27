@@ -6,7 +6,7 @@ import { bonus, CROWN, enter, fxText, line, onward, say, seenNight, NIGHT, skip 
 import { ord } from '../world/life'
 import { dateStr, seasonName } from '../world/season'
 import type { Player, Review, World } from '../world/types'
-import { Crest, Fact, Foot, HeroShot, Face, Ic, Mini, PFace, Stat } from './bits'
+import { Crest, Fact, Foot, HeroShot, Face, Ic, Mini, PFace, Stat, pose } from './bits'
 import { Cup } from './Player'
 
 const vars = (a: string, b: string) => ({ '--h1': a, '--h2': b }) as CSSProperties
@@ -34,7 +34,7 @@ export function PressRoom({ id }: { id: number }) {
     <div className="qn"><div className="row"><span className="ict"><Ic n="mic" s={22} /></span><div className="g"><b>{q.by}</b><small>{q.of}</small></div>{r.L.length > 1 && <span className="qi" aria-label={`Question ${r.i + 1} of ${r.L.length}`}>{r.L.map((_, i) => <i key={i} className={i < r.i ? 'y' : i === r.i ? 'n' : ''} />)}</span>}</div>
       <div className="row qt">{who && !q.vote && <PFace p={who} cls="L" />}<h2>{q.q}</h2></div></div>
     {a ? <div className="did"><p className="you"><small>You said</small>{a.t}</p><p>{a.r}</p><div className="fxs">{a.fx.map((f, i) => { const x = fxText(w, f); return <span key={i} className={'chip ' + (x.ok ? 'good' : 'bad')}>{x.t} <b>{x.v > 0 ? '+' : '−'}{Math.abs(x.v)}</b></span> })}</div></div>
-      : <div className={'ans' + (q.vote ? ' v' : '')}>{q.a.map((x, i) => { const p = x.who ? w.P[x.who] : null; return <button key={i} onClick={() => pick(i)}>{p ? <><PFace p={p} /><span className="g"><b>{nm(p)}</b><small>{w.C[p.club]?.name}</small><small>{line(p)}</small></span>{p.club >= 0 && <Crest c={w.C[p.club]} s={30} />}</> : <><span className="g"><b>{x.t}</b></span><Ic n="chev" s={20} /></>}</button> })}</div>}
+      : <div className={'ans' + (q.vote ? ' v' : '')}>{q.a.map((x, i) => { const p = x.who ? w.P[x.who] : null; return <button key={i} onClick={() => pick(i)}>{p ? <><PFace p={p} /><span className="g"><b>{nm(p)}</b><small>{w.C[p.club]?.name}</small><small>{line(p)}</small></span>{p.club >= 0 && <Crest c={w.C[p.club]} s={30} />}</> : <><span className="g"><b>{x.t}</b></span><Ic n="arr" s={20} /></>}</button> })}</div>}
     {a && <Foot><button className="btn go wide" onClick={next}>{last ? 'Finish' : 'Next question'}<Ic n="arr" s={20} /></button></Foot>}</div>
 }
 
@@ -43,7 +43,7 @@ export const Crown = ({ s = 60 }: { s?: number }) => <svg width={s} height={s * 
 /** the night of the award: fifth to second, a held breath, and the winner */
 export function CrownNight({ id }: { id: number }) {
   useGame(); const w = W(), g = w.gala, [n, set] = useState(g?.out ? 5 : 0)
-  useEffect(() => { if (g?.win && !g.out) music.ready('roll', 'fan') }, [])
+  useEffect(() => { if (!g?.win) return; if (!g.out) music.ready('roll', 'fan'); const p = w.P[g.win]; if (p) pose(p) }, [])
   useEffect(() => { if (!g?.win || g.out) return; const t = setTimeout(() => set(n + 1), n === 0 ? 1300 : n < 4 ? 1500 : 2700); if (n === 4) music.sting('roll'); return () => clearTimeout(t) }, [n])
   useEffect(() => { if (n >= 5 && g?.win && !g.out) { music.sting('fan'); skip(w, id); seenNight(w); commit() } }, [n])
   if (!g?.win || g.L.some(x => !w.P[x.id])) return <div className="emp"><Ic n="crown" s={40} /><b>The hall is dark</b><p>The ceremony is on {dateStr(NIGHT, w.yr, true)}.</p><button className="btn full" style={{ marginTop: 14 }} onClick={() => setTab('home')}>Back</button></div>
@@ -61,11 +61,11 @@ const gap = (r: Review) => r.aim - r.pos
 /** the season on one page, the moment it is over */
 export function SeasonReview({ fresh }: { fresh?: boolean }) {
   useGame(); const w = W(), r = w.rev; if (!r) return <div className="emp"><Ic n="cal" s={40} /><b>No season behind you yet</b><p>Your first review comes when this season ends.</p></div>
-  const c = w.C[r.club], g = w.P[r.goals[0]], b = w.P[r.best[0]], k = w.C[r.coachClub], cr = w.P[r.crown], d = r.cash[1] - r.cash[0], n = r.w + r.d + r.l, pt = r.w * 3 + r.d
-  return <div className="rvw"><section className="pb clp" style={vars(c.kit.a, c.kit.b)}><span className="wm"><Crest c={c} s={250} /></span><Crest c={c} s={86} /><div className="who"><small>{seasonName(r.yr)} season</small><h1>{r.pos === 1 ? 'Champions' : `${r.pos}${ord(r.pos)} place`}</h1><p>{r.move === 'up' ? 'Promoted! The whole town is out on the streets.' : r.move === 'down' ? 'Relegated. Next season starts with a promise to come back.' : gap(r) >= 2 ? `The board hoped for ${r.aim}${ord(r.aim)}. You beat that.` : gap(r) >= -1 ? 'About what the board expected.' : `The board hoped for ${r.aim}${ord(r.aim)}.`}{r.was > 0 && r.move === '' && r.was !== r.pos ? ` ${r.was}${ord(r.was)} the year before.` : ''}</p></div></section>
+  const c = w.C[r.club], g = w.P[r.goals[0]], b = w.P[r.best[0]], k = w.C[r.coachClub], cr = w.P[r.crown], d = r.cash[1] - r.cash[0], n = r.w + r.d + r.l, pt = r.w * 3 + r.d, two = !!b && g === b && r.goals[1] > 0
+  return <div className="rvw"><section className="pb clp" style={vars(c.kit.a, c.kit.b)}><span className="wm"><Crest c={c} s={250} /></span><Crest c={c} s={86} /><div className="who"><small>{seasonName(r.yr)} season</small><h1>{r.pos === 1 ? 'Champions' : `${r.pos}${ord(r.pos)} place`}</h1><p>{r.move === 'up' ? 'Promoted! The whole town is out on the streets.' : r.move === 'down' ? 'Relegated. Next season starts with a promise to come back.' : gap(r) >= 2 ? `The board hoped for ${r.aim}${ord(r.aim)}. You beat that.` : r.pos === 1 ? 'The title is yours, and the board got just what it asked for.' : gap(r) >= -1 ? 'About what the board expected.' : `The board hoped for ${r.aim}${ord(r.aim)}.`}{r.was > 0 && r.move === '' && r.was !== r.pos ? ` ${r.was}${ord(r.was)} the year before.` : ''}</p></div></section>
     {r.tro.length > 0 && <div className="pn"><h3>Trophies</h3><div className="cab">{r.tro.map((t, i) => <div key={i}><Cup s={44} /><b>{t}</b></div>)}</div></div>}
     <div className="pn"><h3>The numbers</h3><div className="kp"><Stat v={r.w} t="Won" /><Stat v={r.d} t="Drawn" /><Stat v={r.l} t="Lost" /><Stat v={r.gf} t="Goals for" /><Stat v={r.ga} t="Goals against" /><Stat v={n ? (pt / n).toFixed(2) : '–'} t="Points a match" /></div>{n > 0 && <div className="ob" style={{ marginTop: 13 }}><i style={{ flex: r.w }} /><i style={{ flex: r.d }} /><i style={{ flex: r.l }} /></div>}{r.win && <div className="fcts" style={{ marginTop: 9 }}><Fact n="Best win" v={r.win} w /></div>}</div>
-    <div className="two">{(g || b) && <div className="pn"><h3>Your players</h3><div className="duo">{b && <div><Mini p={b} /><small>Player of the season</small><b>{r.best[1].toFixed(2)} average</b></div>}{g && r.goals[1] > 0 && <div><Mini p={g} /><small>Top scorer</small><b>{r.goals[1]} goals</b></div>}</div></div>}
+    <div className="two">{(g || b) && <div className="pn"><h3>Your players</h3><div className="duo">{b && <div><Mini p={b} /><small>Player of the season{two && ' and top scorer'}</small><b>{r.best[1].toFixed(2)} average{two && `, ${r.goals[1]} goals`}</b></div>}{g && !two && r.goals[1] > 0 && <div><Mini p={g} /><small>Top scorer</small><b>{r.goals[1]} goals</b></div>}</div></div>}
       <div className="pn"><h3>Off the pitch</h3><div className="fcts"><Fact n="Money in the bank" v={eur(r.cash[1])} /><Fact n="Over the season" v={`${d >= 0 ? '+' : '−'}${eur(Math.abs(d))}`} c={d >= 0 ? 'good' : 'bad'} /><Fact n="Coach of the season" v={r.mine ? <span className="ac">You, {w.me.name}!</span> : <>{r.coach} <small>{k?.name}</small></>} w />{cr && <Fact n={CROWN} v={<>{nm(cr)}</>} w />}</div></div></div>
     {fresh && <Foot><button className="btn go wide" onClick={() => setTab('home')}>Start {seasonName(r.yr + 1)}<Ic n="arr" s={20} /></button></Foot>}</div>
 }

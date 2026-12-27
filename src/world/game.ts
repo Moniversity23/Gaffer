@@ -5,7 +5,7 @@ import type { MatchPlayer, MatchSetup, MatchTeam, Tactics } from '../engine/type
 import { clash, makePlayer, makeStaff, makeWorld } from './gen'
 import { mail, news } from './mail'
 import { aiMarket, contracts, endLoan, eur, loanOut, movePlayer, nm, wantWage } from './market'
-import { answer, carryBuild, intake, ord, position, prospect, weekly } from './life'
+import { answer, carryBuild, intake, lapse, ord, position, prospect, weekly } from './life'
 import { at, attrs, fairWage, value } from './ratings'
 import { advanceComp, book, callups, compLabel, dateStr, eff, END_DAY, fit, fxAdd, initRanks, injure, intlBreak, intlWeek, money, nationsCup, natOrder, newSeasonComps, pickXI, played, qualify, quick, rosters, SAT, seasonName, sortTable, squad, strength, trophy, windowOpen, winner } from './season'
 import { limit, plan } from './wages'
@@ -77,6 +77,7 @@ function daily(w: World) {
   if (w.day === 63 || w.day === 182) mail(w, 'transfer', 'The transfer window has closed', `Free agents can still sign. The next window opens in ${w.day === 63 ? 'January' : 'the summer'}.`, {})
   if (w.day % 7 === 2 && intlWeek(Math.floor(w.day / 7))) { const m = intlBreak(w); if (m.length) mail(w, 'intl', 'International break', `${m.length} of your players were called up: ${m.slice(0, 6).map(p => `${p.l} (${COUNTRY[p.nat][0]})`).join(', ')}${m.length > 6 ? ' and others' : ''}.`, {}) }
   if (w.day === 238) intake(w)
+  lapse(w)
   if (w.room && w.room.m <= 0) w.room = null // a room you walked out of is empty the next day
   if (w.day === LISTED) shortlist(w); if (w.day === NIGHT) crownNight(w)
   if (w.day === 150) { const ex = squad(w, w.user).filter(p => p.until <= w.yr + 1 && !p.loan && p.until - w.yr <= 1).slice(0, 8); if (ex.length) mail(w, 'contract', `${ex.length} contracts running down`, `${ex.map(p => p.l).join(', ')} can leave for nothing when their deals end. Open their profiles to talk terms.`, {}) }

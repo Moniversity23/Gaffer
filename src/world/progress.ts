@@ -36,7 +36,7 @@ export interface Aim { t: string; s: string; v: number; ok: boolean }
 export function aims(w: World): Aim[] {
   const c = w.C[w.user], lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, pos = position(w, c), n = lg.teams.length, pl = lg.table.find(r => r.t === c.id)!.p, wage = bill(w, c), cap = limit(w, c)
   return [
-    { t: `Finish ${c.aim}${ord(c.aim)} or higher`, s: pl ? `${pos}${ord(pos)} now` : 'Not started', v: pl ? Math.max(4, Math.min(100, ((n - pos) / Math.max(1, n - c.aim)) * 100)) : 0, ok: pl > 0 && pos <= c.aim },
+    { t: c.aim === 1 ? 'Win the league' : `Finish ${c.aim}${ord(c.aim)} or higher`, s: pl ? `${pos}${ord(pos)} now` : 'Not started', v: pl ? Math.max(4, Math.min(100, ((n - pos) / Math.max(1, n - c.aim)) * 100)) : 0, ok: pl > 0 && pos <= c.aim },
     { t: 'Keep wages within the limit', s: `${eur(wage)} of ${eur(cap)}`, v: (wage / Math.max(1, cap)) * 100, ok: wage <= cap },
     { t: 'Keep the bank in the black', s: eur(c.cash), v: c.cash < 0 ? 4 : 100, ok: c.cash >= 0 },
   ]

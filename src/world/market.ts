@@ -63,16 +63,18 @@ export function makeBid(w: World, p: Player, fee: number, o: { kind?: 'buy' | 'l
 }
 export interface Terms { wage: number; yrs: number; clause: number; bonus: number; role: number }
 export const agentFee = (p: Player, wage: number, fee: number) => nice(Math.max(wage * 6, fee * 0.045) * (p.pers === 1 ? 1.4 : 1))
+/** a wage as an agent says it: rounded up to what `eur` shows, so the figure he names is a figure he takes */
+const up = (n: number) => { const q = n >= 1e6 ? 1e5 : n > 9900 ? 1e3 : n >= 1e3 ? 100 : 50; return Math.ceil(n / q) * q }
 /** personal terms, for signings and renewals alike */
 export function offerTerms(w: World, p: Player, t: Terms, renew: boolean): { ok: boolean; msg: string; walk: boolean } {
   const me = w.C[w.user], ask = wantWage(p, me) * (renew ? (p.mor > 70 ? 0.95 : p.mor < 45 ? 1.25 : 1.05) * (p.pers === 2 ? 0.9 : 1) : 1), I = renew ? { v: p.want === 'leave' ? 0.2 : clamp(0.4 + p.mor / 160 + (me.rep - (50 + (p.ovr - 50) * 2)) * 0.006, 0, 1), why: `${p.l} wants to see how the season goes before committing.` } : interest(w, p, me)
   if (I.v < 0.24) return { ok: false, msg: I.why, walk: true }
   const roleNeed = p.ovr >= 50 + (me.rep - 4) / 2.45 + 2 ? 2 : p.ovr >= 50 + (me.rep - 4) / 2.45 - 4 ? 1 : 0
-  let s = (t.wage / ask - 1) * 3.2 + (I.v - 0.5) * 1.1 + (t.bonus / Math.max(1, ask * 20)) * 0.35 + (t.role - roleNeed) * 0.22 + (t.clause && t.clause < p.val * 2.2 ? 0.12 : 0) - (p.age < 24 ? 0 : Math.abs(t.yrs - (p.age > 31 ? 2 : 4)) * 0.03)
-  s += gauss(w.rng) * 0.05
+  const rest = (I.v - 0.5) * 1.1 + (t.bonus / Math.max(1, ask * 20)) * 0.35 + (t.role - roleNeed) * 0.22 + (t.clause && t.clause < p.val * 2.2 ? 0.12 : 0) - (p.age < 24 ? 0 : Math.abs(t.yrs - (p.age > 31 ? 2 : 4)) * 0.03)
+  const s = (t.wage / ask - 1) * 3.2 + rest + gauss(w.rng) * 0.05
   if (s >= 0.08) return { ok: true, msg: `${nm(p)} agrees terms.`, walk: false }
   const k = `${p.id}:${w.day}`; w.tseen[k] = (w.tseen[k] ?? 0) + 1; if (w.tseen[k] >= 4) return { ok: false, msg: `His agent closes the folder. "We're done here for now."`, walk: true }
-  const msg = t.role < roleNeed ? `"He expects to be ${roleNeed === 2 ? 'one of the first names on the team sheet' : 'a regular'}, not a squad player."` : `His agent wants around ${eur(Math.round((ask * (1.02 + Math.max(0, 0.5 - I.v) * 0.4)) / 50) * 50)} a week.`
+  const msg = t.role < roleNeed ? `"He expects to be ${roleNeed === 2 ? 'one of the first names on the team sheet' : 'a regular'}, not a squad player."` : `His agent wants around ${eur(up(Math.max(t.wage + 1, ask * (1 + (0.2 - rest) / 3.2))))} a week.`
   return { ok: false, msg, walk: false }
 }
 

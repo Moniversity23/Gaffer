@@ -44,7 +44,7 @@ export function Pre({ f, early }: { f: Fixture; early?: boolean }) {
   const start = () => { if (empty) { toast('Pick eleven fit players first', 'bad'); return } w.prefs.view = mode; sound.unlock(); sound.setVol({ master: w.prefs.vol, crowd: w.prefs.crowd, com: w.prefs.com }); release(); S.match = { f, live: null, mode }; S.stack = []; autosave(true); bump() }
   const home = early ? undefined : 'pre'
   return <div className={'md ' + (home ?? '')}><MatchHero f={f} H={H} A={A} b={matchKits(H, A)[1].a} mid={<><b className="vs1">v</b></>}><div className="sm ct" style={{ opacity: 0.92 }}>{compLabel(comp(w, f), f)}<br />{f.n ? 'Neutral ground' : H.ground}, {H.cap.toLocaleString()} seats</div></MatchHero>
-    {!early && w.spoke !== f.id && bigMatch(w, f) && <Pick ic={<Ic n="mic" s={24} />} n={BIG[bigMatch(w, f)]} t="One question from the press, if you like" onClick={() => go('room', -1 - f.id)} />}
+    {!early && w.spoke !== f.id && bigMatch(w, f) && <Pick to ic={<Ic n="mic" s={24} />} n={BIG[bigMatch(w, f)]} t="One question from the press, if you like" onClick={() => go('room', -1 - f.id)} />}
     <div className="md2"><div>
       {sub.current.length > 0 && <div className="pn row note sm"><Ic n="swap" s={22} /><span className="g"><b>Forced changes: </b>{sub.current.join(', ')}</span></div>}{tired.length > 0 && <div className="pn row note sm"><Ic n="plus" s={22} /><span className="g"><b>Low on energy: </b>{tired.map(p => `${p.l} ${Math.round(p.cond)}%`).join(', ')}</span></div>}
       <div className="bh hd"><h3>Your eleven <small>{c.tac.formation}</small></h3><button onClick={() => setTab('squad', 'tac')}>Change <Ic n="arr" s={15} /></button></div>

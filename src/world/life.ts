@@ -127,6 +127,12 @@ export function offer(w: World, c: Club) { if (w.msg.some(m => m.k === 'job' && 
 export function sack(w: World, why: string) { w.over = 1; w.me.sacked++; w.me.rep = clamp(w.me.rep - 9, 1, 100); mail(w, 'board', 'You have been dismissed', why, { from: 'Chairman' }) }
 function managers(w: World) { for (const c of w.C) { if (c.id === w.user) continue; const l = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, p = position(w, c), n = l.table[0].p; if (n < 9) continue; if (p - c.aim > 5 && chance(w.rng, 0.17)) { const old = c.mgr.name; c.mgr = makeManager(w.rng, c.nat, c.rep, w.yr); c.tac = styleTactics(w.rng, c.mgr.lvl); if (c.nat === w.C[w.user]?.nat || c.rep > 78) news(w, `${c.name} sack ${old}. ${c.mgr.name} takes over`, 'manager', c.id) } else if (c.mgr.lvl >= 3 && chance(w.rng, 0.05)) { const f = { ...styleTactics(w.rng, c.mgr.lvl) }; if (p > c.aim + 2) c.tac = f } } }
 
+/** a letter you leave lying answers itself in the end: the bid is taken back, the job goes to another man, the dressing room moves on.
+ *  So an old letter never waits for ever, and never keeps new bids, jobs and events away */
+export function lapse(w: World) {
+  for (const m of w.msg) { const a = m.act; if (!a || a.done || a.k === 'crown' || a.k === 'night') continue; const bid = a.k === 'bid' || a.k === 'loanbid', n = (w.yr - m.yr) * YEAR + w.day - m.day; if (n < (bid ? 14 : 21)) continue
+    a.done = bid ? 'They heard nothing and took the offer back.' : a.k === 'job' ? 'They heard nothing and hired somebody else.' : 'You gave no answer, and the moment has passed.'; m.read = 1 }
+}
 /** things that happen at football clubs. Each has a cause in the squad's actual state, and each choice costs something. */
 function event(w: World) {
   const r = w.rng, c = w.C[w.user], S = squad(w, c.id, 0).filter(p => !p.loan), wk = w.day / 7; if (wk < 5 || w.msg.filter(m => m.act && !m.act.done).length > 4) return
