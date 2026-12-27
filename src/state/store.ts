@@ -27,5 +27,7 @@ let touch = 0; if (typeof window !== 'undefined') for (const e of ['pointerdown'
 /** autosave: at the first pause after a change, and at once when the app is about to disappear */
 export function autosave(now = false) { clearTimeout(timer); if (now) { void flush(); return } const t0 = Date.now(), go = () => { const n = Date.now(); if (n - touch < 1100 && n - t0 < 15000) timer = window.setTimeout(go, 400); else void flush() }; timer = window.setTimeout(go, 1200) }
 export async function flush() { if (!S.w) return; if (writing) { again = true; return } writing = true; try { await db.save('auto', S.w, S.live); S.saved = Date.now(); dispatchEvent(new Event('saved')) } catch (e) { toast('Autosave failed: ' + (e as Error).message, 'bad') } writing = false; if (again) { again = false; void flush() } }
+/** wait until everything you did is on the device */
+export async function settle() { clearTimeout(timer); while (writing) await new Promise(f => setTimeout(f, 25)); await flush() }
 if (typeof window !== 'undefined') { addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosave(true) }); addEventListener('pagehide', () => autosave(true)); addEventListener('beforeunload', () => autosave(true)); addEventListener('popstate', () => { if (S.sheet) { S.sheet = null; history.pushState({ g: 1 }, ''); bump() } else if (S.stack.length) { back(); if (S.stack.length) history.pushState({ g: 1 }, '') } }) }
 export function commit() { autosave(); bump() }
