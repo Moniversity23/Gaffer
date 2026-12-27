@@ -28,7 +28,8 @@ export interface Club {
   mgr: { name: string; lvl: number; rep: number; since: number; seed: number; grp: string }
   fans: number; board: number; aim: number; rival: number; form: string[]; str: number
   fin: { wk: number[][]; season: Record<string, number>; last: Record<string, number> } // ledger by category
-  hon: { yr: number; c: string }[]; ticket: number; build: { k: string; day: number } | null; debt: number
+  hon: { yr: number; c: string }[]; ticket: number; build: { k: string; day: number; wk?: number } | null; debt: number
+  moved?: number; told?: number // transfer money moved into wages this season, and the wage limit you last heard about
   tk?: { cap: number; pen: number; fk: number; cor: number } // your chosen captain and set-piece takers, by player id
   crest?: [number, number]; own?: 1 // badge shape and pattern picked by hand, and the mark of a club you founded
 }
@@ -37,8 +38,17 @@ export interface Row { t: number; p: number; w: number; d: number; l: number; gf
 export interface Comp { id: number; k: 'league' | 'cup' | 'champ' | 'shield' | 'friendly'; name: string; nat: Nat | ''; tier: number; teams: number[]; rounds: string[]; table: Row[]; groups: number[][]; cur: number; alive: number[]; winner: number; days: number[]; prize: number }
 export interface Msg { id: number; day: number; yr: number; k: string; title: string; body: string; who: number; club: number; read: 0 | 1; act: MsgAct | null; from: string }
 export interface MsgAct { k: string; opts: { t: string; e: string }[]; d: any; done: string }
+/** one question at a press conference. Each answer says what it does, so the page can show it and nothing is hidden. */
+export type Fx = [k: 'fans' | 'board' | 'mood' | 'kids' | 'rep' | 'man' | 'rel' | 'them', v: number, id?: number]
+export interface Ask { by: string; of: string; q: string; who: number; vote?: 1; a: { t: string; r: string; h: string; fx: Fx[]; who?: number }[] }
+/** a press conference: the letter that called it (or -1), the question you are at, and the answers so far */
+export interface Room { m: number; t: string; i: number; L: Ask[]; got: number[] }
+/** the race for the world's best player: five names, their votes, yours, and the winner once the night has come */
+export interface Gala { yr: number; L: { id: number; pts: number; club: number }[]; vote: number; push: number; win: number; out?: 1; said?: 1 }
+/** a season on one page, written the day it ends */
+export interface Review { yr: number; club: number; tier: number; pos: number; aim: number; was: number; w: number; d: number; l: number; gf: number; ga: number; tro: string[]; move: '' | 'up' | 'down'; goals: [number, number]; best: [number, number]; win: string; cash: [number, number]; coach: string; coachClub: number; mine: 0 | 1; crown: number }
 export interface Bid { id: number; pid: number; from: number; to: number; fee: number; kind: 'buy' | 'loan'; opt: number; sellOn: number; day: number; st: 'open' | 'agreed' | 'rejected' | 'lost' | 'done'; round: number; rivals: number[] }
-export interface Manager { name: string; nat: string; grp: string; seed: number; age: number; rep: number; xp: number; style: string; career: { yr: number; club: number; pos: number; w: number; d: number; l: number; tr: string[] }[]; tro: { yr: number; c: string; club: number }[]; w: number; d: number; l: number; gf: number; ga: number; ach: string[]; diff: number; sacked: number; start: number; streak: number; best: number }
+export interface Manager { name: string; nat: string; grp: string; seed: number; age: number; rep: number; xp: number; style: string; career: { yr: number; club: number; pos: number; w: number; d: number; l: number; tr: string[] }[]; tro: { yr: number; c: string; club: number }[]; w: number; d: number; l: number; gf: number; ga: number; ach: string[]; diff: number; sacked: number; start: number; streak: number; best: number; cos?: number }
 export interface World {
   v: number; seed: number; rng: RngState; day: number; yr: number; pid: number; mid: number; fid: number
   P: Player[]; C: Club[]; comps: Comp[]; fx: Fixture[]; msg: Msg[]; news: { day: number; yr: number; t: string; k: string; c: number; p: number }[]
@@ -49,6 +59,7 @@ export interface World {
   prefs: { quality: string; view: string; vol: number; com: number; crowd: number; len: number }; past: { yr: number; c: string; w: number; r: number; top: string }[]
   sold: { pid: number; from: number; to: number; pct: number }[]; tseen: Record<string, number>
   daily?: { d: string; k: string; at: number; done: 0 | 1 } // today's challenge
+  gala?: Gala; room?: Room | null; spoke?: number; rev?: Review // the award race, an open press conference, the last match you spoke about, last season on one page
 }
 export const NATS: Record<Nat, { name: string; flag: string; grps: [string, number][]; lv: [number, number]; tv: number; l1: string; l2: string; cup: string }> = {
   ENG: { name: 'England', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', grps: [['eng', 46], ['fra', 8], ['spa', 7], ['por', 7], ['nga', 4], ['waf', 5], ['nld', 5], ['ger', 3], ['nor', 4], ['ita', 2], ['sla', 3], ['jpn', 2], ['kor', 1], ['ara', 2]], lv: [77, 67], tv: 1, l1: 'Premier Division', l2: 'Championship Division', cup: 'English Crown Cup' },

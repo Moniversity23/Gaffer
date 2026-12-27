@@ -7,7 +7,7 @@ import type { MatchView } from '../render/view'
 import { type Brief, budget, type Found, near, part, Scout, type Show } from './scout'
 
 export type ViewMode = 'full' | 'extended' | 'key' | 'text' | 'instant'
-export const VIEWS: { k: ViewMode; name: string; note: string }[] = [{ k: 'extended', name: 'Extended highlights', note: 'The best attacks and every goal in 3D, in about 3 minutes' }, { k: 'key', name: 'Key moments', note: 'Only the goals and big chances, in about 2 minutes' }, { k: 'full', name: 'Full match', note: 'The whole story in 3D, first whistle to last, in under 5 minutes' }, { k: 'text', name: 'Tactical + text', note: 'Live 2D pitch and written commentary' }, { k: 'instant', name: 'Instant result', note: 'Plays the same engine to the end at once' }]
+export const VIEWS: { k: ViewMode; name: string; note: string }[] = [{ k: 'extended', name: 'Extended highlights', note: 'The best attacks and every goal in 3D, in about 3 minutes' }, { k: 'key', name: 'Key moments', note: 'Only the goals and big chances, in about 2 minutes' }, { k: 'full', name: 'Full match', note: 'The whole story in 3D, first whistle to last, in under 5 minutes' }, { k: 'text', name: 'Tactical + text', note: 'Live 2D pitch and written commentary' }, { k: 'instant', name: 'Instant result', note: 'No match to watch: straight to the full-time score' }]
 export interface Feed { id: number; min: string; t: string; team: number; big: 0 | 1 | 2 }
 /** what the speed button says, and how many seconds of football pass in one of yours */
 export const SPEEDS: [string, number][] = [['1x', 2], ['2x', 4], ['3x', 6], ['4x', 8]]
@@ -39,14 +39,14 @@ export class Session {
   get at() { return this.play }
   private tick() { this.m.step(); const v = this.view; if (v) v.log.push(this.m); const n = this.m.ev.length; while (this.evAt.length < n) this.evAt.push(v ? v.log.time : this.m.s.tick * DT) }
   begin(mode: ViewMode) {
-    this.mode = mode; this.used = part(this.m.s)
-    if (this.from) { this.from = null; this.flushQuiet(); if (this.m.s.phase === 'break') { this.sync(); if (this.view) { this.view.log.push(this.m); this.view.log.push(this.m); this.view.log.push(this.m); this.view.log.push(this.m) } this.halt(); return } if (this.m.s.phase === 'end') { this.finish(); return } if (mode === 'text' || mode === 'instant') this.state = 'seek'; else this.goLive(12); return }
-    this.state = 'live'; this.until = this.m.s.tick + 60 * (mode === 'key' ? 9 : Math.max(18, 4 * this.speed)); this.com.open(); if (mode === 'text' || mode === 'instant') this.state = 'seek'; this.sync(); for (let i = 0; i < 40; i++) this.tick(); this.play = this.view ? this.view.log.time - AHEAD : 0; this.view?.cut() }
+    this.mode = mode; this.m.mind = mode === 'instant'; this.used = part(this.m.s)
+    if (this.from) { this.from = null; this.flushQuiet(); if (this.m.s.phase === 'break' && mode !== 'instant') { this.sync(); if (this.view) { this.view.log.push(this.m); this.view.log.push(this.m); this.view.log.push(this.m); this.view.log.push(this.m) } this.halt(); return } if (this.m.s.phase === 'end') { this.finish(); return } if (mode === 'text' || mode === 'instant') this.state = 'seek'; else this.goLive(12); return }
+    this.state = 'live'; this.until = this.m.s.tick + 60 * (mode === 'key' ? 9 : Math.max(18, 4 * this.speed)); if (mode !== 'instant') this.com.open(); if (mode === 'text' || mode === 'instant') this.state = 'seek'; this.sync(); for (let i = 0; i < 40; i++) this.tick(); this.play = this.view ? this.view.log.time - AHEAD : 0; this.view?.cut() }
   private flushQuiet() { const f = this.onEvent; this.onEvent = () => {}; this.flush(); this.onEvent = f }
   note(t: string, team = -1) { this.feed.push({ id: this.fid++, min: minute(this.m.time(), this.m.s.half), t, team, big: 0 }) }
   /** everything needed to walk back into this match later */
   freeze() { return { st: this.m.snapshot(), ev: this.m.ev.slice() } }
-  setMode(m: ViewMode) { this.mode = m; if (this.state === 'break' || this.state === 'end') return; this.forget(); if (m === 'text' || m === 'instant') { this.clips = []; this.pending = []; this.state = 'seek'; return } if (this.state === 'seek') { this.flush(); this.used = part(this.m.s); this.goLive(12) } else this.until = Math.min(this.until, this.m.s.tick + 60 * 8) }
+  setMode(m: ViewMode) { this.mode = m; this.m.mind = m === 'instant'; if (this.state === 'break' || this.state === 'end') return; this.forget(); if (m === 'text' || m === 'instant') { this.clips = []; this.pending = []; this.state = 'seek'; return } if (this.state === 'seek') { this.flush(); this.used = part(this.m.s); this.goLive(12) } else this.until = Math.min(this.until, this.m.s.tick + 60 * 8) }
   private forget() { this.far = this.next = null; this.peak = this.late = this.asked = 0; if (this.job > 0) this.hand?.postMessage({ id: ++this.job }) }
   private goLive(sec: number) { this.state = 'live'; this.forget(); this.clips = []; this.pending = []; this.closeT = this.calm = 0; this.until = this.m.s.tick + sec * 60; const v = this.view; if (v) { this.evAt = this.m.ev.map(() => -1); this.done = this.m.ev.length; v.log.reset(); this.sync(); for (let i = 0; i < 30; i++) this.tick(); this.play = 0.02; v.special = null; v.cut() } }
   sync() { this.view?.lineup(this.m.s.p.map(p => p.ref)) }
@@ -58,7 +58,7 @@ export class Session {
     if (this.state === 'end') { this.after(dt); return }
     if (this.state === 'break') { v?.render(this.play, dt); return }
     if (this.state === 'replay') { this.replay(dt); if (this.state === 'replay') this.scout(dt); return }
-    if (this.state === 'seek') { this.seek(this.mode === 'instant' ? 30 : 0, dt); return }
+    if (this.state === 'seek') { this.seek(this.mode === 'instant' ? 80 : 0, dt); return }
     // live
     const sp = this.flow(), over = () => M.s.phase === 'break' || M.s.phase === 'end'; let n = 0
     if (v) { // the picture sets the pace and the simulation keeps in front of it, so it can slow down on a poor phone but never wait
@@ -174,12 +174,12 @@ export class Session {
   skipReplay() { if (this.state === 'replay') { this.clips = []; this.endReplay() } }
   private endReplay() { this.state = 'live'; this.play = this.hold; const v = this.view!; v.special = null; v.cut(); const M = this.m; if (M.s.phase === 'goal') { while (M.s.phase === 'goal') M.step(); while (M.s.dead && M.s.dead.min - M.s.dead.t > 2.4) M.step(); this.relog(); this.until = M.s.tick + 60 * (this.owed > 0.03 ? 1.5 : 4) } }
 
-  /** the 2D views: nothing to film, so the match simply runs on and the pitch, clock and words follow it */
+  /** the 2D view: nothing to film, so the match simply runs on and the pitch, clock and words follow it. For an instant result it runs as fast as the device can, straight through the breaks */
   private seek(ms: number, dt: number) {
     const M = this.m, t0 = performance.now(); let steps = 0; const lim = ms ? 1e9 : Math.round(dt * 60 * (M.s.so ? 9 + this.speed * 1.5 : 34 * this.speed))
-    while (steps++ < lim && ((steps & 63) !== 0 || performance.now() - t0 < (ms || 22))) { M.step(); if (M.s.phase === 'break') { this.flush(); this.halt(); return } if (M.s.phase === 'end') { this.flush(); this.finish(); return } }
+    while (steps++ < lim && ((steps & 63) !== 0 || performance.now() - t0 < (ms || 22))) { M.step(); if (M.s.phase === 'break') { this.flush(); if (ms) { M.resume(); continue } this.halt(); return } if (M.s.phase === 'end') { this.flush(); this.finish(); return } }
     while (this.done < M.ev.length) { const e = M.ev[this.done++]; this.emit(e); if (this.mode === 'text' && ['goal', 'red', 'penalty', 'ht', 'ft', 'save', 'post', 'sogoal', 'somiss'].includes(e.k)) { this.com.on(e); if (e.k === 'goal' || e.k === 'sogoal') sound.play('goal', e.team === this.booth.home ? 0.9 : 0.35, 1, 'crowd') } }
-    this.idleT += dt; if (this.idleT > 0.5) { this.idleT = 0; this.mood() }
+    this.idleT += dt; if (this.idleT > 0.5 && !ms) { this.idleT = 0; this.mood() }
   }
   private mood() { const s = this.m.s, home = this.booth.home, T = s.tm[home], near = s.phase === 'play' && s.lastTeam === home ? clamp((s.ball.x * T.dir - 5) / 45, 0, 1) : 0, late = s.so ? 0.75 : this.m.time() > 4900 && Math.abs(s.tm[0].score - s.tm[1].score) <= 1 ? 0.22 : 0; this.tens += (0.06 + near * 0.5 + late + clamp(T.mom, 0, 1) * 0.2 - this.tens) * 0.22; sound.tension(this.state === 'seek' ? 0.12 : this.tens); this.view?.stadium.excite(0, 0.05 + near * 0.22 + late * 0.5); const v = this.view; if (v && this.shown++ % 2 === 0) v.stadium.drawScreen(s.tm[0].score, s.tm[1].score, this.clock(), this.hud0[0], this.hud0[1]) }
   hud0: [string, string] = ['HOM', 'AWY']

@@ -7,7 +7,7 @@ import { money, rosters, windowOpen } from './season'
 import { type Bid, type Club, type Player, type World } from './types'
 import { mail, news } from './mail'
 
-export const eur = (n: number) => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e9 ? `${s}€${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `${s}€${(a / 1e6).toFixed(a >= 1e8 ? 0 : 1)}M` : a >= 1e3 ? `${s}€${Math.round(a / 1e3)}K` : `${s}€${Math.round(a)}` }
+export const eur = (n: number) => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e9 ? `${s}€${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `${s}€${(a / 1e6).toFixed(a >= 1e8 ? 0 : 1)}M` : a >= 1e3 ? `${s}€${a < 9950 ? +(a / 1e3).toFixed(1) : Math.round(a / 1e3)}K` : `${s}€${Math.round(a)}` }
 export const nice = (v: number) => { if (v <= 0) return 0; const q = Math.pow(10, Math.max(3, Math.floor(Math.log10(v)) - 1)); return Math.round(v / q) * q }
 export const nm = (p: Player) => `${p.f} ${p.l}`
 

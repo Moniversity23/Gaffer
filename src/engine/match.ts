@@ -53,6 +53,8 @@ export class Match {
   private pt0 = 0
   private it = new Float64Array(N); private ix = new Float64Array(N); private iz = new Float64Array(N)
   private o2: [number, number] = [0, 0]
+  /** nobody is watching: the assistant may take off tired legs for a team that is run by a person */
+  mind = false
   constructor(public set: MatchSetup, state?: MatchState) {
     this.s = state ? cloneAny(state) : this.init(); this.recall()
     this.bindAll()

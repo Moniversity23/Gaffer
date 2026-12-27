@@ -13,8 +13,9 @@ export function coachThink(m: Match, team: 0 | 1) {
   const min = m.time() / 60
   // forced changes happen for everyone: an injured player is replaced even if the user is away from the phone
   for (const p of s.p) if (p.team === team && p.on && p.inj) { const r = bestSub(m, team, p.slot); if (r >= 0 && T.subs < 5) m.requestSub(team, p.i, r) }
-  if (!auto) return
-  const diff = T.score - O.score, base = me.tactics
+  const diff = T.score - O.score
+  if (!auto) { if (m.mind) rest(m, team, diff, min); return }
+  const base = me.tactics
   const t = { ...T.tac }
   const down = s.p.filter(p => p.team === team && p.on).length < 11
   // chase or protect, sooner and more sensibly with a better coach
@@ -52,7 +53,11 @@ export function coachThink(m: Match, team: 0 | 1) {
   const changed = t.mentality !== T.tac.mentality || t.formation !== T.tac.formation || t.press !== T.tac.press
   m.setTactics(team, t)
   if (changed) m.emit('tactic', team, -1, -1, t.mentality)
-  // substitutions
+  rest(m, team, diff, min)
+}
+/** tired legs come off in the last half hour */
+function rest(m: Match, team: 0 | 1, diff: number, min: number) {
+  const s = m.s, T = s.tm[team]
   if (min > 54 && T.subs < 5) {
     const left = 5 - T.subs, eager = min > 85 ? 2 : min > 72 ? 2 : 1
     const list = s.p.filter(p => p.team === team && p.on && p.slot > 0 && !s.subQ.some(q => q.out === p.i)).map(p => ({ p, w: (0.72 - p.en) * 2.2 + (p.yel ? 0.12 : 0) + (diff < 0 && FORMATIONS[T.tac.formation][p.slot].x < 0.35 && min > 70 ? 0.15 : 0) - (p.st.g ? 0.2 : 0) })).sort((a, b) => b.w - a.w)

@@ -11,7 +11,7 @@ interface S { w: World | null; stack: Screen[]; tab: string; toast: { t: string;
 export const S: S = { w: null, stack: [], tab: 'home', toast: null, live: null, busy: '', sheet: null, match: null, report: null, resume: null, sub: {}, saved: 0 }
 let v = 0; const L = new Set<() => void>()
 export const bump = () => { v++; L.forEach(f => f()) }
-export const useGame = () => { useSyncExternalStore(f => { L.add(f); return () => L.delete(f) }, () => v); return S }
+export const useGame = () => { useSyncExternalStore(f => { L.add(f); return () => L.delete(f) }, () => v, () => v); return S }
 export const W = () => S.w!
 export function go(k: string, id?: number, tab?: string) { if (!S.stack.length) history.pushState({ g: 1 }, ''); S.stack = [...S.stack, { k, id, tab }]; bump() }
 export function back() { S.stack = S.stack.slice(0, -1); bump() }

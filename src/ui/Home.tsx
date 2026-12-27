@@ -14,7 +14,8 @@ export function MsgView({ m }: { m: Msg }) {
   return <div><div className="row" style={{ alignItems: 'flex-start', marginBottom: 12 }}>{p ? <PFace p={p} cls="L" /> : c ? <Crest c={c} s={52} /> : null}<div className="g"><h2>{m.title}</h2><div className="mu sm" style={{ marginTop: 5 }}>{m.from ? m.from + ' · ' : ''}{dateStr(m.day, m.yr)}</div></div></div>
     <p style={{ margin: '0 0 14px', fontSize: 16, lineHeight: 1.5 }}>{m.body}</p>
     {m.act?.done && <p className="ac b" style={{ margin: '0 0 14px' }}>{m.act.done}</p>}
-    <div className="col">{m.act && !m.act.done && m.act.opts.map(o => <button key={o.e} className={'btn ' + (o === m.act!.opts[0] ? 'p' : '')} onClick={() => { const r = act(w, m.id, o.e); if (r) toast(r); commit(); if (m.act?.done) sheet(null) }}>{o.t}</button>)}
+    <div className="col">{m.act && !m.act.done && m.act.opts.map(o => <button key={o.e} className={'btn ' + (o === m.act!.opts[0] ? 'p' : '')} onClick={() => { if (o.e === 'press' || o.e === 'show') { sheet(null); go(o.e === 'press' ? 'room' : 'night', m.id); return } const r = act(w, m.id, o.e); if (r) toast(r); commit(); if (m.act?.done) sheet(null) }}>{o.t}</button>)}
+      {m.act?.done && m.act.k === 'night' && w.gala?.out && w.gala.yr === m.yr && w.yr === m.yr && <button className="btn" onClick={() => { sheet(null); go('night', m.id) }}>See the votes</button>}
       {p && p.club !== -2 && <button className="btn o" onClick={() => { sheet(null); go('player', p.id) }}>View {p.l}</button>}</div></div>
 }
 export const openMsg = (m: Msg) => sheet(<Sheet close={() => { sheet(null); commit() }}><MsgView m={m} /></Sheet>)

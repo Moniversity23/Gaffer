@@ -14,7 +14,7 @@ const real = (g: string, f: number, l: number) => (NOT[g] ??= new Set(NAMES[g].n
 /** half the time a surname the commentator can say, and then a first name that does not turn it into somebody real */
 const surname = (g: string, v: number) => { const { rec, last } = NAMES[g]; return Math.floor(v < 0.5 ? v * 2 * rec : rec + (v * 2 - 1) * (last.length - rec)) }
 const forename = (g: string, i: number, l: number) => { const F = NAMES[g].first; while (real(g, i, l)) i = (i + 1) % F.length; return F[i] }
-const fullName = (r: RngState, g: string) => { const i = Math.floor(rnd(r) * NAMES[g].first.length), l = Math.floor(rnd(r) * NAMES[g].last.length); return forename(g, i, l) + ' ' + NAMES[g].last[l] }
+export const fullName = (r: RngState, g: string) => { const i = Math.floor(rnd(r) * NAMES[g].first.length), l = Math.floor(rnd(r) * NAMES[g].last.length); return forename(g, i, l) + ' ' + NAMES[g].last[l] }
 export const recorded = (g: string, li: number) => li < (NAMES[g]?.rec ?? 0)
 export const SQUAD: Pos[] = ['GK', 'GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'LB', 'LB', 'RB', 'RB', 'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM', 'LW', 'LW', 'RW', 'RW', 'ST', 'ST', 'ST']
 const ALT: Record<Pos, Pos[]> = { GK: [], CB: ['DM', 'RB', 'LB'], LB: ['LM', 'CB'], RB: ['RM', 'CB'], DM: ['CM', 'CB'], CM: ['DM', 'AM'], AM: ['CM', 'LW', 'RW'], LM: ['LW', 'LB'], RM: ['RW', 'RB'], LW: ['RW', 'LM', 'ST'], RW: ['LW', 'RM', 'ST'], ST: ['AM', 'RW', 'LW'] }

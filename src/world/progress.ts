@@ -3,6 +3,7 @@ import { comp, myFx } from './game'
 import { ord, position } from './life'
 import { eur } from './market'
 import { pickXI, squad, strength } from './season'
+import { bill, limit } from './wages'
 import type { Club, Fixture, Player, World } from './types'
 
 // ───────── manager level: the experience you already earn from results and achievements ─────────
@@ -33,10 +34,10 @@ export function tip(o: Club): { see: string; so: string } {
 // ───────── what the board wants ─────────
 export interface Aim { t: string; s: string; v: number; ok: boolean }
 export function aims(w: World): Aim[] {
-  const c = w.C[w.user], lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, pos = position(w, c), n = lg.teams.length, pl = lg.table.find(r => r.t === c.id)!.p, wage = squad(w, c.id).reduce((s, p) => s + p.wage, 0)
+  const c = w.C[w.user], lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, pos = position(w, c), n = lg.teams.length, pl = lg.table.find(r => r.t === c.id)!.p, wage = bill(w, c), cap = limit(w, c)
   return [
     { t: `Finish ${c.aim}${ord(c.aim)} or higher`, s: pl ? `${pos}${ord(pos)} now` : 'Not started', v: pl ? Math.max(4, Math.min(100, ((n - pos) / Math.max(1, n - c.aim)) * 100)) : 0, ok: pl > 0 && pos <= c.aim },
-    { t: 'Keep wages within the limit', s: `${eur(wage)} of ${eur(c.wageCap)}`, v: (wage / Math.max(1, c.wageCap)) * 100, ok: wage <= c.wageCap },
+    { t: 'Keep wages within the limit', s: `${eur(wage)} of ${eur(cap)}`, v: (wage / Math.max(1, cap)) * 100, ok: wage <= cap },
     { t: 'Keep the bank in the black', s: eur(c.cash), v: c.cash < 0 ? 4 : 100, ok: c.cash >= 0 },
   ]
 }

@@ -63,6 +63,7 @@ export function drawKO(w: World, c: Comp) {
 }
 /** move knock-out rounds along once every tie is settled */
 export function advanceComp(w: World, c: Comp) {
+  if (c.winner >= 0) return // the cup has been handed over
   const now = w.fx.filter(f => f.c === c.id && f.r === c.cur); if (!now.length || now.some(f => !f.done)) return
   if (c.k === 'champ' && c.cur < 6) { c.cur++; if (c.cur === 6) { c.alive = c.groups.flatMap((_, g) => groupTable(w, c, g).slice(0, 2).map(x => x.t)); drawKO(w, c) } return }
   c.alive = now.map(f => winner(f)); const lose = now.map(f => (winner(f) === f.h ? f.a : f.h))
