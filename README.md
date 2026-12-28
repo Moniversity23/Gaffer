@@ -16,7 +16,14 @@ On Android, open the link in Chrome and choose *Install app*. On iPhone, use Saf
 - **Matches.** Full 3D with broadcast, tactical, sideline, behind-goal, ball and player cameras, automatic replays, VAR, extra time and penalties. Watch everything, extended highlights, key moments, a 2D pitch with written commentary, or skip to the result. All of them play the same match, at 1x, 2x, 3x or 4x. Changes you make on the touchline last for that match only.
 - **Commentary.** Two recorded voices that name players and clubs and only talk about what is in the event log.
 - **Players.** About 7,300 people with 36 attributes. Each has one face, built from their background, age and build, and used on the pitch, on the card and in every list. Names come from about 3,000 first names and surnames, and pairs that belong to well-known footballers are never used.
-- **Career.** 256 clubs in 8 countries, two divisions each, cups, two continental competitions, a Nations Cup, transfers, loans, clauses, agents, rival bids, scouting with incomplete information, five regional academies, training, finances, buildings, staff, a board that can sack you, job offers, awards and a Hall of Fame.
+- **Career.** 256 clubs in 8 countries, two divisions each, cups, two continental competitions, a Nations Cup, transfers, loans, clauses, agents, rival bids, scouting with incomplete information, five regional academies, training, buildings, staff, a board that can sack you, job offers, awards and a Hall of Fame.
+- **One balance.** Fees, wages, buildings and everything else come out of the same money. The Money page shows a season ahead, line by line, and what you can spend without running dry.
+- **Business.** Sponsors for the shirt, the kit and the ground who each pay in their own way, ticket prices, a club shop and marketing campaigns that work better at the right moment.
+- **Your own players cost less.** A man you found or developed asks for less than a stranger would. A bargain sells for his full price only after he has played for you.
+- **An assistant.** Says what matters most today, judges the letters, suggests changes before and during a match, and takes over whole jobs if you let him.
+- **Deadline day.** The last day of each window, hour by hour, with calls for your men, late chances and rival bids.
+- **A rival coach.** One coach in your league takes it personally. He remembers what you said about him, prepares for you, wants the players you want, and follows you when you move.
+- **Clubs that think.** The others buy for the places where they are weak, sell what they do not need, respect their own books and learn how you play.
 - **Your own club.** Name it, design the kits and the badge, create your coach, and start with a poor club at the bottom of the lowest division. Or take over any of the 256.
 - **Home page.** Your star players in a floodlit ground, the next match with your chance to win and a tip on the opponent, board objectives, manager level, a daily challenge, squad cards, academy and scouting.
 - **Difficulty.** Harder levels give you better opposing coaches. They never touch a player's ability.
@@ -46,6 +53,7 @@ npm test                                   # physics, engine, director, career a
 npm run build                              # production build in dist/
 npx tsx tools/calibrate.ts 20 74 74        # 20 matches, average numbers
 npx tsx tools/career.ts 5 20               # 5 seasons in charge of club 20
+npx tsx tools/money.ts own 5 busy          # where the money comes from and goes over 5 seasons
 npx tsx tools/director.ts extended 3       # 3 matches through the highlights director
 python3 tools/music.py OUT_DIR              # play the music again into wav files (needs numpy)
 ```

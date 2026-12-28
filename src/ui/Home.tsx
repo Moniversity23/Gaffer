@@ -7,16 +7,21 @@ import { aims, inForm, level, odds, points, tip } from '../world/progress'
 import { compLabel, dateStr, sortTable, squad } from '../world/season'
 import type { Msg, Player } from '../world/types'
 import { Bar, Crest, Face, Form, HeroShot, Ic, kitOf, Mini, PFace, PRow, Seg, sheet, Sheet } from './bits'
+import { FoeCard, FoeFace } from './Foe'
+import { hh, onNow, waiting } from '../world/deadline'
+import { Opinion, Tips } from './Help'
+import { mate } from '../world/help'
 import { Level, Money, Tiles } from './Shell'
 
 export function MsgView({ m }: { m: Msg }) {
   useGame(); const w = W(), p = m.who > 0 ? w.P[m.who] : null, c = m.club >= 0 ? w.C[m.club] : null; if (!m.read) { m.read = 1 }
-  return <div><div className="row" style={{ alignItems: 'flex-start', marginBottom: 12 }}>{p ? <PFace p={p} cls="L" /> : c ? <Crest c={c} s={52} /> : null}<div className="g"><h2>{m.title}</h2><div className="mu sm" style={{ marginTop: 5 }}>{m.from ? m.from + ' · ' : ''}{dateStr(m.day, m.yr)}</div></div></div>
+  return <div><div className="row" style={{ alignItems: 'flex-start', marginBottom: 12 }}>{p ? <PFace p={p} cls="L" /> : m.k === 'foe' && w.foe?.name === m.from ? <FoeFace /> : c ? <Crest c={c} s={52} /> : null}<div className="g"><h2>{m.title}</h2><div className="mu sm" style={{ marginTop: 5 }}>{m.from ? m.from + ' · ' : ''}{dateStr(m.day, m.yr)}</div></div></div>
     <p style={{ margin: '0 0 14px', fontSize: 16, lineHeight: 1.5 }}>{m.body}</p>
     {m.act?.done && <p className="ac b" style={{ margin: '0 0 14px' }}>{m.act.done}</p>}
+    <Opinion m={m} />
     <div className="col">{m.act && !m.act.done && m.act.opts.map(o => <button key={o.e} className={'btn ' + (o === m.act!.opts[0] ? 'p' : '')} onClick={() => { if (o.e === 'press' || o.e === 'show') { sheet(null); go(o.e === 'press' ? 'room' : 'night', m.id); return } const r = act(w, m.id, o.e); if (r) toast(r); commit(); if (m.act?.done) sheet(null) }}>{o.t}</button>)}
       {m.act?.done && m.act.k === 'night' && w.gala?.out && w.gala.yr === m.yr && w.yr === m.yr && <button className="btn" onClick={() => { sheet(null); go('night', m.id) }}>See the votes</button>}
-      {p && p.club !== -2 && <button className="btn o" onClick={() => { sheet(null); go('player', p.id) }}>View {p.l}</button>}</div></div>
+      {p && p.club !== -2 && <button className="btn o" onClick={() => { sheet(null); go('player', p.id) }}>View {p.l}</button>}{m.k === 'foe' && w.foe && <button className="btn o" onClick={() => { sheet(null); go('foe') }}>You and {w.foe.name}</button>}</div></div>
 }
 export const openMsg = (m: Msg) => sheet(<Sheet close={() => { sheet(null); commit() }}><MsgView m={m} /></Sheet>)
 const MRow = ({ m }: { m: Msg }) => { const w = W(), p = m.who > 0 ? w.P[m.who] : null, c = m.club >= 0 ? w.C[m.club] : null; return <button className="li" onClick={() => openMsg(m)}>{p ? <PFace p={p} /> : <span style={{ width: 40, display: 'grid', placeItems: 'center', flex: 'none' }}><Crest c={c ?? w.C[w.user]} s={32} /></span>}<div className="g"><div className={'el ' + (m.read ? '' : 'b')}>{m.title}</div><div className="mu sm el">{m.act && !m.act.done ? <span className="ac">Needs your answer</span> : m.act?.done || m.body}</div></div><span className="dm xs nw">{dateStr(m.day, m.yr)}</span>{!m.read && <i style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--ac)', flex: 'none' }} />}</button> }
@@ -59,7 +64,10 @@ export function Home({ play }: { play: () => void }) {
   return <div className="hm">
     <div className="strip"><Level /><Money /></div>
     <div className="top3"><div className="stage"><h1 className="slog"><span>Dream Big.</span><span className="y">Manage Better.</span><svg viewBox="0 0 300 16" aria-hidden="true"><path d="M4 11C90 3 190 2 296 5M60 14c60-5 130-7 190-6" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" /></svg></h1><div className="men3">{hero[1] && <HeroShot p={hero[1]} cls="l" />}{hero[2] && <HeroShot p={hero[2]} cls="r" />}{hero[0] && <HeroShot p={hero[0]} cls="m" />}</div></div><NextMatch play={play} /></div>
+    {onNow(w) && <button className="pn row ddb" onClick={() => go('dead')}><span className="num">{hh(w.dd!.h)}</span><span className="g"><b>It is deadline day</b><small>{waiting(w) ? `${waiting(w)} waiting for your answer` : 'The window shuts at 23:00'}</small></span><Ic n="arr" s={20} /></button>}
     {act0.length > 0 && <Box t="Waiting for you" c="t askb" more="Open inbox" on={() => go('inbox')}>{act0.slice(0, 3).map(x => <MRow key={x.id} m={x} />)}</Box>}
+    <Box t={mate(w) ? `${mate(w)!.name}, your assistant` : 'Your assistant'} c="asb" more="Hand over jobs" on={() => setTab('club', 'staff')}><Tips n={3} /></Box>
+    {w.foe && <Box t="Your rival" c="fob"><FoeCard /></Box>}
     <div className="r1">
       <Box t="Manager Status" c="ms"><button className="mst" onClick={() => setTab('club', 'car')}><Face p={{ id: m.seed, grp: m.grp, age: m.age, h: 181, w: 80 }} kit={{ a: '#1b2230', b: '#1b2230', c: '#e9edf3', pat: 0, shorts: '#111', socks: '#111', num: '#fff' }} cls="G" big /><span className="g"><b className="nm1">{m.name}</b><small>Manager, level {lv.n}</small><span className="tro"><span className="gold"><Ic n="world" s={20} /></span>Trophies: {m.tro.length}</span></span><span className="hex"><svg viewBox="0 0 60 66" aria-hidden="true"><path d="M30 3 56 17.500v31L30 63 4 48.500v-31z" fill="url(#hx)" stroke="#6cf09a" strokeWidth="2.500" strokeLinejoin="round" /><defs><linearGradient id="hx" x2="0" y2="1"><stop stopColor="#25b052" /><stop offset="1" stopColor="#0c5a28" /></linearGradient></defs></svg><b>{Math.round(m.rep)}</b><small>Manager Rating</small></span></button></Box>
       <Box t="Team Performance" c="tp" more="Table" on={() => setTab('world')}><div className="tpb"><div className="ps"><b>{mine.p ? <>{pos}<sup>{ord(pos)}</sup></> : '–'}</b><small>{lg.name}</small></div>{L.length ? <Climb L={L} /> : <p className="mu sm g" style={{ margin: 0 }}>Your points climb here once the league starts.</p>}<div className="pts"><span><b>{mine.pts}</b> Pts</span><small>{mine.p} of {total} matches</small></div></div><div className="mdb"><i style={{ width: (mine.p / total) * 100 + '%' }} /></div></Box>

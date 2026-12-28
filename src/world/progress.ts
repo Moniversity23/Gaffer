@@ -1,9 +1,11 @@
 import { FORMATIONS } from '../engine/tactics'
-import { comp, myFx } from './game'
+import type { Tactics } from '../engine/types'
+import { comp, myFx, YOUTH } from './game'
 import { ord, position } from './life'
 import { eur } from './market'
 import { pickXI, squad, strength } from './season'
-import { bill, limit } from './wages'
+import { youthPay } from './biz'
+import { outlook } from './books'
 import type { Club, Fixture, Player, World } from './types'
 
 // ───────── manager level: the experience you already earn from results and achievements ─────────
@@ -19,26 +21,27 @@ export function odds(w: World, f: Fixture): [number, number, number] {
   let win = 0, dr = 0, all = 0; h.forEach((x, i) => a.forEach((y, j) => { all += x * y; if (i > j) win += x * y; else if (i === j) dr += x * y })); win /= all; dr /= all; const pw = Math.round((f.h === w.user ? win : 1 - win - dr) * 100), pd = Math.round(dr * 100); return [pw, pd, 100 - pw - pd]
 }
 /** one thing to try against this opponent, by the same reasoning the opposing coaches use on you */
-export function tip(o: Club): { see: string; so: string } {
+/** one idea against this opponent, and `x`: what it means for your instructions */
+export function tip(o: Club): { see: string; so: string; x: (t: Tactics) => Partial<Tactics> } {
   const t = o.tac
-  if (t.press === 2) return { see: 'They press hard.', so: 'Direct passing goes over the top of it.' }
-  if (t.line === 2) return { see: 'They hold a high line.', so: 'Counter-attacks can run in behind.' }
-  if (t.mentality >= 1) return { see: 'They push men forward.', so: 'Counter-attacks will find space.' }
-  if (t.line === 0 || t.mentality <= -1) return { see: 'They sit deep.', so: 'Play wide and quick to stretch them.' }
-  if (t.focus < 0 || t.width === 0) return { see: 'They play through the middle.', so: 'Stay narrow and make them go around.' }
-  if (t.focus > 0 || t.width === 2) return { see: 'They attack down the wings.', so: 'Keep your full-backs at home.' }
-  if (t.passing === 2) return { see: 'They go long.', so: 'Pick centre-backs who win headers.' }
-  return { see: 'They play it straight.', so: 'Trust your own game.' }
+  if (t.press === 2) return { see: 'They press hard.', so: 'Direct passing goes over the top of it.', x: () => ({ passing: 2 }) }
+  if (t.line === 2) return { see: 'They hold a high line.', so: 'Counter-attacks can run in behind.', x: () => ({ counter: 1, passing: 2 }) }
+  if (t.mentality >= 1) return { see: 'They push men forward.', so: 'Counter-attacks will find space.', x: u => ({ counter: 1, mentality: Math.min(u.mentality, 0) }) }
+  if (t.line === 0 || t.mentality <= -1) return { see: 'They sit deep.', so: 'Play wide and quick to stretch them.', x: () => ({ width: 2, tempo: 2, focus: 1 }) }
+  if (t.focus < 0 || t.width === 0) return { see: 'They play through the middle.', so: 'Stay narrow and make them go around.', x: () => ({ width: 0 }) }
+  if (t.focus > 0 || t.width === 2) return { see: 'They attack down the wings.', so: 'Keep your full-backs at home.', x: u => ({ line: Math.min(u.line, 1), mentality: Math.min(u.mentality, 0) }) }
+  if (t.passing === 2) return { see: 'They go long.', so: 'Pick centre-backs who win headers, and do not stand too high.', x: u => ({ line: Math.min(u.line, 1) }) }
+  return { see: 'They play it straight.', so: 'Trust your own game.', x: () => ({}) }
 }
 
 // ───────── what the board wants ─────────
 export interface Aim { t: string; s: string; v: number; ok: boolean }
 export function aims(w: World): Aim[] {
-  const c = w.C[w.user], lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, pos = position(w, c), n = lg.teams.length, pl = lg.table.find(r => r.t === c.id)!.p, wage = bill(w, c), cap = limit(w, c)
+  const c = w.C[w.user], lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, pos = position(w, c), n = lg.teams.length, pl = lg.table.find(r => r.t === c.id)!.p, end = outlook(w, c), last = end.end + end.prize, kids = youthPay(w, c).n
   return [
     { t: c.aim === 1 ? 'Win the league' : `Finish ${c.aim}${ord(c.aim)} or higher`, s: pl ? `${pos}${ord(pos)} now` : 'Not started', v: pl ? Math.max(4, Math.min(100, ((n - pos) / Math.max(1, n - c.aim)) * 100)) : 0, ok: pl > 0 && pos <= c.aim },
-    { t: 'Keep wages within the limit', s: `${eur(wage)} of ${eur(cap)}`, v: (wage / Math.max(1, cap)) * 100, ok: wage <= cap },
-    { t: 'Keep the bank in the black', s: eur(c.cash), v: c.cash < 0 ? 4 : 100, ok: c.cash >= 0 },
+    { t: 'End the season with money left', s: c.cash < 0 ? `${eur(c.cash)} now` : `about ${eur(last)} in May`, v: c.cash < 0 ? 4 : last < 0 ? 35 : 100, ok: c.cash >= 0 && last >= 0 },
+    { t: `Give ${YOUTH} games to young or home-grown players`, s: `${kids} so far`, v: Math.max(3, Math.min(100, (kids / YOUTH) * 100)), ok: kids >= YOUTH },
   ]
 }
 

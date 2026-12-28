@@ -3,35 +3,18 @@ import { commit, go, toast, useGame, useSub, W } from '../state/store'
 import { ACH, DIFF } from '../world/game'
 import { buildWeeks, facCost, ord, position, startBuild } from '../world/life'
 import { eur } from '../world/market'
-import { seasonName, squad } from '../world/season'
+import { money, seasonName, squad } from '../world/season'
 import { type Club as C, COUNTRY, NATS, PERS, type Staff } from '../world/types'
 import { level } from '../world/progress'
-import { bill, chunk, shift, WEEKS, wageLimit } from '../world/wages'
-import { ask, Bar, Crest, Fact, Face, flag, Form, H, Hold, Ic, Meter, Mini, Pick, PRow, Seg, Stat } from './bits'
+import { ask, Bar, Crest, Fact, Face, flag, Form, H, Ic, Meter, Mini, Pick, PRow, Seg, Stat } from './bits'
 import { FxRow } from './Comps'
+import { Jobs } from './Help'
+import { Business, Money } from './Money'
 import { Cup, Line } from './Player'
 import { myFx } from '../world/game'
 
 const FAC: [keyof C['fac'], string, string, string][] = [['train', 'Training ground', 'How fast first-team players improve', 'tac'], ['youth', 'Youth facilities', 'How good your academy players can become', 'acad'], ['med', 'Medical centre', 'Quicker recovery and shorter injuries', 'plus'], ['stad', 'Matchday facilities', 'More money from every supporter', 'stad'], ['scout', 'Recruitment centre', 'More accurate and faster scouting', 'scout']]
-const KIND: Record<Staff['kind'], string> = { coach: 'Coach', scout: 'Scout', physio: 'Physio', analyst: 'Analyst', youth: 'Youth coach' }
-function Money() {
-  const w = W(), c = w.C[w.user], E = Object.entries(c.fin.season).filter(x => x[1]).sort((a, b) => b[1] - a[1]), inc = E.filter(x => x[1] > 0).reduce((s, x) => s + x[1], 0), out = E.filter(x => x[1] < 0).reduce((s, x) => s + x[1], 0), d = [...c.fin.wk.slice(-40).map(x => x[2]), c.cash], a = Math.min(0, ...d), b = Math.max(1, ...d)
-  const X = (i: number) => (i / (d.length - 1)) * 320, Y = (v: number) => 92 - ((v - a) / (b - a)) * 84, line = d.map((v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('L'), big = Math.max(1, ...E.map(x => Math.abs(x[1])))
-  return <><div className="pn"><div className="row sb" style={{ alignItems: 'flex-start' }}><div className="st bigst"><b className={c.cash < 0 ? 'bad' : ''}>{eur(c.cash)}</b><span>In the bank</span></div><div className="st r"><b className="good">{eur(inc)}</b><span>Income</span></div><div className="st r"><b className="bad">{eur(out)}</b><span>Spending</span></div></div>
-      {d.length > 3 && <><div className="xs mu" style={{ margin: '12px 0 2px' }}>Balance by week, highest {eur(b)}</div><div className="bal"><svg viewBox="0 0 320 96" preserveAspectRatio="none" role="img" aria-label={`Balance is now ${eur(c.cash)}`}><defs><linearGradient id="bal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--at)" stopOpacity=".42" /><stop offset="1" stopColor="var(--at)" stopOpacity="0" /></linearGradient></defs><path d={`M0 ${Y(0)}H320`} stroke="rgba(255,255,255,.16)" vectorEffect="non-scaling-stroke" /><path d={`M${line}L320 96L0 96Z`} fill="url(#bal)" /><path d={`M${line}`} fill="none" stroke="var(--at)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg><i style={{ top: `${(Y(c.cash) / 96) * 100}%` }} /></div></>}</div>
-    <Wages />
-    <div className="pn"><h3>This season</h3>{E.map(([k, v]) => <div className="flow" key={k}><div className="row sb"><span>{k}</span><b className={'num ' + (v > 0 ? 'good' : 'bad')}>{eur(v)}</b></div><Bar v={(Math.abs(v) / big) * 100} c={v > 0 ? 'var(--good)' : 'var(--bad)'} /></div>)}{!E.length && <p className="mu sm" style={{ margin: 0 }}>The first week's books close on Sunday.</p>}{c.debt > 0 && <p className="warn sm" style={{ marginBottom: 0 }}>{eur(c.debt)} still owed on loans.</p>}</div>
-    <div className="pn"><h3>Ticket price</h3><div className="row"><Hold name="Cheaper" to={() => { c.ticket = Math.max(1, c.ticket - 1); commit() }}>−</Hold><div className="g ct num" style={{ fontSize: 24 }}>€{c.ticket}</div><button className="btn step" aria-label="Dearer" onClick={() => { c.ticket++; c.fans = Math.max(0, c.fans - 0.8); commit() }}>+</button></div><p className="mu sm" style={{ margin: '9px 0 0' }}>Dearer tickets bring in more per seat, but fewer people come and the mood suffers.</p></div></>
-}
-/** why the board's limit is what it is, and how to make room */
-function Wages() {
-  const w = W(), c = w.C[w.user], L = wageLimit(w, c), pay = bill(w, c), room = L.v - pay, x = chunk(c), mv = c.moved ?? 0, put = (a: number) => { const e = shift(w, c, a); if (e) toast(e, 'bad'); commit(); return !e }, K = (n: number) => n >= 9950 && n < 99950 ? `€${+(n / 1e3).toFixed(1)}K` : eur(n), Row = ({ n, v }: { n: string; v: number }) => <div className="row sb wl"><span>{n}</span><b className={'num ' + (v < 0 ? 'bad' : 'good')}>{v < 0 ? '−' : '+'}{K(Math.abs(v))}</b></div>
-  return <div className="pn"><h3>Wage limit</h3><div className="row sb" style={{ alignItems: 'flex-start' }}><div className="st bigst"><b>{eur(L.v)}</b><span>The most you can pay a week</span></div><div className="st r"><b className={room < 0 ? 'bad' : 'good'}>{eur(Math.abs(room))}</b><span>{room < 0 ? 'over it' : 'still free'}</span></div></div><div style={{ margin: '11px 0 13px' }}><Meter n="You pay" v={(pay / Math.max(1, L.v)) * 100} t={eur(pay)} c={room < 0 ? 'var(--bad)' : 'var(--good)'} /></div>
-    <p className="mu sm" style={{ margin: '0 0 4px' }}>It is what the club can carry for a whole season, worked out every week:</p>{L.inc.map(([n, v]) => <Row key={n} n={n} v={v} />)}{L.out.map(([n, v]) => <Row key={n} n={n} v={-v} />)}<Row n="From the bank" v={L.bank} />
-    {L.floor && <p className="sm" style={{ margin: '8px 0 0' }}>That makes {eur(L.own)} today, but the board keeps to the {eur(c.wageCap)} agreed for this season{mv > 0 ? ', plus what you moved over' : ''}.</p>}
-    <p className="mu sm" style={{ margin: '8px 0 12px' }}>A bigger ground, winning, promotion and selling players all raise it. Prize money counts as soon as it is paid.</p>
-    <label className="f" style={{ marginTop: 0 }}>Transfer money moved into wages</label><div className="row"><Hold name="Move some back" off={mv <= 0} to={() => put(-Math.min(x, mv))}>−</Hold><div className="g ct num" style={{ fontSize: 24 }}>{eur(mv)}</div><Hold name="Move more" off={c.budget <= 0} to={() => put(Math.min(x, c.budget))}>+</Hold></div><p className="mu sm" style={{ margin: '9px 0 0' }}>{eur(c.budget)} left for transfers. Every {eur(x)} you move pays {eur(x / WEEKS)} a week for a season.</p></div>
-}
+const KIND: Record<Staff['kind'], string> = { coach: 'Coach', scout: 'Scout', physio: 'Physio', analyst: 'Analyst', youth: 'Youth coach', assistant: 'Assistant' }
 function Build() {
   const w = W(), c = w.C[w.user]
   const left = c.build ? Math.max(1, Math.ceil((c.build.day - w.day) / 7)) : 0, all = c.build?.wk ?? 0
@@ -41,7 +24,7 @@ function Build() {
 }
 function People() {
   const w = W(), c = w.C[w.user], R = ({ s, b }: { s: Staff; b: any }) => <div className="li"><span className="ict fl2">{flag(s.nat)}</span><div className="g"><b className="el" style={{ display: 'block' }}>{s.name}</b><div className="mu sm">{KIND[s.kind]} · {eur(s.wage)} a week</div><div className="skl"><Bar v={s.skill} c="var(--at)" /><b>{s.skill}</b>{s.kind === 'scout' && <><Bar v={s.pot} c="var(--info)" /><b>{s.pot}</b></>}</div></div>{b}</div>
-  return <><H r={`${eur(w.staff.reduce((n, x) => n + x.wage, 0))} a week`}>Your staff</H><div className="pn t">{w.staff.map(s => <R key={s.id} s={s} b={<button className="btn s" onClick={() => ask(`Let ${s.name} go? It costs ${eur(s.wage * 12)}.`, 'Release', () => { c.cash -= s.wage * 12; w.staff = w.staff.filter(x => x !== s); commit() })}>Release</button>} />)}</div><p className="mu xs" style={{ margin: '-4px 4px 12px' }}>The bar shows ability. A scout's second bar shows how well they judge potential.</p><H>Looking for work</H><div className="pn t">{[...w.staffPool].sort((a, b) => a.kind.localeCompare(b.kind) || b.skill - a.skill).map(s => <R key={s.id} s={s} b={<button className="btn s p" onClick={() => { const n = w.staff.filter(x => x.kind === s.kind).length; if (n >= (s.kind === 'scout' ? 5 : s.kind === 'coach' ? 4 : 2)) { toast(`You already have enough ${KIND[s.kind].toLowerCase()}s`, 'bad'); return } w.staff.push(s); w.staffPool = w.staffPool.filter(x => x !== s); toast(`${s.name} joins the staff`); commit() }}>Hire</button>} />)}</div></>
+  return <><Jobs /><H r={`${eur(w.staff.reduce((n, x) => n + x.wage, 0))} a week`}>Your staff</H><div className="pn t">{w.staff.map(s => <R key={s.id} s={s} b={<button className="btn s" onClick={() => ask(`Let ${s.name} go? It costs ${eur(s.wage * 12)}.`, 'Release', () => { money(w, c, 'Staff', -s.wage * 12); w.staff = w.staff.filter(x => x !== s); commit() })}>Release</button>} />)}</div><p className="mu xs" style={{ margin: '-4px 4px 12px' }}>The bar shows ability. A scout's second bar shows how well they judge potential.</p><H>Looking for work</H><div className="pn t">{[...w.staffPool].sort((a, b) => a.kind.localeCompare(b.kind) || b.skill - a.skill).map(s => <R key={s.id} s={s} b={<button className="btn s p" onClick={() => { const n = w.staff.filter(x => x.kind === s.kind).length; if (n >= (s.kind === 'scout' ? 5 : s.kind === 'coach' ? 4 : s.kind === 'assistant' ? 1 : 2)) { toast(s.kind === 'assistant' ? 'You already have an assistant' : `You already have enough ${KIND[s.kind].toLowerCase()}s`, 'bad'); return } w.staff.push(s); w.staffPool = w.staffPool.filter(x => x !== s); toast(`${s.name} joins the staff`); commit() }}>Hire</button>} />)}</div></>
 }
 export function Career() {
   useGame(); const w = W(), m = w.me, n = m.w + m.d + m.l
@@ -56,7 +39,7 @@ export function Career() {
     {w.hof.length > 0 && <div className="pn"><h3>Hall of Fame</h3>{w.hof.slice(0, 30).map((h, i) => <button className="row" style={{ width: '100%', padding: '7px 0' }} key={i} onClick={() => w.P[h.pid] && go('player', h.pid)}><div className="g"><b>{h.n}</b><div className="mu sm">{h.t}</div></div></button>)}</div>}</>
 }
 export function Club() {
-  useGame(); const w = W(), c = w.C[w.user], [t, T] = useSub('club', 'car'); return <><Seg v={t} set={T} o={[['car', 'Career'], ['fin', 'Finances'], ['fac', 'Facilities'], ['staff', 'Staff'], ['info', 'Club']]} />{t === 'fin' ? <Money /> : t === 'fac' ? <Build /> : t === 'staff' ? <People /> : t === 'car' ? <Career /> : <ClubPage id={c.id} />}</>
+  useGame(); const w = W(), c = w.C[w.user], [t, T] = useSub('club', 'car'); return <><Seg v={t} set={T} o={[['car', 'Career'], ['fin', 'Money'], ['biz', 'Business'], ['fac', 'Facilities'], ['staff', 'Staff'], ['info', 'Club']]} />{t === 'fin' ? <Money /> : t === 'biz' ? <Business /> : t === 'fac' ? <Build /> : t === 'staff' ? <People /> : t === 'car' ? <Career /> : <ClubPage id={c.id} />}</>
 }
 export function ClubPage({ id }: { id: number }) {
   useGame(); const w = W(), c = w.C[id], S = squad(w, id).filter(p => p.sq !== 2).sort((a, b) => b.ovr - a.ovr), L = myFx(w, id), n = L.findIndex(f => !f.done), lg = NATS[c.nat]

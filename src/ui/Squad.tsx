@@ -4,10 +4,12 @@ import type { AttrKey, Pos, Tactics } from '../engine/types'
 import { commit, go, toast, useGame, useSub, W } from '../state/store'
 import { autoXI } from '../world/game'
 import { ACADS, acadCost, buildAcad, FOCUS, stars } from '../world/life'
-import { eur } from '../world/market'
+import { eur, games, going, roots, worth } from '../world/market'
+import { youthPay } from '../world/biz'
 import { at } from '../world/ratings'
 import { eff, fit, squad, strength } from '../world/season'
-import { bill, limit } from '../world/wages'
+import { bill, turnover } from '../world/books'
+import { ZONES } from './Lines'
 import type { Player } from '../world/types'
 import { Bar, cap, Card, flag, H, Ic, Ovr, PFace, PRow, Seg, Sheet, sheet, Sld, Stat, zone } from './bits'
 
@@ -60,7 +62,7 @@ export function Board() {
     const xi = [...c.xi], be = [...c.bench], put = (s: number, id: number) => { if (s < 100) xi[s] = id; else if (s < 200) be[s - 100] = id }; put(a.s, b.id); put(b.s, a.id); c.xi = xi; c.bench = be.filter(x => x > 0); setSel(null); commit()
   }
   const D = useSwap(swap), one = D.held ?? sel, who = one?.id ? w.P[one.id] : null, tap = (a: Spot) => { if (D.moved()) return; if (!sel) setSel(a); else if (same(sel, a)) setSel(null); else swap(sel, a) }
-  const mark = (a: Spot) => (same(one, a) ? ' sel' : '') + (D.isOver(a) ? ' over' : ''), rail = (L: Player[], s: (i: number) => number) => <div className="bench">{L.map((p, i) => { const a = { id: p.id, s: s(i) }; return <Man key={p.id} p={p} q={eff(p, p.pos)} pos={p.pos} cls={(fit(p) ? '' : 'off') + mark(a)} onClick={() => tap(a)} {...D.grab(a)} aria-label={`${p.l}, ${p.pos}, fitness ${Math.round(p.cond)}%${p.inj > 0 ? ', injured' : p.susp > 0 ? ', suspended' : ''}`} /> })}</div>
+  const mark = (a: Spot) => (same(one, a) ? ' sel' : '') + (D.isOver(a) ? ' over' : ''), rail = (L: Player[], s: (i: number) => number) => <div className="bench grp">{ZONES.map(([z, n]) => { const G = L.map((p, i) => ({ p, i })).filter(x => zone(x.p.pos) === z).sort((a, b) => b.p.ovr - a.p.ovr); return G.length > 0 && <div key={z} className={'bz ' + z}><small>{n}</small><div>{G.map(({ p, i }) => { const a = { id: p.id, s: s(i) }; return <Man key={p.id} p={p} q={eff(p, p.pos)} pos={p.pos} cls={(fit(p) ? '' : 'off') + mark(a)} onClick={() => tap(a)} {...D.grab(a)} aria-label={`${p.l}, ${p.pos}, fitness ${Math.round(p.cond)}%${p.inj > 0 ? ', injured' : p.susp > 0 ? ', suspended' : ''}`} /> })}</div></div> })}</div>
   return <div className="tacs">
     <div className="tac1">
       {one ? <div className="selb on">{who ? <PFace p={who} /> : null}<div className="g"><b className="el">{who ? `${who.f} ${who.l}` : 'Empty place'}</b><small className="el">{who ? `${who.pos}, ${Math.round(who.cond)}% fit` : 'Tap the player you want here'}</small></div>{who && <button className="btn s" onClick={() => go('player', who.id)}>Profile</button>}<button className="ib" aria-label="Clear the choice" onClick={() => setSel(null)}><Ic n="x" s={20} /></button></div>
@@ -83,7 +85,7 @@ const ORD: Record<string, number> = { GK: 0, D: 1, M: 2, F: 3 }
 function List() {
   useGame(); const w = W(), [by, setBy] = useState('pos'), [cards, setCards] = useState(false), [z, setZ] = useState(''), [q, setQ] = useState(''), S = squad(w, w.user).filter(p => p.sq !== 2), K: Record<string, (a: Player, b: Player) => number> = { pos: (a, b) => ORD[zone(a.pos)] - ORD[zone(b.pos)] || b.ovr - a.ovr, ovr: (a, b) => b.ovr - a.ovr, cond: (a, b) => a.cond - b.cond, mor: (a, b) => a.mor - b.mor, val: (a, b) => b.val - a.val, until: (a, b) => a.until - b.until }, L = S.sort(K[by]), V = L.filter(p => (!z || (z === 'inj' ? p.inj > 0 || p.susp > 0 : zone(p.pos) === z)) && (!q || `${p.f} ${p.l}`.toLowerCase().includes(q.trim().toLowerCase()))), av = L.reduce((s, p) => s + p.age, 0) / Math.max(1, L.length), wage = bill(w, w.C[w.user]), away = w.P.filter(p => p && p.loan?.from === w.user)
   const R = (p: Player) => by === 'val' ? <span className="num">{eur(p.val)}</span> : by === 'until' ? <span className={'num ' + (p.until - w.yr <= 1 ? 'warn' : '')}>{p.until}</span> : by === 'mor' ? <div style={{ width: 46 }}><Bar v={p.mor} /></div> : by === 'cond' ? <div style={{ width: 46 }}><Bar v={p.cond} /></div> : <Ovr p={p} />
-  const row = (p: Player) => <PRow key={p.id} p={p} right={R(p)} sub={<>{flag(p.nat)} {p.age} · {p.st.ap} game{p.st.ap === 1 ? '' : 's'}{p.st.g ? `, ${p.st.g} goal${p.st.g > 1 ? 's' : ''}` : ''}{p.st.as ? `, ${p.st.as} assist${p.st.as > 1 ? 's' : ''}` : ''}{p.st.ap ? ` · ${(p.st.rt / p.st.ap).toFixed(1)}` : ''}</>} />, over = wage > limit(w, w.C[w.user])
+  const row = (p: Player) => <PRow key={p.id} p={p} right={R(p)} sub={<>{flag(p.nat)} {p.age} · {p.st.ap} game{p.st.ap === 1 ? '' : 's'}{p.st.g ? `, ${p.st.g} goal${p.st.g > 1 ? 's' : ''}` : ''}{p.st.as ? `, ${p.st.as} assist${p.st.as > 1 ? 's' : ''}` : ''}{p.st.ap ? ` · ${(p.st.rt / p.st.ap).toFixed(1)}` : ''}</>} />, over = wage > turnover(w, w.C[w.user]) * 0.85
   return <><div className="tool"><label className="srch g"><Ic n="scout" s={20} /><input type="text" placeholder="Search your squad" value={q} onChange={e => setQ(e.target.value)} aria-label="Search your squad" /></label><button className="btn" onClick={() => setCards(!cards)}><Ic n={cards ? 'list' : 'squad'} s={19} />{cards ? 'List' : 'Cards'}</button></div>
     <Seg v={z} set={setZ} o={[['', 'All'], ['GK', 'GK'], ['D', 'DEF'], ['M', 'MID'], ['F', 'FWD'], ['inj', 'Out']]} />
     <div className="srt"><span className="mu sm">{V.length} player{V.length === 1 ? '' : 's'}</span><label>Sort by<select value={by} onChange={e => setBy(e.target.value)} aria-label="Sort by"><option value="pos">Position</option><option value="ovr">Rating</option><option value="cond">Fitness</option><option value="mor">Morale</option><option value="val">Value</option><option value="until">Contract</option></select></label></div>
@@ -97,9 +99,17 @@ function Training() {
     {g.length > 0 && <div className="pn t"><h3>Last six months</h3>{g.slice(0, 12).map(({ p, d }) => <PRow key={p.id} p={p} right={<span className={'num ' + (d > 0 ? 'good' : 'bad')} style={{ fontSize: 18 }}>{d > 0 ? '+' : ''}{d}</span>} />)}</div>}
     <div className="pn t"><h3>Individual work</h3>{S.filter(p => p.age < 24 || p.tr).sort((a, b) => b.pot - b.ovr - (a.pot - a.ovr)).slice(0, 16).map(p => <PRow key={p.id} p={p} ctl={<select value={p.tr} style={{ width: 132, flex: 'none' }} onChange={e => { p.tr = e.target.value; commit() }} aria-label={`Training for ${p.l}`}><option value="">With the team</option>{Object.entries(FOCUS).slice(1, 8).map(([k, f]) => <option key={k} value={k}>{f.name}</option>)}</select>} />)}</div></>
 }
+/** the men this club made: what they were, what they are, and what that saves and earns */
+function Made() {
+  const w = W(), c = w.C[w.user], M = squad(w, c.id).filter(p => p.sq !== 2 && roots(p)).map(p => ({ p, o: roots(p), was: Math.round(p.buy?.ovr ?? p.log[0] ?? p.ovr), like: going(p, c) * 1.05 })).sort((a, b) => b.p.ovr - a.p.ovr), y = youthPay(w, c), save = M.reduce((s, x) => s + Math.max(0, x.like - x.p.wage), 0)
+  return <div className="pn t"><h3>Made here</h3><p className="mu sm" style={{ margin: '0 0 4px', padding: '0 12px' }}>{M.length ? `Players you raised or made much better. They ask for less than a stranger would${save > 0 ? `, which saves you about ${eur(save)} a week` : ''}.` : 'Nobody yet. Bring boys up from the youth team, or sign a young man and help him grow: he will ask for a fair wage, not a star\'s.'}</p>
+    {M.map(({ p, o, was, like }) => { const d = p.ovr - was; return <PRow key={p.id} p={p} right={<span className="r"><b className={'num ' + (d > 0 ? 'good' : '')} style={{ fontSize: 17 }}>{d > 0 ? `${was} to ${p.ovr}` : p.ovr}</b><small className="mu xs" style={{ display: 'block' }}>worth {eur(worth(w, p))}</small></span>} sub={<>{o === 'ours' ? 'Raised here' : 'Made better here'} · {games(p)} games · {eur(p.wage)} a week{like > p.wage * 1.06 ? `, a signing like him wants ${eur(like)}` : ''}</>} /> })}
+    <div className="row sb" style={{ padding: '10px 12px 13px' }}><span className="sm mu g">Youth bonus this season, for {y.n} full game{y.n === 1 ? '' : 's'} by your own boys and players under 21</span><b className="num good">{eur(y.pay)}</b></div></div>
+}
 function Academy() {
   useGame(); const w = W(), c = w.C[w.user], Y = squad(w, w.user, 2).sort((a, b) => b.pot - a.pot)
   return <><div className="pn t"><h3>Youth team</h3><p className="mu sm" style={{ margin: '0 0 4px', padding: '0 12px' }}>With how far your coaches think each one can go.</p>{Y.map(p => <PRow key={p.id} p={p} sub={<>{flag(p.nat)} {p.age} · {cap(stars(w, p).replace(/^(the very|the|a strong|a) /, '').replace('hard to see as a professional', 'below professional').replace(' player', ''))}</>} />)}{!Y.length && <p className="mu sm" style={{ padding: '4px 12px 14px', margin: 0 }}>No youngsters yet. Your academies recommend new players through the season, with a full intake in March.</p>}</div>
+    <Made />
     <H>Academies around the world</H><div className="two">{Object.entries(ACADS).map(([k, a]) => { const l = w.acad[k] ?? 0; return <div className="pn" key={k}><div className="row"><span className="ict"><Ic n="acad" s={24} /></span><div className="g"><b className="nm1">{a.name}</b><div className="mu sm">{a.note}</div></div></div><div className="pips" role="img" aria-label={l ? `Level ${l} of 5` : 'Not built'}>{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= l ? 'on' : ''} />)}</div>{l < 5 && <button className="btn s full" disabled={c.cash < acadCost(w, k)} onClick={() => { const e = buildAcad(w, k); toast(e || `${a.name} is now level ${w.acad[k]}`, e ? 'bad' : ''); commit() }}>{l ? 'Upgrade' : 'Open academy'} for {eur(acadCost(w, k))}</button>}</div> })}</div></>
 }
 export function Squad() { useGame(); const [t, T] = useSub('squad', 'tac'); return <><Seg v={t} set={T} o={[['tac', 'Tactics'], ['list', 'Players'], ['train', 'Training'], ['acad', 'Academy']]} />{t === 'tac' ? <Board /> : t === 'list' ? <List /> : t === 'train' ? <Training /> : <Academy />}</> }

@@ -16,7 +16,7 @@ let P: any
 beforeAll(async () => { P = { ...(await import('../src/ui/Press')), ...(await import('../src/ui/Club')), ...(await import('../src/ui/Home')), ...(await import('../src/ui/Match')), ...(await import('../src/ui/Settings')), ...(await import('../src/ui/Player')), ...(await import('../src/ui/Title')) } })
 describe.each([0, 'own'] as const)('pages for club %s', club => {
   it('open and read well all season', () => {
-    const w = career(club), c = w.C[w.user]; S.w = w; S.sub = {}; for (const t of ['car', 'fin', 'fac', 'staff', 'info']) { S.sub = { club: t }; show(P.Club) }
+    const w = career(club), c = w.C[w.user]; S.w = w; S.sub = {}; for (const t of ['car', 'fin', 'biz', 'fac', 'staff', 'info']) { S.sub = { club: t }; show(P.Club) }
     show(P.Home, { play() {} }); expect(show(P.Settings)).toMatch(/Music.*Match sound|Match sound.*Music/); show(P.Title); c.cash += 1e8; startBuild(w, 'youth'); for (const t of ['fin', 'fac', 'info']) { S.sub = { club: t }; show(P.Club) }
     const f = today(run(w, 6)); if (f) show(P.Pre, { f }); run(w, LISTED); const id = post(w, 'crown'); show(P.MsgView, { m: w.msg.find(m => m.id === id) })
     for (let i = 0; i < 9; i++) { const a = show(P.PressRoom, { id }); expect(a.length).toBeGreaterThan(150); if (!w.room) break; say(w, i % 3); show(P.PressRoom, { id }); if (!onward(w)) break }

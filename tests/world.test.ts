@@ -37,7 +37,7 @@ describe('career', () => {
 })
 describe('transfers', () => {
   it('sells for a fair price, refuses an insult, and moves the money', () => {
-    const w = fresh(13, 0), me = w.C[0]; me.budget = 5e8; me.cash = 5e8; const p = w.P.filter(p => p && p.club > 200 && p.ovr < 72 && p.ovr > 66 && !p.loan)[0], from = p.club, cash = w.C[from].cash
+    const w = fresh(13, 0), me = w.C[0]; me.cash = 5e8; const p = w.P.filter(p => p && p.club > 200 && p.ovr < 72 && p.ovr > 66 && !p.loan)[0], from = p.club, cash = w.C[from].cash
     expect(makeBid(w, p, 1000).bid.st).toBe('open'); const fee = Math.round(askPrice(w, p, me) * 1.3), r = makeBid(w, p, fee); expect(r.bid.st).toBe('agreed'); movePlayer(w, p, 0, fee, 5000, 3); expect(p.club).toBe(0); expect(me.cash).toBe(5e8 - fee); expect(w.C[from].cash).toBe(cash + fee)
   })
   it('lets players say no', () => { const w = fresh(14, 250), star = w.P.filter(Boolean).sort((a, b) => b.ovr - a.ovr)[0]; expect(offerTerms(w, star, { wage: 1e6, yrs: 5, clause: 0, bonus: 0, role: 2 }, false).ok).toBe(false); const own = squad(w, 250)[0]; own.mor = 80; expect(offerTerms(w, own, { wage: wantWage(own, w.C[250]) * 1.6, yrs: 3, clause: 0, bonus: 0, role: 2 }, true).ok).toBe(true) })

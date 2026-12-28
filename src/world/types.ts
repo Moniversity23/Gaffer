@@ -17,19 +17,34 @@ export interface Player {
   list: 0 | 1 | 2 // transfer-listed, loan-listed
   tr: string; want: string; role: number; joined: number; paid: number; home: number // home-grown club
   ac?: 1 // came through your academy
+  buy?: Buy // how he came to your club, kept while he is there
   trait: number[]; log: number[] // overall at each season's end and month
 }
-export interface Staff { id: number; name: string; kind: 'coach' | 'scout' | 'physio' | 'analyst' | 'youth'; skill: number; pot: number; wage: number; until: number; nat: string; job: ScoutJob | null }
+/** the day you signed him: what he was worth then, what he cost you, how good and how old he was */
+export interface Buy { v: number; paid: number; yr: number; ovr: number; age: number }
+export type Slot = 'shirt' | 'kit' | 'ground'
+/** a sponsor's contract. `wk` comes every week; `x` is paid per win, or once for finishing `t` or higher. */
+export interface Deal { s: Slot; n: string; k: 'steady' | 'wins' | 'finish' | 'fans'; wk: number; x: number; t: number; yrs: number; until: number }
+/** the business side of your club */
+export interface Biz {
+  pull: number // how big your following is next to other clubs of your size: 1 is usual
+  deals: Deal[]; offers: Partial<Record<Slot, { L: Deal[]; day: number; ask: 0 | 1 }>>
+  shop: number; shopDay?: number // level of the club shop, and the day the next one opens
+  camps: { k: string; from: number; to: number; q: number; who?: number }[]; last: Record<string, number> // running campaigns, and when each kind last ended, counted in days since year 0
+  pass?: { yr: number; n: number; got: number } // season tickets sold this season
+  old?: { wk: number; yr: number } // contracts from before the money was rebuilt, running out
+}
+export interface Staff { id: number; name: string; kind: 'coach' | 'scout' | 'physio' | 'analyst' | 'youth' | 'assistant'; skill: number; pot: number; wage: number; until: number; nat: string; job: ScoutJob | null }
 export interface ScoutJob { grp: string; pos: string; min: number; max: number; pid: number; wk: number }
 export interface Club {
-  id: number; nat: Nat; tier: 1 | 2; name: string; code: string; rep: number; cash: number; budget: number; wageCap: number
+  id: number; nat: Nat; tier: 1 | 2; name: string; code: string; rep: number; cash: number // the one balance: fees, wages, buildings and everything else
   cap: number; ground: string; seed: number; fac: { train: number; youth: number; med: number; stad: number; scout: number }
   kit: Kit; kit2: Kit; gk: Kit; tac: Tactics; xi: number[]; bench: number[]
   mgr: { name: string; lvl: number; rep: number; since: number; seed: number; grp: string }
   fans: number; board: number; aim: number; rival: number; form: string[]; str: number
   fin: { wk: number[][]; season: Record<string, number>; last: Record<string, number> } // ledger by category
-  hon: { yr: number; c: string }[]; ticket: number; build: { k: string; day: number; wk?: number } | null; debt: number
-  moved?: number; told?: number // transfer money moved into wages this season, and the wage limit you last heard about
+  hon: { yr: number; c: string }[]; ticket: number; build: { k: string; day: number; wk?: number } | null; debt: number; due?: number // still owed on loans, and what goes back a week
+  biz?: Biz; red?: number // sponsors, shop and marketing (your club only), and weeks in a row overdrawn
   tk?: { cap: number; pen: number; fk: number; cor: number } // your chosen captain and set-piece takers, by player id
   crest?: [number, number]; own?: 1 // badge shape and pattern picked by hand, and the mark of a club you founded
 }
@@ -48,6 +63,24 @@ export interface Gala { yr: number; L: { id: number; pts: number; club: number }
 /** a season on one page, written the day it ends */
 export interface Review { yr: number; club: number; tier: number; pos: number; aim: number; was: number; w: number; d: number; l: number; gf: number; ga: number; tro: string[]; move: '' | 'up' | 'down'; goals: [number, number]; best: [number, number]; win: string; cash: [number, number]; coach: string; coachClub: number; mine: 0 | 1; crown: number }
 export interface Bid { id: number; pid: number; from: number; to: number; fee: number; kind: 'buy' | 'loan'; opt: number; sellOn: number; day: number; st: 'open' | 'agreed' | 'rejected' | 'lost' | 'done'; round: number; rivals: number[] }
+/** the last day of a transfer window, played by the hour */
+export interface Dead {
+  yr: number; day: number; h: number; end: 0 | 1 // the hour on the clock, and whether the doors have shut
+  log: { h: number; t: string; k: 'deal' | 'you' | 'foe' | 'word'; c: number; p: number }[] // the ticker, newest first
+  bids: { id: number; pid: number; to: number; fee: number; max: number; h: number; kind: 'buy' | 'loan'; n: number; st: '' | 'yes' | 'no' }[] // calls for your men, open until hour `h`
+  men: { pid: number; fee: number; wage: number; yrs: number; kind: 'buy' | 'loan' | 'free'; why: string; h: number; st: '' | 'med' | 'war' | 'in' | 'lost'; up?: number; by?: number; paid?: number }[] // men you can still get, as one full package, and what it came to in the end
+  cash: number // the balance when the day began
+}
+/** the coach who has it in for you */
+export interface Foe {
+  club: number; name: string; grp: string; seed: number; heat: number; yr: number; day: number // when it began
+  h: [number, number, number] // your wins, draws and defeats against him
+  said: { t: string; yr: number }[] // what you said about him, in your words
+  log: { yr: number; day: number; t: string; g: number }[] // the story so far, newest first, and which way it turned
+  lvl: number; last?: number; hand?: number // how good he is, the match he last wrote about, and the match after which you still have to face him
+  out?: number // out of work since this day, counted in days
+  used?: string[] // the lines he has already tried before a match
+}
 export interface Manager { name: string; nat: string; grp: string; seed: number; age: number; rep: number; xp: number; style: string; career: { yr: number; club: number; pos: number; w: number; d: number; l: number; tr: string[] }[]; tro: { yr: number; c: string; club: number }[]; w: number; d: number; l: number; gf: number; ga: number; ach: string[]; diff: number; sacked: number; start: number; streak: number; best: number; cos?: number }
 export interface World {
   v: number; seed: number; rng: RngState; day: number; yr: number; pid: number; mid: number; fid: number
@@ -56,9 +89,12 @@ export interface World {
   acad: Record<string, number>; training: { focus: string; load: number }; lastXI: number[]
   rec: Record<string, { v: number; t: string }>; hof: { n: string; t: string; yr: number; pid: number }[]; awards: { yr: number; t: string; pid: number; club: number; x: string }[]
   intl: { yr: number; name: string; win: string; run: string }[]; ntr: Record<string, number>; coef: Record<string, number>; offers: { club: number; day: number }[]; summer: 0 | 1; over: 0 | 1; rel: Record<string, number>
-  prefs: { quality: string; view: string; vol: number; com: number; crowd: number; len: number }; past: { yr: number; c: string; w: number; r: number; top: string }[]
+  prefs: { quality: string; view: string; vol: number; com: number; crowd: number; len: number; lines?: 0 | 1 }; past: { yr: number; c: string; w: number; r: number; top: string }[]
   sold: { pid: number; from: number; to: number; pct: number }[]; tseen: Record<string, number>
   daily?: { d: string; k: string; at: number; done: 0 | 1 } // today's challenge
+  help?: Partial<Record<'team' | 'train' | 'renew' | 'deals' | 'mail', 1>> // jobs you handed to your assistant
+  habit?: Tactics[]; once?: { was: Partial<Tactics>; now: Partial<Tactics> } // how you set up in your last games, and a plan meant for one match only
+  dd?: Dead | null; foe?: Foe | null; foes?: { name: string; h: [number, number, number]; yr: number; how: string }[] // a transfer window's last day, your enemy, and the old ones
   gala?: Gala; room?: Room | null; spoke?: number; rev?: Review // the award race, an open press conference, the last match you spoke about, last season on one page
 }
 export const NATS: Record<Nat, { name: string; flag: string; grps: [string, number][]; lv: [number, number]; tv: number; l1: string; l2: string; cup: string }> = {
@@ -81,3 +117,5 @@ export const PERS = ['Professional', 'Ambitious', 'Loyal', 'Temperamental', 'Lai
 export const GRP_NAME: Record<string, string> = { eng: 'British Isles', spa: 'Spain & South America', ita: 'Italy', ger: 'Germany & Alps', fra: 'France & Belgium', por: 'Brazil & Portugal', nga: 'Nigeria', waf: 'West Africa', nld: 'Low Countries', sla: 'Eastern Europe', nor: 'Scandinavia', jpn: 'Japan', kor: 'South Korea', ara: 'North Africa' }
 export const TRAITS = ['Clinical finisher', 'Speedster', 'Playmaker', 'Dead-ball specialist', 'Aerial threat', 'Ball winner', 'Long-shot taker', 'Engine', 'Flair', 'Shot stopper', 'Sweeper keeper', 'Rock at the back', 'Big-game player', 'Injury prone', 'Leader of men'] as const
 export const newSeason = (): PSeason => ({ ap: 0, g: 0, as: 0, yc: 0, rc: 0, cs: 0, rt: 0, mom: 0, min: 0 })
+/** the places in a full squad, first team and cover */
+export const SQUAD: Pos[] = ['GK', 'GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'LB', 'LB', 'RB', 'RB', 'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM', 'LW', 'LW', 'RW', 'RW', 'ST', 'ST', 'ST']

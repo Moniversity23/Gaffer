@@ -5,7 +5,8 @@ import { chance, gauss, hash, int, makeRng, pick, range, rnd, shuffle, weighted,
 import { DEFAULT_TACTICS, type Pos, type Tactics } from '../engine/types'
 import { FORMATION_NAMES } from '../engine/tactics'
 import { at, fairWage, makeAttrs, rate, value } from './ratings'
-import { type Club, NATS, type Nat, newSeason, PASS, type Player, type Staff, type World } from './types'
+import { usual } from './season'
+import { type Club, NATS, type Nat, newSeason, PASS, type Player, SQUAD, type Staff, type World } from './types'
 
 // 'rec': how many of the surnames, from the start of the list, the commentator has a recording of. 'not': pairs that would spell a real footballer, as "first:last,last;first:last"
 const NAMES = names as Record<string, { lang: string; first: string[]; last: string[]; rec: number; not: string }>
@@ -16,7 +17,7 @@ const surname = (g: string, v: number) => { const { rec, last } = NAMES[g]; retu
 const forename = (g: string, i: number, l: number) => { const F = NAMES[g].first; while (real(g, i, l)) i = (i + 1) % F.length; return F[i] }
 export const fullName = (r: RngState, g: string) => { const i = Math.floor(rnd(r) * NAMES[g].first.length), l = Math.floor(rnd(r) * NAMES[g].last.length); return forename(g, i, l) + ' ' + NAMES[g].last[l] }
 export const recorded = (g: string, li: number) => li < (NAMES[g]?.rec ?? 0)
-export const SQUAD: Pos[] = ['GK', 'GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'LB', 'LB', 'RB', 'RB', 'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM', 'LW', 'LW', 'RW', 'RW', 'ST', 'ST', 'ST']
+export { SQUAD } from './types'
 const ALT: Record<Pos, Pos[]> = { GK: [], CB: ['DM', 'RB', 'LB'], LB: ['LM', 'CB'], RB: ['RM', 'CB'], DM: ['CM', 'CB'], CM: ['DM', 'AM'], AM: ['CM', 'LW', 'RW'], LM: ['LW', 'LB'], RM: ['RW', 'RB'], LW: ['RW', 'LM', 'ST'], RW: ['LW', 'RM', 'ST'], ST: ['AM', 'RW', 'LW'] }
 const pickW = (r: RngState, a: [string, number][]) => weighted(r, a, x => x[1])[0]
 
@@ -61,7 +62,7 @@ export function makeStaff(r: RngState, id: number, kind: Staff['kind'], skill: n
 
 export function makeWorld(seed: number, yr = 2026): World {
   const rng = makeRng(seed), r = rng
-  const w: World = { v: 1, seed, rng, day: 0, yr, pid: 1, mid: 1, fid: 1, P: [], C: [], comps: [], fx: [], msg: [], news: [], me: null as any, user: -1, staff: [], staffPool: [], know: {}, short: [], bids: [], acad: {}, training: { focus: 'balanced', load: 1 }, lastXI: [], rec: {}, hof: [], awards: [], intl: [], ntr: {}, coef: { ENG: 92, ESP: 88, GER: 82, ITA: 82, FRA: 70, BRA: 64, POR: 60, NGA: 38 }, offers: [], summer: 0, over: 0, rel: {}, prefs: { quality: 'balanced', view: 'extended', vol: 0.9, com: 1, crowd: 0.8, len: 1 }, past: [], sold: [], tseen: {} }
+  const w: World = { v: 2, seed, rng, day: 0, yr, pid: 1, mid: 1, fid: 1, P: [], C: [], comps: [], fx: [], msg: [], news: [], me: null as any, user: -1, staff: [], staffPool: [], know: {}, short: [], bids: [], acad: {}, training: { focus: 'balanced', load: 1 }, lastXI: [], rec: {}, hof: [], awards: [], intl: [], ntr: {}, coef: { ENG: 92, ESP: 88, GER: 82, ITA: 82, FRA: 70, BRA: 64, POR: 60, NGA: 38 }, offers: [], summer: 0, over: 0, rel: {}, prefs: { quality: 'balanced', view: 'extended', vol: 0.9, com: 1, crowd: 0.8, len: 1 }, past: [], sold: [], tseen: {} }
   for (const nat of Object.keys(NATS) as Nat[]) {
     const src = (clubs as any)[nat], info = NATS[nat]
     for (const t of [1, 2] as const) (src['t' + t] as string[]).forEach((name, i) => {
@@ -74,7 +75,7 @@ export function makeWorld(seed: number, yr = 2026): World {
       const kit2 = { a: c2[0], b: c2[1], c: c2[2], pat: chance(r, 0.7) ? 0 : 5, shorts: c2[0], socks: c2[0], num: num(c2[0], c2[1]) }
       const gk = pick(r, ['#e6d81c', '#1fbf62', '#ff7a1a', '#d94fd0', '#20c5d8'].filter(k => dist(k, c1[0]) > 150)), mgr = makeManager(r, nat, rep, yr - int(r, 0, 4))
       const rich = Math.exp((rep - 50) * 0.055) * info.tv ** 0.5
-      w.C.push({ id, nat, tier: t, name, code: code(name), rep, cash: Math.round(rich * 9e6), budget: Math.round((rich * 7e6) / 1e5) * 1e5, wageCap: 0, cap, ground: name.split(' ')[0] + ' ' + pick(r, ['Park', 'Arena', 'Stadium', 'Ground', 'Road', 'Field']), seed: hash(seed, id, 77), fac: { train: clamp(Math.round(rep / 11 + gauss(r)), 1, 10), youth: clamp(Math.round(rep / 12 + gauss(r) * 1.4), 1, 10), med: clamp(Math.round(rep / 12 + gauss(r)), 1, 10), stad: clamp(Math.round(rep / 12 + gauss(r)), 1, 10), scout: clamp(Math.round(rep / 12 + gauss(r)), 1, 10) }, kit, kit2, gk: { a: gk, b: '#14181f', c: '#14181f', pat: 0, shorts: gk, socks: gk, num: '#14181f' }, tac: styleTactics(r, mgr.lvl), xi: [], bench: [], mgr, fans: 62, board: 60, aim: 0, rival: -1, form: [], str: lv, fin: { wk: [], season: {}, last: {} }, hon: [], ticket: Math.round(clamp(8 + rep * 0.5, 4, 60) * (nat === 'NGA' ? 0.22 : 1)), build: null, debt: 0 })
+      w.C.push({ id, nat, tier: t, name, code: code(name), rep, cash: Math.round(rich * 9e6), cap, ground: name.split(' ')[0] + ' ' + pick(r, ['Park', 'Arena', 'Stadium', 'Ground', 'Road', 'Field']), seed: hash(seed, id, 77), fac: { train: clamp(Math.round(rep / 11 + gauss(r)), 1, 10), youth: clamp(Math.round(rep / 12 + gauss(r) * 1.4), 1, 10), med: clamp(Math.round(rep / 12 + gauss(r)), 1, 10), stad: clamp(Math.round(rep / 12 + gauss(r)), 1, 10), scout: clamp(Math.round(rep / 12 + gauss(r)), 1, 10) }, kit, kit2, gk: { a: gk, b: '#14181f', c: '#14181f', pat: 0, shorts: gk, socks: gk, num: '#14181f' }, tac: styleTactics(r, mgr.lvl), xi: [], bench: [], mgr, fans: 62, board: 60, aim: 0, rival: -1, form: [], str: lv, fin: { wk: [], season: {}, last: {} }, hon: [], ticket: usual({ rep, nat } as Club), build: null, debt: 0 })
       const used = new Set<string>() // no two men in a starting squad share a surname while the name pool allows it
       SQUAD.forEach((pos, k) => {
         const depth = SQUAD.slice(0, k).filter(x => x === pos).length, age = clamp(Math.round(25.6 + gauss(r) * 4.2 - (depth > 1 ? 2.5 : 0)), 17, 37)
@@ -87,7 +88,6 @@ export function makeWorld(seed: number, yr = 2026): World {
   }
   for (let k = 0; k < w.C.length; k += 2) { w.C[k].rival = k + 1; w.C[k + 1].rival = k }
   for (let k = 0; k < 260; k++) { const nat = pick(r, Object.keys(NATS) as Nat[]), age = int(r, 19, 35); const p = makePlayer(w, { grp: weighted(r, NATS[nat].grps, x => x[1])[0], pos: pick(r, SQUAD), ovr: 55 + gauss(r) * 7, age, club: -1, rep: 15 }); p.until = yr; w.P.push(p) }
-  for (const c of w.C) c.wageCap = Math.round((w.P.filter(p => p.club === c.id).reduce((s, p) => s + p.wage, 0) * 1.18) / 1000) * 1000
   // P is indexed by id for speed
   const byId: Player[] = []; for (const p of w.P) byId[p.id] = p; w.P = byId
   return w

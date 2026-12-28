@@ -1,12 +1,18 @@
 import type { MatchSetup, MatchState, MEvent } from '../engine/types'
+import { startBiz } from '../world/biz'
+import { flows } from '../world/books'
+import { makeStaff } from '../world/gen'
 import { healBuild } from '../world/life'
-import type { World } from '../world/types'
+import { mail } from '../world/mail'
+import { eur } from '../world/market'
+import { rosters, usual } from '../world/season'
+import type { Club, World } from '../world/types'
 
 /**
  * Saves. One IndexedDB transaction writes the world and its index card together, so a save is either complete or did not happen.
  * The previous autosave is kept until the new one has landed.
  */
-export const VERSION = 1
+export const VERSION = 2
 export interface Meta { slot: string; id?: number; at: number; club: string; mgr: string; yr: number; day: number; v: number; colors: [string, string] }
 export interface Live { fx: number; set: MatchSetup; st: MatchState; ev: MEvent[]; mode: string; at: number }
 let dbp: Promise<IDBDatabase> | null = null
@@ -47,9 +53,23 @@ export async function swap(from = ''): Promise<boolean> {
   if (r) { S.put({ w: r.w, live: null }, 'auto'); M.put({ ...all.find(m => m.slot === from)!, slot: 'auto', id: r.w.seed, at: Date.now() }, 'auto'); if (auto) drop(from) }
   K.put(r?.live ?? null, 'live'); await end; return kept
 }
+/**
+ * Careers from before the single balance. Your bank money stays yours, and it is never less than the transfer budget you were shown.
+ * Ticket prices are put on the new scale, other clubs lose the mountains of idle money that used to pile up, and you get sponsors to talk to and an assistant.
+ */
+function oneBalance(w: World & { C: (Club & { budget?: number; wageCap?: number; moved?: number; told?: number })[] }) {
+  const R = rosters(w); for (const c of w.C) {
+    const was = Math.max(1, Math.round(Math.min(60, Math.max(4, 8 + c.rep * 0.5)) * (c.nat === 'NGA' ? 0.22 : 1))), mine = c.id === w.user, now = usual(c); if (mine) { c.cash = Math.max(c.cash, c.budget ?? 0); c.ticket = Math.max(1, Math.round((now * Math.min(1.5, Math.max(0.6, (c.ticket || was) / was))))) } else c.ticket = now
+    delete c.budget; delete c.wageCap; delete c.moved; delete c.told; if (mine) continue
+    const L = flows(w, c, R[c.id]); c.cash = Math.min(c.cash, (L['Television'] + L['Sponsors'] + L['Shirts and shop']) * 58)
+  }
+  const c = w.C[w.user]; if (!c || w.over) return
+  if (!w.staff.some(s => s.kind === 'assistant')) w.staff.unshift(makeStaff(w.rng, w.mid++, 'assistant', 30 + c.rep * 0.5, c.nat, w.yr)); for (let i = 0; i < 4; i++) w.staffPool.push(makeStaff(w.rng, w.mid++, 'assistant', 34 + c.rep * 0.45 + i * 5, c.nat, w.yr))
+  startBiz(w, c); mail(w, 'board', 'One balance for everything', `From today the club has one balance: ${eur(c.cash)}. It pays for players, wages, staff and buildings, and there is no separate transfer budget or wage limit any more. You also have an assistant now, and companies want to talk about the front of the shirt.`, { from: 'Chairman' })
+}
 /** each step takes a save from version n to n+1, so any old career can be opened */
-const STEPS: Record<number, (w: any) => void> = { 0: w => { w.sold ??= []; w.tseen ??= {}; w.rel ??= {}; w.past ??= [] } }
-export function migrate(w: any): World { let v = w.v ?? 0; if (v > VERSION) throw new Error('This career was saved by a newer version of the game. Update first.'); while (v < VERSION) { STEPS[v]?.(w); v++ } w.v = VERSION; const P: any[] = []; for (const p of w.P) if (p) P[p.id] = p; w.P = P; healBuild(w); once(w); return w as World }
+const STEPS: Record<number, (w: any) => void> = { 0: w => { w.sold ??= []; w.tseen ??= {}; w.rel ??= {}; w.past ??= [] }, 1: oneBalance }
+export function migrate(w: any): World { let v = w.v ?? 0; if (v > VERSION) throw new Error('This career was saved by a newer version of the game. Update first.'); const P: any[] = []; for (const p of w.P) if (p) P[p.id] = p; w.P = P; while (v < VERSION) { STEPS[v]?.(w); v++ } w.v = VERSION; healBuild(w); once(w); return w as World }
 /** a cup final you played yourself used to be written down twice: keep one of each */
 function once(w: World) { const one = <T extends { yr: number; c: string; club?: number }>(L: T[]) => L.filter((x, i) => L.findIndex(y => y.yr === x.yr && y.c === x.c && y.club === x.club) === i); w.me.tro = one(w.me.tro); for (const c of w.C) c.hon = one(c.hon); for (const x of w.me.career) x.tr = [...new Set(x.tr)] }
 export async function exportJson(w: World): Promise<Blob> { const s = JSON.stringify({ gaffer: 1, w: { ...w, P: w.P.filter(Boolean) } }); if (typeof CompressionStream === 'undefined') return new Blob([s], { type: 'application/json' }); return new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).blob() }

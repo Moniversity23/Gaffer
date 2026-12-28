@@ -2,6 +2,8 @@ import { clamp } from '../core/math'
 import { chance, gauss, int, pick, rnd, shuffle, weighted } from '../core/rng'
 import { FORMATIONS, familiarity } from '../engine/tactics'
 import type { Pos } from '../engine/types'
+import { lift } from './biz'
+import { gateNet, takings } from './books'
 import { at } from './ratings'
 import { type Club, type Comp, COUNTRY, type Fixture, NATS, type Nat, newSeason, type Player, type Row, type World } from './types'
 
@@ -11,8 +13,10 @@ const BREAKS = [9, 14, 30]
 const LEAGUE_WK: number[] = [], CUP_WK = [8, 15, 21, 27, 44], CC_WK = [6, 8, 11, 13, 16, 18, 24, 28, 33, 43], SH_WK = [7, 12, 25, 34, 42]
 for (let k = 4; LEAGUE_WK.length < 30; k++) if (!BREAKS.includes(k) && !CUP_WK.includes(k)) LEAGUE_WK.push(k)
 export const intlWeek = (wk: number) => BREAKS.includes(wk)
-export const windowOpen = (d: number) => d < 63 || (d >= 147 && d < 182)
-export const windowDays = (d: number) => (d < 63 ? 63 - d : d >= 147 && d < 182 ? 182 - d : d < 147 ? -(147 - d) : -(364 - d))
+/** the last days of the two windows: Mondays without a match, played hour by hour */
+export const DEADLINE = [63, 182]
+export const windowOpen = (d: number) => d <= 63 || (d >= 147 && d <= 182)
+export const windowDays = (d: number) => (d <= 63 ? 64 - d : d >= 147 && d <= 182 ? 183 - d : d < 147 ? -(147 - d) : -(364 - d))
 /** The first day of a season is the Monday nearest to 1 July, so the dates shown are real ones. */
 const DAY = 864e5, day0 = (yr: number) => { const t = Date.UTC(yr, 6, 1), d = (new Date(t).getUTCDay() + 6) % 7; return t - (d > 3 ? d - 7 : d) * DAY }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -88,7 +92,7 @@ export function money(w: World, c: Club, cat: string, amt: number) { amt = Math.
 export const fit = (p: Player) => p.inj <= 0 && p.susp <= 0
 export const eff = (p: Player, pos: Pos) => { const f = p.pos === pos ? 1 : p.alt.includes(pos) ? Math.max(0.95, familiarity(p.pos, pos)) : familiarity(p.pos, pos); return p.ovr * (0.42 + 0.58 * f) * (0.7 + 0.3 * Math.min(1, p.cond / 88)) * (0.96 + 0.04 * (p.sharp / 100)) }
 export function pickXI(list: Player[], formation: string, keep = 0): { xi: number[]; bench: number[] } {
-  const slots = FORMATIONS[formation], av = list.filter(fit).filter(p => p.sq !== 2 || p.ovr > 58), xi = new Array(11).fill(0), used = new Set<number>()
+  const slots = FORMATIONS[formation], all = list.filter(fit), av = all.filter(p => p.sq !== 2 || p.ovr > 58); if (av.length < 14) av.push(...all.filter(p => !av.includes(p)).sort((a, b) => (a.pos === 'GK' ? 1 : 0) - (b.pos === 'GK' ? 1 : 0) || b.ovr - a.ovr).slice(0, 14 - av.length)); const xi = new Array(11).fill(0), used = new Set<number>()
   const V = av.map(p => slots.map(s => eff(p, s.pos) + (keep && p.role ? 0.5 : 0)))
   for (let n = 0; n < 11; n++) { let b = -1, bi = 0, bs = 0; for (let s = 0; s < 11; s++) { if (xi[s]) continue; let m1 = -1, m2 = -1, mi = -1; for (let i = 0; i < av.length; i++) { if (used.has(i)) continue; const v = V[i][s]; if (v > m1) { m2 = m1; m1 = v; mi = i } else if (v > m2) m2 = v } if (mi < 0) continue; const reg = m1 - Math.max(0, m2) + m1 * 0.02; if (reg > b) { b = reg; bi = mi; bs = s } } if (b < 0) break; xi[bs] = av[bi].id; used.add(bi) }
   const rest = av.filter((_, i) => !used.has(i)).sort((a, b) => b.ovr * (0.6 + b.cond / 250) - a.ovr * (0.6 + a.cond / 250)), bench: number[] = []; const gk = rest.find(p => p.pos === 'GK'); if (gk) bench.push(gk.id)
@@ -131,10 +135,15 @@ export function book(w: World, f: Fixture) {
   if (c.k === 'league') { tally(c.table, f); const big = Math.abs(H.rep - A.rep) < 8; void big }
   const s = f.hs - f.as || (f.ph - f.pa); H.form.push(s > 0 ? 'W' : s < 0 ? 'L' : 'D'); A.form.push(s < 0 ? 'W' : s > 0 ? 'L' : 'D'); if (H.form.length > 6) H.form.shift(); if (A.form.length > 6) A.form.shift()
   if (c.k !== 'friendly') for (const [x, y, d] of [[H, A, f.hs - f.as], [A, H, f.as - f.hs]] as const) x.fans = clamp(x.fans + (d > 0 ? 1.2 + (y.id === x.rival ? 4 : 0) + Math.max(0, (y.rep - x.rep) * 0.05) : d < 0 ? -1.4 - (y.id === x.rival ? 4 : 0) - Math.max(0, (x.rep - y.rep) * 0.06) : -0.1), 0, 100)
-  if (!f.n) { const att = attendance(w, H, A, c.k); money(w, H, 'Gate receipts', att * H.ticket * (1 + H.fac.stad * 0.03)); if (c.k === 'champ') { money(w, H, 'Prize money', 6e5); money(w, A, 'Prize money', 6e5) } }
+  if (!f.n) { const att = attendance(w, H, A, c.k); const lg = c.k === 'league', x = takings(H, att, lg); money(w, H, 'Gate receipts', x); money(w, H, 'Match days', gateNet(H, att, lg) - x); if (c.k === 'champ') { money(w, H, 'Prize money', 6e5); money(w, A, 'Prize money', 6e5) } }
   if ((c.k === 'champ' || c.k === 'shield') && f.hs !== f.as) w.coef[w.C[winner(f)].nat] += c.k === 'champ' ? 0.22 : 0.1
 }
-export function attendance(w: World, H: Club, A: Club, k: string) { const fair = clamp(8 + H.rep * 0.5, 4, 60) * (H.nat === 'NGA' ? 0.22 : 1), pr = clamp(1.25 - 0.45 * (H.ticket / fair - 0.55), 0.35, 1.15); void w; return Math.round(H.cap * clamp((0.62 + H.fans * 0.0036 + (A.rep - 40) * 0.0022 + (A.id === H.rival ? 0.12 : 0) + (k === 'champ' ? 0.08 : k === 'cup' ? -0.12 : k === 'friendly' ? -0.4 : 0)) * pr, 0.12, 0.995)) }
+/** what people around here usually pay to watch a club like this */
+const PRICE: Partial<Record<Nat, number>> = { NGA: 0.3, BRA: 0.55, POR: 0.75, FRA: 0.85 }
+export const usual = (c: Club) => (4 + c.rep * c.rep * 0.007) * (PRICE[c.nat] ?? 1)
+/** how a ticket price fills or empties the seats: cheap adds a few, dear loses more and more, and nobody pays a fortune */
+export const demand = (x: number) => (x < 1.4 ? Math.min(1.15, 1.25 - 0.45 * (x - 0.55)) : 0.8675 * Math.exp(-0.85 * (x - 1.4)))
+export function attendance(w: World, H: Club, A: Club, k: string) { const pr = demand(H.ticket / usual(H)); void w; return Math.round(H.cap * clamp(Math.max(0.15, 0.62 + H.fans * 0.0036 + (A.rep - 40) * 0.0022 + (A.id === H.rival ? 0.12 : 0) + (k === 'champ' ? 0.08 : k === 'cup' ? -0.12 : k === 'friendly' ? -0.4 : 0) + lift(H, A.id === H.rival)) * pr, 0, 0.995)) }
 
 // ───────── national teams ─────────
 const NTS = Object.keys(COUNTRY)

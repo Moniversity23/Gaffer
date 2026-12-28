@@ -1,3 +1,4 @@
+import { hear } from './foe'
 import { clamp } from '../core/math'
 import { hash, makeRng, pick } from '../core/rng'
 import { fullName } from './gen'
@@ -93,14 +94,16 @@ function nightAsks(w: World): Ask[] {
 const dream = (w: World): Ask => { const c = w.C[w.user]; return { ...press(w, 5), who: 0, q: `Can ${c.name} have a ${CROWN} winner of its own one day?`, a: [A('He may be in our academy already', 'Every boy in the youth team thinks you mean him.', `Is the next ${CROWN} in the ${c.name} academy?`, ['kids', 8], ['fans', 1]), A(c.tier === 1 ? 'First we need trophies' : `First we go up`, 'Feet on the ground. The board likes that.', c.tier === 1 ? `"First we need trophies"` : `"First we go up"`, ['board', 3]), A('Write it down: within five years', 'They do write it down.', `${c.name}: a ${CROWN} within five years`, ['fans', 5], ['board', -2])] } }
 
 /** the matches the whole town talks about: a final, a semi-final, your rivals, or a giant: the biggest club in your league, or a much bigger one in a cup */
-export function bigMatch(w: World, f: Fixture): '' | 'final' | 'semi' | 'derby' | 'giant' {
+export function bigMatch(w: World, f: Fixture): '' | 'final' | 'semi' | 'foe' | 'derby' | 'giant' {
   const c = w.comps[f.c], me = w.C[w.user], o = w.C[f.h === w.user ? f.a : f.h]; if (!c || c.k === 'friendly' || !o) return ''
-  const r = f.ko ? c.rounds[f.r] : ''; return r === 'Final' ? 'final' : r === 'Semi-final' ? 'semi' : me.rival === o.id || o.rival === w.user ? 'derby' : o.rep > me.rep + 14 && (f.ko || (c.k === 'league' && c.teams.every(t => w.C[t].rep <= o.rep))) ? 'giant' : ''
+  const r = f.ko ? c.rounds[f.r] : ''; return r === 'Final' ? 'final' : r === 'Semi-final' ? 'semi' : w.foe && w.foe.club === o.id && w.foe.heat >= 25 ? 'foe' : me.rival === o.id || o.rival === w.user ? 'derby' : o.rep > me.rep + 14 && (f.ko || (c.k === 'league' && c.teams.every(t => w.C[t].rep <= o.rep))) ? 'giant' : ''
 }
-export const BIG = { '': '', final: 'It is a final', semi: 'One win from a final', derby: 'The derby', giant: 'Against a giant' }
+export const BIG = { '': '', final: 'It is a final', semi: 'One win from a final', foe: 'Him again', derby: 'The derby', giant: 'Against a giant' }
 function matchAsk(w: World, f: Fixture): Ask {
   const o = w.C[f.h === w.user ? f.a : f.h], c = w.C[w.user], k = bigMatch(w, f), n = w.me.name, s = star(w), pr = press(w, 6), cup = w.comps[f.c].name
   if (k === 'final' || k === 'semi') return { ...pr, who: 0, q: k === 'final' ? `It is the final of the ${cup}. How do you sleep before a match like this?` : `One win from the final of the ${cup}. What do you tell the players?`, a: [A(k === 'final' ? 'Like a baby. We are ready' : 'Play as you have all season', 'Calm words, and calm legs.', `${n}: "We are ready"`, ['mood', 3]), A('This is what the fans have waited for', 'They will be singing two hours before kick-off.', `"This one is for the fans"`, ['fans', 4], ['mood', 1]), A(`${o.name} are the favourites`, 'All the pressure moves next door.', `${n} hands ${o.name} the pressure`, ['them', -3], ['fans', -2])] }
+  if (k === 'foe') { const F = w.foe!, s = F.said[0], [a, , l] = F.h, q = s ? `${F.name} still talks about your words "${s.t}". Do you take them back?` : a > l ? `You have beaten ${F.name} ${a === 1 ? 'once' : `${a} times`}. He says it was luck. Was it?` : l > a ? `${F.name} has the better of you so far. Is he in your head?` : `You and ${F.name} do not like each other. Is this match personal?`
+    return { ...pr, who: 0, q, a: [A('He should worry about his own team', 'Every camera in the room turns round at once.', `${n} fires back at ${F.name}`, ['fans', 4], ['mood', 2], ['rel', -3, o.id]), A('He is a good coach. Let the players decide', 'You can hear the disappointment in the room.', `${n} praises ${F.name}`, ['rel', 3, o.id], ['board', 2]), A('I do not think about him', 'The best answer, or the one that hurts most?', `${n}: "I do not think about him"`, ['mood', 3], ['them', 1], ['rel', -1, o.id])] } }
   if (k === 'derby') return { ...pr, who: 0, q: `${o.name} today. ${o.mgr.name} says it is only another match. Do you agree?`, a: [A('It is the biggest match of our year', 'The fans have waited all week to hear that.', `"The biggest match of our year"`, ['fans', 4], ['mood', 2], ['them', 2]), A('Three points, like every week', 'No headlines, no nerves.', `${n} keeps the derby calm`, ['mood', 2], ['board', 1]), A('He says that because he is nervous', 'The whole city is talking about it.', `${n}: "${o.mgr.name} is nervous"`, ['fans', 5], ['them', -2], ['rel', -3, o.id])] }
   return { ...pr, who: s?.id ?? 0, q: `${o.name} are a much bigger club than ${c.name}. What can you hope for today?`, a: [A('A win. Why else would we play?', 'Your players look at each other and grin.', `${n} wants to beat ${o.name}`, ['mood', 4], ['fans', 2], ['board', -1]), A('A good performance', 'Sensible. Nobody will quote it for long.', `${c.name} hope for a good performance`, ['board', 2]), ...(s ? [A(`Watch ${s.l} today`, `${s.l} stands a little taller.`, `"Watch ${s.l} today"`, ['man', 9, s.id] as Fx, ['fans', 1] as Fx)] : [])] }
 }
@@ -120,7 +123,7 @@ export const fxText = (w: World, [k, v, id]: Fx): { t: string; v: number; ok: bo
 /** answer the question on the table. The last answer closes the room and makes the papers. */
 export function say(w: World, i: number): boolean {
   const r = w.room, a = r?.L[r.i]?.a[i]; if (!r || !a || r.got.length > r.i) return false
-  r.got.push(i); a.fx.forEach(x => apply(w, x)); const g = w.gala
+  r.got.push(i); a.fx.forEach(x => { apply(w, x); if (x[0] === 'rel') hear(w, x[2] ?? -1, x[1], a.t) }); const g = w.gala
   if (r.L[r.i].vote && g?.yr === w.yr) { g.vote = a.who ?? 0; if (w.P[g.vote]?.club === w.user) g.push += 12 } else if (r.m > 0 && g?.yr === w.yr && a.fx.some(x => x[0] === 'man' && x[1] > 5 && g.L.some(y => y.id === x[2]))) g.push += 18
   return true
 }
