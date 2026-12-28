@@ -1,23 +1,27 @@
 import type { Pos, Tactics } from './types'
 import { clamp, lerp } from '../core/math'
+import { baseOf, FORMATIONS, type Letter, type Slot } from './shapes'
 import { T as K } from './tune'
 
-export interface Slot { pos: Pos; x: number; z: number } // x: 0 (deepest outfielder) … 1 (most advanced); z: -1 left … 1 right
-const S = (s: string): Slot[] => s.trim().split(/\s+/).map(t => { const [pos, x, z] = t.split(':'); return { pos: pos as Pos, x: +x, z: +z } })
-/** Eleven slots each; index 0 is always the goalkeeper. */
-export const FORMATIONS: Record<string, Slot[]> = {
-  '4-3-3': S('GK:0:0 LB:.1:-.86 CB:0:-.3 CB:0:.3 RB:.1:.86 DM:.32:0 CM:.5:-.42 CM:.5:.42 LW:.88:-.86 ST:1:0 RW:.88:.86'),
-  '4-2-3-1': S('GK:0:0 LB:.1:-.86 CB:0:-.3 CB:0:.3 RB:.1:.86 DM:.34:-.28 DM:.34:.28 LW:.76:-.84 AM:.7:0 RW:.76:.84 ST:1:0'),
-  '4-4-2': S('GK:0:0 LB:.08:-.84 CB:0:-.3 CB:0:.3 RB:.08:.84 LM:.55:-.84 CM:.42:-.26 CM:.42:.26 RM:.55:.84 ST:1:-.24 ST:.94:.24'),
-  '4-1-4-1': S('GK:0:0 LB:.08:-.84 CB:0:-.3 CB:0:.3 RB:.08:.84 DM:.28:0 LM:.62:-.85 CM:.54:-.32 CM:.54:.32 RM:.62:.85 ST:1:0'),
-  '4-3-1-2': S('GK:0:0 LB:.14:-.88 CB:0:-.3 CB:0:.3 RB:.14:.88 DM:.3:0 CM:.46:-.5 CM:.46:.5 AM:.72:0 ST:1:-.28 ST:1:.28'),
-  '4-4-1-1': S('GK:0:0 LB:.06:-.82 CB:0:-.28 CB:0:.28 RB:.06:.82 LM:.52:-.82 CM:.38:-.26 CM:.38:.26 RM:.52:.82 AM:.76:.06 ST:1:0'),
-  '3-5-2': S('GK:0:0 CB:0:-.48 CB:-.03:0 CB:0:.48 LM:.44:-.95 DM:.3:0 CM:.5:-.36 CM:.5:.36 RM:.44:.95 ST:1:-.24 ST:.96:.24'),
-  '3-4-3': S('GK:0:0 CB:0:-.48 CB:-.03:0 CB:0:.48 LM:.46:-.92 CM:.4:-.24 CM:.4:.24 RM:.46:.92 LW:.88:-.64 ST:1:0 RW:.88:.64'),
-  '5-3-2': S('GK:0:0 LB:.1:-.92 CB:0:-.46 CB:-.03:0 CB:0:.46 RB:.1:.92 CM:.42:-.42 DM:.34:0 CM:.42:.42 ST:1:-.24 ST:.94:.24'),
-  '5-4-1': S('GK:0:0 LB:.06:-.92 CB:0:-.46 CB:-.03:0 CB:0:.46 RB:.06:.92 LM:.5:-.74 CM:.36:-.24 CM:.36:.24 RM:.5:.74 ST:1:0'),
+export { ABOUT, BASES, baseOf, FORMATIONS, GROUPS, keyOf, letterOf, LETTER, LETTERS, type Letter, type Move, type Slot } from './shapes'
+
+/** the shape a team really plays: the eleven places, with your own orders on top of what the version brings */
+const made = new WeakMap<object, Slot[]>()
+export function layout(t: Pick<Tactics, 'formation' | 'moves'>): Slot[] {
+  const F = FORMATIONS[t.formation] ?? FORMATIONS[baseOf(t.formation)] ?? FORMATIONS['4-3-3'], m = t.moves?.[t.formation]; if (!m) return F
+  let L = made.get(m); if (!L) made.set(m, (L = F.map((s, i) => (i && m[i] ? { ...s, mv: m[i] } : s)))); return L
 }
-export const FORMATION_NAMES = Object.keys(FORMATIONS)
+/** where he stands on the drawing board once his orders count: how far up, and how far out */
+export const farUp = (s: Slot, ball = true) => s.x + (s.mv ? s.mv[ball ? 0 : 2] : 0)
+export const farOut = (s: Slot, ball = true) => s.z + (s.mv ? s.mv[ball ? 1 : 3] : 0)
+/** The same ten men in another shape: everybody goes to the free place nearest to where he was, as long as it is one he can play. Returns the new place of each old one. */
+export function settle(from: Slot[], to: Slot[], can: (old: number, pos: Pos) => number): number[] {
+  const cost = (i: number, j: number) => Math.hypot((from[i].x - to[j].x) * 1.5, from[i].z - to[j].z) + (1 - can(i, to[j].pos)) * 4, at = from.map((_, i) => i)
+  for (let n = 0, go = true; go && n < 12; n++) { go = false; for (let i = 1; i < 11; i++) for (let k = i + 1; k < 11; k++) if (cost(i, at[k]) + cost(k, at[i]) < cost(i, at[i]) + cost(k, at[k]) - 1e-9) { const t = at[i]; at[i] = at[k]; at[k] = t; go = true } }
+  return at
+}
+/** the version of a shape that fits how a coach likes to play */
+export const suits = (t: Tactics): Letter => (t.mentality < 0 || t.counter || t.line === 0 ? 'D' : t.passing === 0 || t.tempo === 0 ? 'C' : t.mentality > 0 || (t.press === 2 && t.tempo === 2) ? 'B' : 'A')
 export const MENTALITY = ['Park the bus', 'Defensive', 'Balanced', 'Attacking', 'Ultra attacking']
 
 /**
@@ -28,14 +32,15 @@ export function shape(slot: Slot, t: Tactics, bx: number, bz: number, att: numbe
   const men = t.mentality
   // block length: stretched with the ball, compact without
   const len = lerp((t.line ? 27 : 23) - (t.line === 2 ? 2 : 0) - (men < -1 ? 4 : 0), 43 + men, att)
-  let x = line + slot.x * len
+  const mv = slot.mv, ox = mv ? lerp(mv[2], mv[0], att) : 0, oz = mv ? lerp(mv[3], mv[1], att) : 0 // his own orders, with the ball and without
+  let x = line + (slot.x + ox) * len
   const full = slot.pos === 'LB' || slot.pos === 'RB' || (slot.pos === 'LM' || slot.pos === 'RM')
   if (full) x += att * (6 + men * 1.9 + clamp((bx + 10) * 0.12, 0, 5))
   if (slot.pos === 'DM') x -= att * 2
   if (slot.pos === 'ST' || slot.pos === 'LW' || slot.pos === 'RW') x += (1 - att) * (men * 3 + t.counter * 2)
   if (slot.pos === 'CM' || slot.pos === 'AM') x += att * men * 1.5
   const w = lerp(21 + t.width * 1.5, 27.5 + t.width * 2.4 + t.focus * 1.2, att)
-  let z = slot.z * w
+  let z = (slot.z + oz) * w
   z = lerp(z * 0.86 + bz * 0.46, z + bz * 0.16, att)
   // never leave the pitch, never stand behind the goal line
   out[0] = clamp(x, -47, 46)

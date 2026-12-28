@@ -3,7 +3,7 @@ import { chance, gauss, makeRng, range, rnd } from '../core/rng'
 import { aimAt, G, GOAL_H, GOAL_HALF, groundSpeed, HALF_L, HALF_W, isGoal, loftAt, makeBall, NET_DEPTH, PHYS_DT, R, speed3, stepBall, stepFree } from './ball'
 import { T as K } from './tune'
 import { coachThink } from './coach'
-import { FORMATIONS, familiarity, lineTarget, pressHeight, shape } from './tactics'
+import { familiarity, farOut, farUp, layout, lineTarget, pressHeight, settle, shape, type Slot } from './tactics'
 import { ATTRS, type ActKind, type Attrs, type Dead, type MatchSetup, type MatchState, type MEvent, type PState, type PStats, type Tactics, type TeamState, type TStats } from './types'
 
 export const DT = 1 / 60
@@ -68,7 +68,7 @@ export class Match {
     const mkT = (t: 0 | 1): TeamState => ({ tac: { ...this.set.teams[t].tactics }, score: 0, poss: 0, dir: t === 0 ? 1 : -1, att: 0.5, line: -20, offLine: 20, subs: 0, subWin: 0, used: [], mom: 0, coachT: 240 + t * 30, st: { ...tsS } })
     const p: PState[] = []
     for (let t = 0; t < 2; t++) for (let k = 0; k < 11; k++) {
-      const d = t === 0 ? 1 : -1, sl = FORMATIONS[this.set.teams[t].tactics.formation][k]
+      const d = t === 0 ? 1 : -1, sl = layout(this.set.teams[t].tactics)[k]
       p.push({ i: p.length, team: t as 0 | 1, ref: k, slot: k, x: (-30 + sl.x * 24) * d, z: sl.z * 26 * d, vx: 0, vz: 0, yaw: d > 0 ? 0 : Math.PI, tx: 0, tz: 0, ts: 2, look: 1, en: clamp(this.set.teams[t].players[k].cond, 0.3, 1), burst: 1, act: '', at: 0, ad: 0, ax: 0, ay: 0, az: 0, react: 0, think: 0, run: 0, rx: 0, rz: 0, mark: -1, offs: 0, yel: 0, on: 1, inj: 0, cool: 0, st: { ...rpS } })
     }
     const s: MatchState = {
@@ -79,7 +79,7 @@ export class Match {
     s.kickTeam = chance(s.rng, 0.5) ? 0 : 1
     return s
   }
-  slotOf(p: PState) { return FORMATIONS[this.s.tm[p.team].tac.formation][p.slot] }
+  slotOf(p: PState): Slot { return layout(this.s.tm[p.team].tac)[p.slot] }
   info(p: PState) { return this.set.teams[p.team].players[p.ref] }
   bindAll() { for (const p of this.s.p) this.bind(p) }
   bind(p: PState) {
@@ -323,7 +323,7 @@ export class Match {
         if (u > best) { best = u; kind = loft ? 'loft' : 'pass'; bi = k; bx = x; bz = z; bl = pc }
       }
       // into space behind
-      if ((m.run > 0 || this.slotOf(m).x > 0.7) && off <= 0.4 && X > -32) {
+      if ((m.run > 0 || farUp(this.slotOf(m)) > 0.7) && off <= 0.4 && X > -32) {
         const ahead = 7 + 1.4 * Math.max(0, m.vx * D)
         const Xt = Math.min(47, Math.max(T.offLine + 5, m.x * D + ahead)), Zt = lerp(m.z * D, m.z * D * 0.72, 0.4)
         const x = Xt * D, z = Zt * D, dd = hyp(x - p.x, z - p.z)
@@ -937,7 +937,7 @@ export class Match {
   private attack(team: 0 | 1, bx: number, bz: number, skip: number) {
     const s = this.s, T = s.tm[team], t = T.tac, D = T.dir, own = s.owner >= 0 && s.p[s.owner].team === team ? s.p[s.owner] : null
     const line = Math.max(T.offLine, bx, 0)
-    const slots = FORMATIONS[t.formation]
+    const slots = layout(t)
     const calm = own ? this.pressure(own.i) < 0.8 : false
     for (let k = team * 11 + 1, e = team * 11 + 11; k < e; k++) {
       const p = s.p[k]; if (!p.on || k === skip || p.act === 'fall' || p.inj === 2) continue
@@ -954,22 +954,23 @@ export class Match {
         p.tx = tx * D; p.tz = p.rz * D; p.ts = hold ? 4.5 : this.top(k); p.look = 0
         continue
       }
-      const fwd = sl.x > 0.65 || (sl.x > 0.4 && t.mentality > 0)
-      const wide = Math.abs(sl.z) > 0.6
+      const up = farUp(sl), out = farOut(sl), told = sl.mv ? sl.mv[4] : 0 // where his orders take him, and whether he is told to run or to stay
+      const fwd = up > 0.65 || (up > 0.4 && t.mentality > 0)
+      const wide = Math.abs(out) > 0.6
       if (own && T.att > 0.55 && (calm || bx > 25)) {
         const sup = hyp(own.x - p.x, own.z - p.z)
-        let rate = fwd ? 0.022 + 0.03 * a.ant + 0.012 * a.pac : sl.x > 0.35 ? 0.008 + 0.012 * a.wor : 0
-        if ((sl.pos === 'LB' || sl.pos === 'RB' || sl.pos === 'LM' || sl.pos === 'RM') && Math.sign(bz) === Math.sign(sl.z) && bx > X - 4 && bx < 38) rate = 0.03 * (1 + 0.25 * t.mentality + 0.4 * Math.max(0, t.focus)) * a.sta * 1.6
-        rate *= K.runs * (1 + 0.1 * t.mentality + 0.5 * t.counter * smooth(4, 0, s.build))
+        let rate = fwd ? 0.022 + 0.03 * a.ant + 0.012 * a.pac : up > 0.35 || told > 0 ? 0.008 + 0.012 * a.wor : 0
+        if ((sl.pos === 'LB' || sl.pos === 'RB' || sl.pos === 'LM' || sl.pos === 'RM') && wide && Math.sign(bz) === Math.sign(out) && bx > X - 4 && bx < 38) rate = 0.03 * (1 + 0.25 * t.mentality + 0.4 * Math.max(0, t.focus)) * a.sta * 1.6
+        rate *= K.runs * (told > 0 ? 1.8 : told < 0 ? 0.15 : 1) * (1 + 0.1 * t.mentality + 0.5 * t.counter * smooth(4, 0, s.build))
         if (sup < 45 && X > line - 16 && p.en > 0.3 && chance(s.rng, rate)) {
           p.run = range(s.rng, 1.6, 2.9)
           p.rx = line > 31 ? range(s.rng, 42, 48.5) : Math.min(47, line + 12 + rnd(s.rng) * 6)
-          p.rz = wide && !fwd ? Math.sign(sl.z) * 29 : wide && chance(s.rng, 0.45) ? Math.sign(sl.z) * 24 : clamp(Z * 0.6 + range(s.rng, -7, 7), -20, 20)
+          p.rz = wide && !fwd ? Math.sign(out) * 29 : wide && chance(s.rng, 0.45) ? Math.sign(out) * 24 : clamp(Z * 0.6 + range(s.rng, -7, 7), -20, 20)
           continue
         }
       }
       // box occupation when the ball is wide and high
-      if (bx > 30 && Math.abs(bz) > 11 && (fwd || (sl.x > 0.5 && t.mentality >= 0)) && Math.sign(sl.z || -bz) !== (wide ? Math.sign(bz) : 9)) {
+      if (bx > 30 && Math.abs(bz) > 11 && (fwd || (up > 0.5 && t.mentality >= 0)) && Math.sign(out || -bz) !== (wide ? Math.sign(bz) : 9)) {
         const spot = sl.pos === 'ST' ? [46.5, Math.sign(bz) * 2.2] : wide ? [45.5, -Math.sign(bz) * 6] : [40.5, -Math.sign(bz) * 1]
         x = Math.min(spot[0], Math.max(line - 0.2, bx - 0.5)); z = spot[1]
         this.go(p, x * D, z * D, 1.2, 1); continue
@@ -995,7 +996,7 @@ export class Match {
     }
   }
   private defend(team: 0 | 1, bx: number, bz: number, skip: number, skip2: number) {
-    const s = this.s, T = s.tm[team], t = T.tac, D = T.dir, slots = FORMATIONS[t.formation], off = team * 11
+    const s = this.s, T = s.tm[team], t = T.tac, D = T.dir, slots = layout(t), off = team * 11
     const own = s.owner >= 0 ? s.p[s.owner] : null
     const oOff = team ? 0 : 11
     this.marked.fill(0)
@@ -1034,7 +1035,7 @@ export class Match {
       if (QX > bx + 24 && !deep) continue
       let m = -1, md = deep ? 13 : 10
       for (let k = off + 1; k < off + 11; k++) {
-        if (this.marked[k] || !s.p[k].on || k === skip || k === skip2 || s.p[k].act === 'fall' || (bx < -14 && slots[s.p[k].slot].x > 0.9 && t.mentality > -2)) continue
+        if (this.marked[k] || !s.p[k].on || k === skip || k === skip2 || s.p[k].act === 'fall' || (bx < -14 && farUp(slots[s.p[k].slot], false) > 0.9 && t.mentality > -2)) continue
         shape(slots[s.p[k].slot], t, bx, bz, T.att * 0.5, T.line, this.o2)
         const d = hyp(this.o2[0] - QX, this.o2[1] - QZ) * 0.65 + hyp(s.p[k].x * D - QX, s.p[k].z * D - QZ) * 0.45
         if (d < md) { md = d; m = k }
@@ -1055,7 +1056,7 @@ export class Match {
       let mx = QX + q.vx * D * lead + (gx / gl) * tight, mz = QZ + q.vz * D * lead + (gz / gl) * tight
       const w = QX < -28 ? 0.92 : beyond ? 0.2 + 0.16 * t.press : K.zone + 0.08 * t.press
       mx = lerp(this.o2[0], mx, w); mz = lerp(this.o2[1], mz, w)
-      const def = slots[p.slot].x < 0.2
+      const def = farUp(slots[p.slot], false) < 0.2
       if (def) { // the back line holds together and only drops for a runner
         const run = -q.vx * D
         if (mx < T.line - 1 && run < 4 && QX > T.line - 1) mx = T.line
@@ -1251,7 +1252,7 @@ export class Match {
       if (d.kind === 'throw' && hyp(k.x - k.tx, k.z - k.tz) < 1) k.yaw += clamp(angDiff(k.yaw, Math.atan2(-d.z, 8 * D)), -0.3, 0.3)
     }
     if (s.so) { this.soPlaces(d); return }
-    const slotsOf = (t: number) => FORMATIONS[s.tm[t].tac.formation]
+    const slotsOf = (t: number) => layout(s.tm[t].tac)
     for (const t of [0, 1] as const) {
       const T = s.tm[t], TD = T.dir, us = t === atk
       const bx = d.x * TD, bz = d.z * TD
@@ -1452,11 +1453,15 @@ export class Match {
     s.subQ = []
   }
   setTactics(team: 0 | 1, t: Partial<Tactics>) {
-    const T = this.s.tm[team], f = t.formation && t.formation !== T.tac.formation
-    Object.assign(T.tac, t)
-    if (f) this.bindAll()
+    const T = this.s.tm[team], f = t.formation && t.formation !== T.tac.formation, was = layout(T.tac)
+    Object.assign(T.tac, t); if (!f) return
+    // a new shape: every man takes the free place nearest to where he was. A man who is off keeps the hole he left.
+    const M = this.s.p.filter(p => p.team === team).sort((a, b) => a.slot - b.slot), by = new Map(M.map(p => [p.slot, p])), at = settle(was, layout(T.tac), (i, pos) => { const p = by.get(i); return p ? familiarity(this.info(p).pos, pos) : 1 })
+    for (const p of M) p.slot = at[p.slot]
+    this.bindAll()
   }
-  swap(a: number, b: number) { const p = this.s.p[a], q = this.s.p[b]; if (p.team !== q.team || !p.slot || !q.slot) return; const t = p.slot; p.slot = q.slot; q.slot = t; this.bind(p); this.bind(q) }
+  /** two men of one team change places on the pitch. The goalkeeper stays where he is. */
+  swap(a: number, b: number): boolean { const p = this.s.p[a], q = this.s.p[b]; if (!p || !q || p === q || p.team !== q.team || !p.slot || !q.slot) return false; const t = p.slot; p.slot = q.slot; q.slot = t; p.run = q.run = 0; this.bind(p); this.bind(q); return true }
 
   /** words from the manager: they move morale, which moves decisions and touch a little. Returns how it landed. */
   talk(team: 0 | 1, kind: 'calm' | 'demand' | 'praise'): number {

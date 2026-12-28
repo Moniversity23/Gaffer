@@ -15,6 +15,7 @@ import { bizNew, bizSeason, signDeal, startBiz, winBonus, youthPay } from './biz
 import { nameOf, outlook } from './books'
 import { CROWN, crownNight, line, LISTED, merit, NIGHT, seenNight, shortlist, skip } from './press'
 import { review } from './review'
+import { older, yearLetter } from './age'
 import { BOTTOM, type OwnClub, ownClub } from './own'
 import { type Club, type Comp, COUNTRY, type Fixture, NATS, type Player, type World } from './types'
 
@@ -23,7 +24,7 @@ export const DIFF = ['Sunday League', 'Challenger', 'Professional', 'World Class
 export const DIFF_NOTE = ['Opposing managers rarely adapt and the board is patient.', 'Opponents make basic changes during games.', 'Opponents read your tactics and rotate. The fair test.', 'Rivals recruit harder and prepare for you specifically.', 'Every elite club is run by an elite coach. Same players, same rules, no mercy.']
 
 export function newCareer(o: NewCareer, pre?: World): World {
-  const w = pre ?? makeWorld(o.seed), c = o.own ? ownClub(w, o.own) : w.C[o.club]; w.user = c.id
+  const w = pre ?? makeWorld(o.seed), c = o.own ? ownClub(w, o.own) : w.C[o.club]; w.user = c.id; w.ages = w.shapes = 1
   w.me = { name: o.name, nat: o.nat, grp: o.grp, seed: o.look, age: o.age ?? 38, rep: clamp(Math.round(c.rep * 0.55), 8, 60), xp: 0, style: o.style, career: [], tro: [], w: 0, d: 0, l: 0, gf: 0, ga: 0, ach: [], diff: o.diff, sacked: 0, start: w.yr, streak: 0, best: 0 }
   // difficulty is who is in the other dugout, never what is on the team sheet
   for (const x of w.C) if (x.id !== c.id) x.mgr.lvl = clamp(x.mgr.lvl + (o.diff - 3), 1, 5)
@@ -87,7 +88,6 @@ function daily(w: World) {
     if (p.inj > 0) { p.inj -= u ? hl : 1; if (p.inj <= 0) { p.inj = 0; p.cond = 74; p.sharp = Math.min(p.sharp, 48); if (u) mail(w, 'medical', `${p.l} is fit again`, `${nm(p)} has recovered from his ${p.injN.toLowerCase()}. He needs minutes to get sharp.`, { who: p.id }); p.injN = '' } }
     else p.cond = Math.min(100, p.cond + rest(w, p, p.club >= 0 ? med[p.club] : 5))
     if (p.loan && w.day >= p.loan.until) endLoan(w, p)
-    if (p.bd === w.day) { p.age++; p.val = value(p.ovr, p.age, p.pot, p.until - w.yr) }
   })
   if (w.day % 7 === 0) { weekly(w); if (w.day % 28 === 0) for (const c of w.C) c.str = clubStr(w, c) }
   if (deadlineDay(w.day)) openDay(w); else aiMarket(w)
@@ -122,7 +122,7 @@ export function fixXI(w: World): string[] {
   c.bench = c.bench.filter(id => ok.has(id) && !used.has(id)); for (const p of S.filter(p => ok.has(p.id) && !used.has(p.id) && !c.bench.includes(p.id)).sort((a, b) => (b.pos === 'GK' && !c.bench.some(i => w.P[i].pos === 'GK') ? 99 : b.ovr) - (a.pos === 'GK' && !c.bench.some(i => w.P[i].pos === 'GK') ? 99 : a.ovr))) { if (c.bench.length >= 9) break; if (p.pos === 'GK' && c.bench.some(i => w.P[i].pos === 'GK')) continue; c.bench.push(p.id) }
   return ch
 }
-import { FORMATIONS } from '../engine/tactics'
+import { baseOf, FORMATIONS, keyOf, letterOf } from '../engine/tactics'
 const FORM = (f: string) => FORMATIONS[f]
 const mp = (p: Player, i: number): MatchPlayer => ({ id: p.id, name: p.l, num: i, pos: p.pos, a: attrs(p), foot: p.foot, height: p.h, weight: p.w, cond: clamp(p.cond / 100, 0.35, 1), sharp: p.sharp / 100, morale: p.mor / 100 })
 /** shirt numbers that stay the same all season */
@@ -143,8 +143,10 @@ function prepare(w: World, c: Club, t: Tactics, home: boolean, L: number): Tacti
   const u = w.C[w.user], ut = usualPlan(w), d = c.str - u.str
   if (d < -4) { t.mentality = Math.min(t.mentality, home ? 0 : -1); t.line = Math.min(t.line, 1); t.counter = 1 } else if (d > 4) t.mentality = Math.max(t.mentality, 1)
   if (ut.press === 2 && t.passing === 0) t.passing = 1; if (ut.mentality >= 1) t.counter = 1
-  if (L >= 4) { if (ut.passing === 2 || ut.counter) t.line = Math.min(t.line, 1); if (ut.focus === -1 || ut.width === 0) t.width = Math.min(t.width, 1); if (ut.line === 2) { t.passing = 2; t.counter = 1 } if (ut.focus === 1 && t.formation === '3-4-3') t.formation = '4-4-2'; if (ut.mentality <= -1) { t.width = 2; t.focus = 1 } }
-  if (L >= 5 && ut.formation === '4-3-3' && ['4-4-2', '3-5-2'].includes(t.formation) && d < 0) t.formation = '4-1-4-1'
+  if (L >= 4) { if (ut.passing === 2 || ut.counter) t.line = Math.min(t.line, 1); if (ut.focus === -1 || ut.width === 0) t.width = Math.min(t.width, 1); if (ut.line === 2) { t.passing = 2; t.counter = 1 } if (ut.focus === 1 && baseOf(t.formation) === '3-4-3') t.formation = keyOf('4-4-2', letterOf(t.formation)); if (ut.mentality <= -1) { t.width = 2; t.focus = 1 } }
+  if (L >= 5 && baseOf(ut.formation) === '4-3-3' && ['4-4-2', '3-5-2'].includes(baseOf(t.formation)) && d < 0) t.formation = keyOf('4-1-4-1', letterOf(t.formation))
+  // much weaker: the closed version of the shape. Much stronger, and at home: the brave one
+  if (d < -7) t.formation = keyOf(baseOf(t.formation), 'D'); else if (d > 7 && home && letterOf(t.formation) === 'A') t.formation = keyOf(t.formation, 'B')
   return t
 }
 export interface Report { f: Fixture; gate: number; mvp: number; rt: Record<number, number>; ach: string[] }
@@ -216,10 +218,10 @@ export function endSeason(w: World) {
   if (u.tier !== prev) mail(w, 'board', u.tier === 1 ? 'Promoted!' : 'Relegated', u.tier === 1 ? `${u.name} are going up. The town has not slept.` : `${u.name} go down. The board expects an immediate return.`, { from: 'Chairman' })
   for (const n in w.coef) w.coef[n] = w.coef[n] * 0.8 + (w.coef[n] > 70 ? 14 : 9)
   // new year
-  w.yr++; w.day = 0; contracts(w); retire(w); w.P.forEach(p => { if (p) { p.cond = 100; p.susp = 0; p.sharp = Math.min(p.sharp, 58); p.form = []; if (p.sq === 2 && p.age > 19) p.sq = p.club === w.user ? 1 : 0 } })
+  w.yr++; w.day = 0; older(w); contracts(w); retire(w); w.P.forEach(p => { if (p) { p.cond = 100; p.susp = 0; p.sharp = Math.min(p.sharp, 58); p.form = []; if (p.sq === 2 && p.age > 19) p.sq = p.club === w.user ? 1 : 0 } })
   for (const c of w.C) { c.str = clubStr(w, c); if (c.id !== w.user) c.ticket = usual(c) }
   const q = qualify(w, fin); newSeasonComps(w, q); carryBuild(w); pool(w); foeSummer(w); w.summer = 1; achieve(w); if (!w.over) fixXI(w)
-  bizNew(w); const lk = outlook(w, u)
+  yearLetter(w); bizNew(w); const lk = outlook(w, u)
   mail(w, 'board', `Targets for ${seasonName(w.yr)}`, `Finish around ${u.aim}${ord(u.aim)}. There is ${eur(u.cash)} in the bank. With the squad as it is, the season would end with about ${eur(lk.end + lk.prize)}.${q.cc.includes(u.id) ? ' We are in the World Champions Cup.' : q.sh.includes(u.id) ? ' We are in the Continental Shield.' : ''}`, { from: 'Chairman' })
   void r; void windowOpen; void callups
 }

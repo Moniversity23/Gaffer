@@ -1,3 +1,4 @@
+import type { Move } from './shapes'
 import type { RngState } from '../core/rng'
 import type { Ball } from './ball'
 
@@ -22,6 +23,8 @@ export interface Tactics {
   corners: number // 0 near post, 1 mixed, 2 far post
   freekicks: number // 0 cross, 1 mixed, 2 shoot
   timewaste: number // 0/1
+  /** what you asked single men to do, by shape and place. Never changed in place: a new order makes a new object */
+  moves?: Record<string, Record<number, Move>>
 }
 export const DEFAULT_TACTICS: Tactics = { formation: '4-3-3', mentality: 0, press: 1, tempo: 1, line: 1, width: 1, passing: 1, focus: 0, counter: 0, tackling: 1, corners: 1, freekicks: 1, timewaste: 0 }
 

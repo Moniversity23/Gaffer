@@ -1,7 +1,7 @@
 import { clamp } from '../core/math'
 import { chance, rnd } from '../core/rng'
 import type { Match } from './match'
-import { familiarity, FORMATIONS } from './tactics'
+import { baseOf, familiarity, farUp, FORMATIONS, keyOf, layout, letterOf, settle, type Letter } from './tactics'
 
 /**
  * The opposing manager. It only ever reads what a person in the dugout could see — score, clock, shape, tired legs —
@@ -30,7 +30,7 @@ export function coachThink(m: Match, team: 0 | 1) {
   t.tempo = min > 75 && diff < 0 ? 2 : base.tempo
   if (lvl >= 2) { // react to the shape of the game
     const wide = O.tac.focus > 0 || O.tac.width === 2
-    if (lvl >= 3 && wide && T.tac.formation === '3-4-3' && diff >= 0) t.formation = '4-4-1-1'
+    if (lvl >= 3 && wide && baseOf(T.tac.formation) === '3-4-3' && diff >= 0) t.formation = '4-4-1-1'
     t.width = O.tac.focus < 0 || O.tac.width === 0 ? Math.min(base.width, 1) : base.width
     // they press high: go over them. they sit deep: move it quicker and wider.
     if (O.tac.press === 2 && T.st.pas > 40 && T.st.pasC / T.st.pas < 0.76) t.passing = 2
@@ -46,10 +46,12 @@ export function coachThink(m: Match, team: 0 | 1) {
     if (lvl >= 4 && O.tac.line === 2 && legs > 0.5) t.line = Math.min(base.line, 1)
   }
   if (lvl >= 4 && min > 55 && diff < 0 && chance(s.rng, 0.35)) {
-    const alt = ['4-2-3-1', '4-3-3', '3-4-3', '4-3-1-2'].find(f => f !== T.tac.formation && fits(m, team, f))
-    if (alt && t.formation === base.formation) t.formation = alt
+    const now = baseOf(T.tac.formation), alt = ['4-2-3-1', '4-3-3', '3-4-3', '4-2-4', '4-3-1-2'].find(f => f !== now && fits(m, team, f))
+    if (alt && now === baseOf(base.formation)) t.formation = keyOf(alt, letterOf(t.formation))
   }
   if (lvl >= 4 && min > 84 && diff === 1 && fits(m, team, '5-4-1')) t.formation = '5-4-1'
+  // the same shape has a braver and a safer version: forward when he must score, back when he has something to keep
+  if (lvl >= 2) t.formation = keyOf(baseOf(t.formation), (min > 64 && diff < 0 ? 'B' : (min > 76 && diff > 0) || (down && diff >= 0) ? 'D' : letterOf(base.formation)) as Letter)
   const changed = t.mentality !== T.tac.mentality || t.formation !== T.tac.formation || t.press !== T.tac.press
   m.setTactics(team, t)
   if (changed) m.emit('tactic', team, -1, -1, t.mentality)
@@ -60,15 +62,19 @@ function rest(m: Match, team: 0 | 1, diff: number, min: number) {
   const s = m.s, T = s.tm[team]
   if (min > 54 && T.subs < 5) {
     const left = 5 - T.subs, eager = min > 85 ? 2 : min > 72 ? 2 : 1
-    const list = s.p.filter(p => p.team === team && p.on && p.slot > 0 && !s.subQ.some(q => q.out === p.i)).map(p => ({ p, w: (0.72 - p.en) * 2.2 + (p.yel ? 0.12 : 0) + (diff < 0 && FORMATIONS[T.tac.formation][p.slot].x < 0.35 && min > 70 ? 0.15 : 0) - (p.st.g ? 0.2 : 0) })).sort((a, b) => b.w - a.w)
+    const list = s.p.filter(p => p.team === team && p.on && p.slot > 0 && !s.subQ.some(q => q.out === p.i)).map(p => ({ p, w: (0.72 - p.en) * 2.2 + (p.yel ? 0.12 : 0) + (diff < 0 && farUp(layout(T.tac)[p.slot]) < 0.35 && min > 70 ? 0.15 : 0) - (p.st.g ? 0.2 : 0) })).sort((a, b) => b.w - a.w)
     let n = 0
     for (const { p, w } of list) { if (n >= Math.min(left, eager)) break; if (w + rnd(s.rng) * 0.25 < 0.3) break; const r = bestSub(m, team, p.slot); if (r < 0) continue; if (!m.requestSub(team, p.i, r)) n++ }
   }
 }
 const avgEnergy = (m: Match, t: number) => { const a = m.s.p.filter(p => p.team === t && p.on && p.slot); return a.reduce((x, p) => x + p.en, 0) / Math.max(1, a.length) }
-function fits(m: Match, team: 0 | 1, f: string) { const T = m.set.teams[team]; let v = 0; for (const p of m.s.p) if (p.team === team) v += familiarity(T.players[p.ref].pos, FORMATIONS[f][p.slot].pos); return v > 9.6 }
+/** can these eleven play that shape, once everybody has moved to the place nearest to his own? */
+export function fits(m: Match, team: 0 | 1, f: string) {
+  const M = m.s.p.filter(p => p.team === team), by = new Map(M.map(p => [p.slot, m.info(p).pos])), F = FORMATIONS[f], at = settle(layout(m.s.tm[team].tac), F, (i, pos) => { const b = by.get(i); return b ? familiarity(b, pos) : 1 })
+  let v = 0; for (const p of M) v += familiarity(m.info(p).pos, F[at[p.slot]].pos); return v > 9.6
+}
 export function bestSub(m: Match, team: 0 | 1, slot: number): number {
-  const T = m.s.tm[team], P = m.set.teams[team].players, pos = FORMATIONS[T.tac.formation][slot].pos
+  const T = m.s.tm[team], P = m.set.teams[team].players, pos = layout(T.tac)[slot].pos
   let b = -1, bv = 0
   for (let k = 11; k < P.length; k++) {
     if (T.used.includes(k) || m.s.subQ.some(q => q.team === team && q.inn === k)) continue

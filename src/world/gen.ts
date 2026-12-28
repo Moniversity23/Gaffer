@@ -3,7 +3,7 @@ import clubs from '../data/clubs.json'
 import { clamp, lerp } from '../core/math'
 import { chance, gauss, hash, int, makeRng, pick, range, rnd, shuffle, weighted, type RngState } from '../core/rng'
 import { DEFAULT_TACTICS, type Pos, type Tactics } from '../engine/types'
-import { FORMATION_NAMES } from '../engine/tactics'
+import { BASES, keyOf, suits } from '../engine/tactics'
 import { at, fairWage, makeAttrs, rate, value } from './ratings'
 import { usual } from './season'
 import { type Club, NATS, type Nat, newSeason, PASS, type Player, SQUAD, type Staff, type World } from './types'
@@ -50,12 +50,14 @@ export const lum = (h: string) => { const n = parseInt(h.slice(1), 16); return (
 export const dist = (a: string, b: string) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); return Math.hypot((x >> 16) - (y >> 16), ((x >> 8) & 255) - ((y >> 8) & 255), (x & 255) - (y & 255)) }
 export const clash = (a: Club, b: Club) => dist(a.kit.a, b.kit.a) < 130
 export function makeManager(r: RngState, nat: Nat, rep: number, yr: number) { const g = weighted(r, NATS[nat].grps, x => x[1])[0]; return { name: fullName(r, g), lvl: clamp(Math.round(1 + (rep / 100) * 4.6 + gauss(r) * 0.5), 1, 5), rep: clamp(rep + gauss(r) * 6, 5, 99), since: yr, seed: hash(r.s, 3), grp: g } }
+/** the shapes everybody knows turn up most, but you meet them all */
+const SEEN = [...BASES, ...['4-3-3', '4-2-3-1', '4-4-2'].flatMap(f => [f, f, f]), '4-1-4-1', '4-3-1-2', '4-4-1-1', '3-5-2', '3-4-3', '5-3-2', '5-4-1', '3-4-2-1']
 export function styleTactics(r: RngState, lvl: number): Tactics {
-  const t: Tactics = { ...DEFAULT_TACTICS, formation: pick(r, FORMATION_NAMES) }
+  const t: Tactics = { ...DEFAULT_TACTICS, formation: pick(r, SEEN) }
   const s = int(r, 0, 5)
   if (s === 0) Object.assign(t, { passing: 0, press: 2, line: 2, tempo: 1, mentality: 1 }); else if (s === 1) Object.assign(t, { counter: 1, line: 0, passing: 2, tempo: 2 }); else if (s === 2) Object.assign(t, { focus: 1, width: 2 }); else if (s === 3) Object.assign(t, { press: 2, tempo: 2 }); else if (s === 4) Object.assign(t, { line: 0, press: 0, mentality: -1 })
   if (lvl <= 2 && t.press === 2) t.press = 1
-  t.corners = int(r, 0, 2); t.freekicks = int(r, 0, 2); return t
+  t.formation = keyOf(t.formation, suits(t)); t.corners = int(r, 0, 2); t.freekicks = int(r, 0, 2); return t
 }
 export const code = (n: string) => { const w = n.normalize('NFD').replace(/[^A-Za-z ]/g, '').toUpperCase().split(' ').filter(x => !['DE', 'DO', 'DU', 'LA', 'DI'].includes(x)); return (w.length > 1 ? w[0].slice(0, 2) + w[w.length - 1][0] : w[0].slice(0, 3)).padEnd(3, 'X') }
 export function makeStaff(r: RngState, id: number, kind: Staff['kind'], skill: number, nat: Nat, yr: number): Staff { const g = weighted(r, NATS[nat].grps, x => x[1])[0], s = clamp(Math.round(skill + gauss(r) * 9), 20, 96); return { id, name: fullName(r, g), kind, skill: s, pot: clamp(Math.round(s + gauss(r) * 10), 15, 97), wage: Math.round((500 * Math.exp((s - 40) * 0.052)) / 50) * 50, until: yr + int(r, 1, 3), nat: PASS[g][0][0], job: null } }

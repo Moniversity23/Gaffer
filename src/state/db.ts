@@ -1,10 +1,11 @@
 import type { MatchSetup, MatchState, MEvent } from '../engine/types'
+import { healAges } from '../world/age'
 import { startBiz } from '../world/biz'
 import { flows } from '../world/books'
 import { makeStaff } from '../world/gen'
 import { healBuild } from '../world/life'
 import { mail } from '../world/mail'
-import { eur } from '../world/market'
+import { eur, newShapes } from '../world/market'
 import { rosters, usual } from '../world/season'
 import type { Club, World } from '../world/types'
 
@@ -69,7 +70,7 @@ function oneBalance(w: World & { C: (Club & { budget?: number; wageCap?: number;
 }
 /** each step takes a save from version n to n+1, so any old career can be opened */
 const STEPS: Record<number, (w: any) => void> = { 0: w => { w.sold ??= []; w.tseen ??= {}; w.rel ??= {}; w.past ??= [] }, 1: oneBalance }
-export function migrate(w: any): World { let v = w.v ?? 0; if (v > VERSION) throw new Error('This career was saved by a newer version of the game. Update first.'); const P: any[] = []; for (const p of w.P) if (p) P[p.id] = p; w.P = P; while (v < VERSION) { STEPS[v]?.(w); v++ } w.v = VERSION; healBuild(w); once(w); return w as World }
+export function migrate(w: any): World { let v = w.v ?? 0; if (v > VERSION) throw new Error('This career was saved by a newer version of the game. Update first.'); const P: any[] = []; for (const p of w.P) if (p) P[p.id] = p; w.P = P; while (v < VERSION) { STEPS[v]?.(w); v++ } w.v = VERSION; healBuild(w); healAges(w); newShapes(w); once(w); return w as World }
 /** a cup final you played yourself used to be written down twice: keep one of each */
 function once(w: World) { const one = <T extends { yr: number; c: string; club?: number }>(L: T[]) => L.filter((x, i) => L.findIndex(y => y.yr === x.yr && y.c === x.c && y.club === x.club) === i); w.me.tro = one(w.me.tro); for (const c of w.C) c.hon = one(c.hon); for (const x of w.me.career) x.tr = [...new Set(x.tr)] }
 export async function exportJson(w: World): Promise<Blob> { const s = JSON.stringify({ gaffer: 1, w: { ...w, P: w.P.filter(Boolean) } }); if (typeof CompressionStream === 'undefined') return new Blob([s], { type: 'application/json' }); return new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).blob() }

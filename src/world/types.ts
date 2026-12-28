@@ -6,7 +6,7 @@ export type Nat = 'ENG' | 'ESP' | 'ITA' | 'GER' | 'FRA' | 'POR' | 'BRA' | 'NGA'
 export interface SeasonLine { yr: number; club: number; ap: number; g: number; as: number; av: number; ovr: number }
 export interface PSeason { ap: number; g: number; as: number; yc: number; rc: number; cs: number; rt: number; mom: number; min: number }
 export interface Player {
-  id: number; f: string; l: string; grp: string; li: number; nat: string; age: number; bd: number // birthday, day of season 0..363
+  id: number; f: string; l: string; grp: string; li: number; nat: string; age: number; bd: number // birthday, day of season 0..363. It no longer decides when he gets older: see age.ts
   pos: Pos; alt: Pos[]; foot: 0 | 1; h: number; w: number
   a: number[]; ovr: number; pot: number
   val: number; wage: number; until: number; clause: number
@@ -96,6 +96,8 @@ export interface World {
   help?: Partial<Record<'team' | 'train' | 'renew' | 'deals' | 'mail', 1>> // jobs you handed to your assistant
   habit?: Tactics[]; once?: { was: Partial<Tactics>; now: Partial<Tactics> } // how you set up in your last games, and a plan meant for one match only
   dd?: Dead | null; foe?: Foe | null; foes?: { name: string; h: [number, number, number]; yr: number; how: string }[] // a transfer window's last day, your enemy, and the old ones
+  shapes?: 1 // the other coaches know the versions of a shape
+  ages?: 1 // everybody gets older on the first day of a season, and missed birthdays have been made up
   gala?: Gala; room?: Room | null; spoke?: number; rev?: Review // the award race, an open press conference, the last match you spoke about, last season on one page
 }
 export const NATS: Record<Nat, { name: string; flag: string; grps: [string, number][]; lv: [number, number]; tv: number; l1: string; l2: string; cup: string }> = {

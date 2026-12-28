@@ -2,7 +2,7 @@ import { vex } from './foe'
 import { clamp } from '../core/math'
 import { chance, gauss, int, pick, range, rnd, shuffle } from '../core/rng'
 import type { Pos } from '../engine/types'
-import { FORMATION_NAMES, FORMATIONS } from '../engine/tactics'
+import { BASES, FORMATIONS, keyOf, letterOf, suits } from '../engine/tactics'
 import { stir } from './biz'
 import { bill, level, purse, wageRoom } from './books'
 import { fairWage, value } from './ratings'
@@ -144,7 +144,12 @@ export function plans(w: World, R = rosters(w)) {
 /** good coaches pick the shape that suits the men they have */
 export function shape(w: World, c: Club, S: Player[]) {
   if (c.mgr.lvl < 3 || c.id === w.user) return; const by = new Map(S.map(p => [p.id, p])), f = (n: string) => pickXI(S, n).xi.reduce((s, id, i) => s + (by.has(id) ? eff(by.get(id)!, FORMATIONS[n][i].pos) : 40), 0), now = f(c.tac.formation)
-  let b = c.tac.formation, v = now + 8; for (const n of FORMATION_NAMES) { const x = f(n); if (x > v) { v = x; b = n } } if (b !== c.tac.formation) c.tac = { ...c.tac, formation: b }
+  let b = c.tac.formation, v = now + 8; for (const m of BASES) { const n = keyOf(m, letterOf(b)), x = f(n); if (x > v) { v = x; b = n } } if (b !== c.tac.formation) c.tac = { ...c.tac, formation: b }
+}
+/** careers from before a shape had versions: every other coach picks the one that goes with his ideas and his men, once */
+export function newShapes(w: World) {
+  if (w.shapes) return; w.shapes = 1; const R = rosters(w)
+  for (const c of w.C) if (c.id !== w.user) { c.tac = { ...c.tac, formation: keyOf(c.tac.formation, suits(c.tac)) }; shape(w, c, R[c.id]) }
 }
 /** one club looks for the man it needs most and signs him if it can. Every club respects its own books. */
 export function shopping(w: World, c: Club, R: Player[][], open: boolean, bar = 0.8): Deal | null {
