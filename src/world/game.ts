@@ -91,7 +91,7 @@ function daily(w: World) {
   })
   if (w.day % 7 === 0) { weekly(w); if (w.day % 28 === 0) for (const c of w.C) c.str = clubStr(w, c) }
   if (deadlineDay(w.day)) openDay(w); else aiMarket(w)
-  if (w.day === 64 || w.day === 183) mail(w, 'transfer', 'The transfer window has closed', `${w.dd?.end && morning(w) ? morning(w) + ' ' : ''}Free agents can still sign. The next window opens in ${w.day === 64 ? 'January' : 'the summer'}.`, {})
+  if (w.day === 64 || w.day === 183) mail(w, 'transfer', 'The transfer window has closed', `${w.dd?.end && morning(w) ? morning(w) + ' ' : ''}Free agents can still sign. The next window opens ${w.day === 64 ? `on ${dateStr(147, w.yr)}` : 'in the summer'}.`, {})
   if (w.day % 7 === 2 && intlWeek(Math.floor(w.day / 7))) { const m = intlBreak(w); if (m.length) mail(w, 'intl', 'International break', `${m.length} of your players were called up: ${m.slice(0, 6).map(p => `${p.l} (${COUNTRY[p.nat][0]})`).join(', ')}${m.length > 6 ? ' and others' : ''}.`, {}) }
   if (w.day === 238) intake(w)
   lapse(w)

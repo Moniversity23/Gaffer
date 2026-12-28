@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DT, Match } from '../src/engine/match'
 import { mkTeam } from '../tools/fixture'
-import { ATTRS } from '../src/engine/types'
+import { ATTRS, DEFAULT_TACTICS } from '../src/engine/types'
+import { FORMATIONS, lineTarget, shape } from '../src/engine/tactics'
 
 const mk = (seed: number, a = 74, b = 74, extraTime = false) => new Match({ seed, teams: [mkTeam(a, seed), mkTeam(b, seed + 50)], wet: 0, extraTime, neutral: true })
 const sig = (m: Match) => JSON.stringify([m.s.ball, m.s.p.map(p => [p.x, p.z, p.en]), m.s.tm.map(t => [t.score, t.st])])
@@ -39,4 +40,12 @@ describe('match engine', () => {
   it('a sprinter really is faster than a plodder', () => { const m = mk(61); for (const k of ATTRS) m.set.teams[0].players[9].a[k] = 60; m.set.teams[0].players[9].a.pac = 97; m.set.teams[0].players[8].a.pac = 35; m.bindAll(); expect(m.top(9) - m.top(8)).toBeGreaterThan(1) })
   it('settles a level cup tie with extra time or penalties', () => { let done = 0; for (let i = 0; i < 10 && done < 1; i++) { const m = mk(700 + i, 70, 70, true).runAll(); if (m.ev.some(e => e.k === 'etbreak')) { done++; if (m.s.tm[0].score === m.s.tm[1].score) { expect(m.s.so).not.toBeNull(); expect(m.s.so!.g[0]).not.toBe(m.s.so!.g[1]) } } } expect(done).toBe(1) })
   it('runs much faster than real time', () => { const m = mk(81), t = performance.now(); for (let i = 0; i < 60 * 300; i++) m.step(); expect((300 * 1000) / (performance.now() - t)).toBeGreaterThan(60); expect(DT).toBeCloseTo(1 / 60) })
+})
+
+describe('a side that sits deep', () => {
+  it('stands close to the ball and close together, instead of handing over the pitch', () => {
+    const deep = { ...DEFAULT_TACTICS, line: 0 }, usual = DEFAULT_TACTICS, len = (t: typeof deep) => { const a: [number, number] = [0, 0], b: [number, number] = [0, 0]; shape(FORMATIONS['4-3-3'][2], t, -20, 0, 0, -36, a); shape(FORMATIONS['4-3-3'][9], t, -20, 0, 0, -36, b); return b[0] - a[0] }
+    for (const bx of [-25, -15, -5]) expect(bx - lineTarget(deep, bx, 0)).toBeLessThan(17)
+    expect(len(deep)).toBeLessThan(len(usual)); expect(len({ ...deep, counter: 1 })).toBeLessThan(len(usual)); expect(lineTarget(deep, 20, 0)).toBeLessThan(lineTarget(usual, 20, 0))
+  })
 })

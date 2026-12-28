@@ -40,7 +40,7 @@ describe('the cup after a shoot-out', () => {
 })
 describe('a hurt man never holds the game up', () => {
   it('in a whole cup tie that goes to penalties with no changes left', () => {
-    const m = new Match({ seed: 1067, teams: [mkTeam(75, 28, {}, 3), mkTeam(75, 91, {}, 3)] as any, wet: 0.1, extraTime: true }); let n = 0
+    const m = new Match({ seed: 1638, teams: [mkTeam(75, 28, {}, 3), mkTeam(75, 91, {}, 3)] as any, wet: 0.1, extraTime: true }); let n = 0
     while (m.s.phase !== 'end' && n++ < 700000) { if (m.s.phase === 'break') m.resume(); m.step() }
     expect(m.s.phase).toBe('end'); expect(m.s.so).not.toBeNull(); expect(m.s.p.some(p => p.on && p.inj)).toBe(true)
   })

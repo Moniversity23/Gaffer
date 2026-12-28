@@ -89,7 +89,7 @@ export const poster = (w: World, own = false): Player | null => squad(w, w.user)
 /** why it cannot start today, or nothing */
 export function campBar(w: World, k: string): string {
   const c = w.C[w.user], b = c.biz!; if (b.camps.some(x => x.k === k)) return 'Running now'; if (b.camps.length >= 2) return 'Two at a time is the most your people can run'
-  if (k === 'tour' && w.day >= 35) return 'Only before the season gets going'; if (k === 'launch' && w.day >= 98 && !(w.day > 147 && w.day < 190)) return 'Only in the first weeks of the season, or in January'
+  if (k === 'tour' && w.day >= 35) return 'Only before the season gets going'; if (k === 'launch' && w.day >= 98 && !(w.day > 147 && w.day < 190)) return 'Only in the first weeks of the season, or while the winter window is open'
   if (k === 'derby') { const f = derbyDay(w); if (!f) return 'You have played them for this season'; if (f.day - w.day > 24) return `The derby is ${Math.round((f.day - w.day) / 7)} weeks away` }
   if (k === 'heroes' && !poster(w, true)) return 'There is no home-grown player in the first team yet'; if (k === 'family' && !w.fx.some(f => !f.done && f.h === w.user && f.day - w.day <= 14)) return 'No home match in the next two weeks'; return ''
 }
