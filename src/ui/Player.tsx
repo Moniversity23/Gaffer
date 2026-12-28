@@ -78,7 +78,7 @@ function Why({ p }: { p: P }) {
   if (low && p.ac) t.push(`Clubs want to see him in senior games before they pay the full price. He has played ${n} of 25.`)
   else if (low && b) t.push(b.paid < b.v * 0.3 ? `Everybody knows he cost you ${b.paid ? `only ${eur(b.paid)}` : 'nothing'}, so nobody pays the full price yet. It climbs as he plays for you: ${Math.min(n, 40)} of 40 games.` : `He came for less than he is worth, so the offers climb as he plays for you: ${Math.min(n, 40)} of 40 games.`)
   if (b && p.ovr - b.ovr >= 2) t.push(`He was rated ${b.ovr} when he came and is ${p.ovr} now.`)
-  if (o) t.push(`${o === 'ours' ? 'You raised him' : 'You made him the player he is'}, so he asks for ${eur(Math.max(p.wage, wantWage(p, w.C[w.user])))} a week. A stranger as good would want ${eur(f * 1.05)}.`)
+  if (o) { const ask = Math.max(p.wage, wantWage(p, w.C[w.user])); t.push(ask < f * 1.05 ? `${o === 'ours' ? 'You raised him' : 'You made him the player he is'}, so he asks for ${eur(ask)} a week. A stranger as good would want ${eur(f * 1.05)}.` : `He earns more than most men as good as he is, so he would ask for only a small raise: ${eur(ask)} a week.`) }
   return t.length ? <p className="mu sm" style={{ margin: '11px 0 0' }}>{t.join(' ')}</p> : null
 }
 function Terms({ p, fee, sellOn, renew }: { p: P; fee: number; sellOn: number; renew?: boolean }) {

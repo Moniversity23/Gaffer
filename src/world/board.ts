@@ -73,7 +73,7 @@ export const PLANS: Plan[] = [
   { k: 'press', n: 'Press high', t: 'Win it back near their goal. It costs energy.', x: { mentality: 1, press: 2, tempo: 2, line: 2, passing: 1, width: 1, focus: 0, counter: 0, timewaste: 0 } },
   { k: 'keep', n: 'Keep the ball', t: 'Short and patient, until a gap opens.', x: { mentality: 0, press: 1, tempo: 0, line: 1, passing: 0, width: 2, focus: 0, counter: 0, timewaste: 0 } },
   { k: 'wing', n: 'Down the wings', t: 'Wide, quick, and plenty of crosses.', x: { mentality: 1, press: 1, tempo: 2, line: 1, passing: 1, width: 2, focus: 1, counter: 0, timewaste: 0 } },
-  { k: 'break', n: 'Counter-attack', t: 'Sit back, then run at them. Good against better teams.', x: { mentality: -1, press: 1, tempo: 2, line: 0, passing: 2, width: 1, focus: 0, counter: 1, timewaste: 0 } },
+  { k: 'break', n: 'Counter-attack', t: 'Sit back, then run at them. Good against better teams.', x: { mentality: 0, press: 0, tempo: 2, line: 0, passing: 2, width: 1, focus: 0, counter: 1, timewaste: 0 } },
   { k: 'hold', n: 'Hold the lead', t: 'Close everything and let the clock run.', x: { mentality: -1, press: 0, tempo: 0, line: 0, passing: 0, width: 0, focus: 0, counter: 1, timewaste: 1 } },
 ]
 /** the plan these settings add up to, if you have not changed one since */

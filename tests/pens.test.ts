@@ -40,7 +40,7 @@ describe('the cup after a shoot-out', () => {
 })
 describe('a hurt man never holds the game up', () => {
   it('in a whole cup tie that goes to penalties with no changes left', () => {
-    const m = new Match({ seed: 14, teams: [mkTeam(75, 28, {}, 3), mkTeam(75, 91, {}, 3)] as any, wet: 0.1, extraTime: true }); let n = 0, late = false
+    const m = new Match({ seed: 57, teams: [mkTeam(75, 28, {}, 3), mkTeam(75, 91, {}, 3)] as any, wet: 0.1, extraTime: true }); let n = 0, late = false
     // extra time starts with every change used, and a forward of each side gets hurt and stays on
     while (m.s.phase !== 'end' && n++ < 700000) { if (m.s.phase === 'break') m.resume(); m.step(); if (!late && m.s.half === 3) { late = true; for (const t of m.s.tm) t.subs = 5; for (const i of [9, 16]) m.injure(m.s.p[i]) } }
     expect(m.s.phase).toBe('end'); expect(m.s.so).not.toBeNull(); expect(m.s.p.some(p => p.on && p.inj)).toBe(true)

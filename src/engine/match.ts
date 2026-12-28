@@ -336,7 +336,7 @@ export class Match {
           let pc = sig((to - tm - K.thruM) / 0.24) * (lofted ? 0.42 + 0.35 * a.pas : 0.62 + 0.33 * a.pas) * (0.55 + 0.45 * visN)
           if (!lofted) pc *= clamp(0.35 + this.lane(p, x, z, 15, k) * 1.6, 0.1, 1)
           let u = pc * value(Xt, Zt) * K.thruK - (1 - pc) * lossAt(Xt, Zt) * 0.8
-          u += 0.003 * t.counter + 0.0015 * t.mentality + nz() * (1.3 - 0.6 * a.vis)
+          u += (0.003 + 0.012 * smooth(8, 2, s.build)) * t.counter + 0.0015 * t.mentality + nz() * (1.3 - 0.6 * a.vis)
           if (u > best) { best = u; kind = lofted ? 'over' : 'through'; bi = k; bx = x; bz = z; bl = pc }
         }
       }
@@ -939,6 +939,7 @@ export class Match {
     const line = Math.max(T.offLine, bx, 0)
     const slots = layout(t)
     const calm = own ? this.pressure(own.i) < 0.8 : false
+    const brk = t.counter * smooth(8, 2, s.build) // the seconds after winning the ball, when they are still spread out
     for (let k = team * 11 + 1, e = team * 11 + 11; k < e; k++) {
       const p = s.p[k]; if (!p.on || k === skip || p.act === 'fall' || p.inj === 2) continue
       if ((k + (s.tick / 6 | 0)) % 2) { if (p.run <= 0) continue }
@@ -957,12 +958,12 @@ export class Match {
       const up = farUp(sl), out = farOut(sl), told = sl.mv ? sl.mv[4] : 0 // where his orders take him, and whether he is told to run or to stay
       const fwd = up > 0.65 || (up > 0.4 && t.mentality > 0)
       const wide = Math.abs(out) > 0.6
-      if (own && T.att > 0.55 && (calm || bx > 25)) {
+      if (own && T.att > 0.55 - 0.3 * brk && (calm || bx > 25 || brk > 0.5)) {
         const sup = hyp(own.x - p.x, own.z - p.z)
         let rate = fwd ? 0.022 + 0.03 * a.ant + 0.012 * a.pac : up > 0.35 || told > 0 ? 0.008 + 0.012 * a.wor : 0
         if ((sl.pos === 'LB' || sl.pos === 'RB' || sl.pos === 'LM' || sl.pos === 'RM') && wide && Math.sign(bz) === Math.sign(out) && bx > X - 4 && bx < 38) rate = 0.03 * (1 + 0.25 * t.mentality + 0.4 * Math.max(0, t.focus)) * a.sta * 1.6
-        rate *= K.runs * (told > 0 ? 1.8 : told < 0 ? 0.15 : 1) * (1 + 0.1 * t.mentality + 0.5 * t.counter * smooth(4, 0, s.build))
-        if (sup < 45 && X > line - 16 && p.en > 0.3 && chance(s.rng, rate)) {
+        rate *= K.runs * (told > 0 ? 1.8 : told < 0 ? 0.15 : 1) * (1 + 0.1 * t.mentality + 1.6 * brk)
+        if (sup < 45 && X > line - 16 - 10 * brk && p.en > 0.3 && chance(s.rng, rate)) {
           p.run = range(s.rng, 1.6, 2.9)
           p.rx = line > 31 ? range(s.rng, 42, 48.5) : Math.min(47, line + 12 + rnd(s.rng) * 6)
           p.rz = wide && !fwd ? Math.sign(out) * 29 : wide && chance(s.rng, 0.45) ? Math.sign(out) * 24 : clamp(Z * 0.6 + range(s.rng, -7, 7), -20, 20)
