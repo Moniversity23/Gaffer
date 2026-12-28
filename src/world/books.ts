@@ -63,8 +63,10 @@ export function outlook(w: World, c: Club, S: Player[] = squad(w, c.id)): Look {
   const week = inc.reduce((s, x) => s + x[1], 0) - out.reduce((s, x) => s + x[1], 0), end = c.cash + week * left + home, per = week + home / Math.max(1, left)
   return { week, home, left, prize: prizeAt(c, Math.min(16, c.aim + 2)), end, safe: Math.max(0, Math.min(c.cash, end)), dry: per < 0 && c.cash > 0 ? Math.min(99, Math.floor(c.cash / -per)) : 0, inc, out }
 }
-/** an ordinary week's income before anything is paid, home games included: banks and advertisers go by it */
-export function turnover(w: World, c: Club, S?: Player[]) { const L = flows(w, c, S); return L['Television'] + L['Sponsors'] + L['Shirts and shop'] + (Math.max(0, gateGuess(w, c)) * HOMES) / WEEKS + prizeAt(c, c.aim || 8) / WEEKS }
+/** an ordinary week's income before anything is paid, home games and season tickets included: banks go by it */
+export function turnover(w: World, c: Club, S?: Player[]) { const L = flows(w, c, S), g = c.biz?.pass ? { ...c, biz: { ...c.biz, pass: undefined } } : c; return L['Television'] + L['Sponsors'] + L['Shirts and shop'] + (Math.max(0, gateGuess(w, g)) * HOMES) / WEEKS + prizeAt(c, c.aim || 8) / WEEKS }
+/** the size of a club in the eyes of advertisers and builders. It is the same the day before and the day after you sign a sponsor or start a campaign. */
+export const size = (w: World, c: Club, S?: Player[]) => turnover(w, { ...c, biz: undefined }, S)
 
 // ───────── how the other clubs look after their money ─────────
 /** what a whole season leaves for wages, by the week */

@@ -11,7 +11,7 @@ import { career, until, win } from '../tools/season'
 
 // the pages that came with the one balance, the assistant, deadline day and the rival coach, drawn as text at the moments that matter
 const G = globalThis as any; for (const [k, v] of Object.entries({ matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} })) G[k] ??= v
-const show = (C: FC<any>, p: any = {}) => { const t = renderToString(h(C, p)).replace(/<(style|svg)[^]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' '); expect(t).not.toMatch(/undefined|NaN|\[object|null|Infinity/); return t }
+const show = (C: FC<any>, p: any = {}) => { const t = renderToString(h(C, p)).replace(/<(style|svg)[^]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' '); expect(t).not.toMatch(/undefined|NaN|\[object|null|Infinity|\d\.\d{4}/); return t }
 let P: any
 beforeAll(async () => { P = { ...(await import('../src/ui/Club')), ...(await import('../src/ui/Home')), ...(await import('../src/ui/Match')), ...(await import('../src/ui/Player')), ...(await import('../src/ui/Squad')), ...(await import('../src/ui/Market')), ...(await import('../src/ui/Dead')), ...(await import('../src/ui/Foe')), ...(await import('../src/ui/Shell')) } })
 const tabs = { squad: ['tac', 'list', 'train', 'acad'], market: ['find', 'short', 'scout', 'done'], club: ['car', 'fin', 'biz', 'fac', 'staff', 'info'] } as const

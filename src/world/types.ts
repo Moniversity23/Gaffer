@@ -21,7 +21,8 @@ export interface Player {
   trait: number[]; log: number[] // overall at each season's end and month
 }
 /** the day you signed him: what he was worth then, what he cost you, how good and how old he was */
-export interface Buy { v: number; paid: number; yr: number; ovr: number; age: number }
+/** `ap`: the games he had already played for others that season, so they do not count as yours */
+export interface Buy { v: number; paid: number; yr: number; ovr: number; age: number; ap?: number }
 export type Slot = 'shirt' | 'kit' | 'ground'
 /** a sponsor's contract. `wk` comes every week; `x` is paid per win, or once for finishing `t` or higher. */
 export interface Deal { s: Slot; n: string; k: 'steady' | 'wins' | 'finish' | 'fans'; wk: number; x: number; t: number; yrs: number; until: number }

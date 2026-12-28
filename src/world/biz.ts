@@ -1,6 +1,6 @@
 import { clamp } from '../core/math'
 import { chance, hash, int, makeRng, pick, range, type RngState, shuffle } from '../core/rng'
-import { flows, shirtWeek, sponsorWeek, turnover, WEEKS } from './books'
+import { dealWeek, flows, shirtWeek, size, sponsorWeek, WEEKS } from './books'
 import { mail } from './mail'
 import { eur, nice, nm } from './market'
 import { money, squad, usual } from './season'
@@ -32,8 +32,8 @@ export function makeOffers(w: World, c: Club, s: Slot, r: RngState = w.rng): Dea
     return { s, n, k, wk: tidy(b * wk * q), x: x ? tidy(x * q) : 0, t: k === 'finish' ? t : 0, yrs, until: w.yr + yrs - left }
   })
 }
-/** what a deal brings in over a season, if the season goes the way the board expects */
-export const expect = (c: Club, d: Deal) => d.wk * WEEKS * (d.k === 'fans' ? 0.45 + c.fans / 110 : 1) + (d.k === 'wins' ? d.x * 30 * winRate(c.aim) : d.k === 'finish' ? d.x * 0.5 : 0)
+/** what a deal brings in over a season, if the season goes the way the board expects and the crowd is somewhere between today's mood and an ordinary one */
+export const expect = (c: Club, d: Deal) => WEEKS * dealWeek({ ...c, fans: (c.fans + 60) / 2 }, d) + (d.k === 'wins' ? d.x * 30 * winRate(c.aim) : d.k === 'finish' ? d.x * 0.5 : 0)
 export const dealText = (d: Deal) => `${eur(d.wk)} a week${d.k === 'wins' ? `, plus ${eur(d.x)} for every league win` : d.k === 'finish' ? `, plus ${eur(d.x)} if you finish ${d.t === 1 ? 'first' : `in the top ${d.t}`}` : d.k === 'fans' ? ', more when the fans are happy' : ''}`
 const free = (c: Club, s: Slot) => !c.biz!.deals.some(d => d.s === s)
 /** put companies at the table for every empty place, and write about it */
@@ -59,7 +59,7 @@ const retitle = (w: World, c: Club, s: Slot) => { for (const m of w.msg) if (m.a
 
 // ───────── the shop ─────────
 export const SHOP = 5
-export const shopCost = (w: World, c: Club) => nice(shirtWeek(c, squad(w, c.id)) * 3 * (1 + (c.biz?.shop ?? 0) * 0.55) + 2000)
+export const shopCost = (w: World, c: Club) => nice(shirtWeek({ ...c, biz: undefined }, squad(w, c.id)) * 3.2 * (1 + (c.biz?.shop ?? 0) * 0.55) + 2000)
 export function openShop(w: World): string { const c = w.C[w.user], b = c.biz!, x = shopCost(w, c); if (b.shop >= SHOP) return 'It is as big as it gets.'; if (b.shopDay) return 'The builders are already in the shop.'; if (c.cash < x) return `That costs ${eur(x)}.`; money(w, c, 'Shirts and shop', -x); b.shopDay = abs(w) + 28; return '' }
 
 // ───────── season tickets ─────────
@@ -81,8 +81,8 @@ export const CAMPS: Record<string, Camp> = {
   derby: { name: 'Derby week', what: 'Posters, songs and a special shirt before you meet your rivals. Win, and the town is yours. Lose, and it hurts more.', best: 'In the three weeks before you play them.', cost: 0.2, days: 21 },
   heroes: { name: 'Our own boys', what: 'A campaign around the players who came through your academy. The fans love it and so do the sponsors.', best: 'When academy players play for the first team every week.', cost: 0.2, days: 35 },
 }
-export const campCost = (w: World, c: Club, k: string) => { const x = CAMPS[k].cost; return x ? nice(turnover(w, c) * x + 500) : 0 }
-export const tourPay = (w: World, c: Club) => nice(turnover(w, c) * 0.9 * (0.6 + 0.4 * (c.biz?.pull ?? 1)))
+export const campCost = (w: World, c: Club, k: string) => { const x = CAMPS[k].cost; return x ? nice(size(w, c) * x + 500) : 0 }
+export const tourPay = (w: World, c: Club) => nice(size(w, c) * 0.9 * (0.6 + 0.4 * (c.biz?.pull ?? 1)))
 export const derbyDay = (w: World) => w.fx.filter(f => !f.done && (f.h === w.user || f.a === w.user) && (f.h === w.C[w.user].rival || f.a === w.C[w.user].rival) && w.comps[f.c].k !== 'friendly').sort((a, b) => a.day - b.day)[0]
 /** the face for a campaign: the best known man in the squad, with a soft spot for your own */
 export const poster = (w: World, own = false): Player | null => squad(w, w.user).filter(p => p.sq !== 2 && !p.loan && (!own || p.ac || p.home === w.user)).sort((a, b) => b.ovr + (b.caps ? 2 : 0) + (b.ac ? 2 : 0) - a.ovr - (a.caps ? 2 : 0) - (a.ac ? 2 : 0))[0] ?? null
@@ -129,7 +129,7 @@ export function bizWeek(w: World) {
 /** a league win pays out where a sponsor promised it */
 export function winBonus(w: World) { const c = w.C[w.user]; let s = 0; for (const d of c.biz?.deals ?? []) if (d.k === 'wins') s += d.x; if (s) money(w, c, 'Sponsor bonuses', s); return s }
 /** youth that plays earns: the league pays clubs for every game they give to their own boys and to players under 21 */
-export const youthPay = (w: World, c: Club, S: Player[] = squad(w, c.id)) => { const n = S.reduce((s, p) => s + (p.loan ? 0 : ((p.ac || p.home === c.id ? 1 : 0) + (p.age <= 21 ? 0.6 : 0)) * (p.st.min / 90)), 0); return { n: Math.round(n), pay: nice(turnover(w, c, S) * Math.min(5, n * 0.011)) } }
+export const youthPay = (w: World, c: Club, S: Player[] = squad(w, c.id)) => { const n = S.reduce((s, p) => s + (p.loan ? 0 : ((p.ac || p.home === c.id ? 1 : 0) + (p.age <= 21 ? 0.6 : 0)) * (p.st.min / 90)), 0); return { n: Math.round(n), pay: nice(size(w, c, S) * Math.min(5, n * 0.011)) } }
 /** the end of a season: promises are paid, contracts that ran out are gone, and next season's tickets go on sale */
 export function bizSeason(w: World, pos: number) {
   const c = w.C[w.user], b = c?.biz; if (!b) return; for (const d of b.deals) if (d.k === 'finish') { if (pos <= d.t) { money(w, c, 'Sponsor bonuses', d.x); mail(w, 'sponsor', `${d.n} pay ${eur(d.x)}`, `You finished in the top ${d.t}, as they hoped, so the bonus is in the bank.`, { from: 'Commercial office' }) } }

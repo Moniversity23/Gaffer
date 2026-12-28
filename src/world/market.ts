@@ -6,7 +6,7 @@ import { FORMATION_NAMES, FORMATIONS } from '../engine/tactics'
 import { stir } from './biz'
 import { bill, level, purse, wageRoom } from './books'
 import { fairWage, value } from './ratings'
-import { eff, money, pickXI, rosters, windowOpen } from './season'
+import { eff, money, pickXI, rosters, canTrade } from './season'
 import { type Bid, type Club, type Player, type World } from './types'
 import { mail, news } from './mail'
 
@@ -21,7 +21,7 @@ export function askPrice(w: World, p: Player, buyer: Club, S?: Player[]): number
   if (p.club < 0) return 0
   const c = w.C[p.club], im = importance(w, p, S), left = p.until - w.yr
   let k = 0.92 + im * 0.85 + clamp((buyer.rep - c.rep) * 0.006, -0.1, 0.25) + (p.pot - p.ovr > 8 && p.age < 22 ? 0.35 : 0)
-  if (p.list === 1) k *= 0.68; if (p.want === 'leave') k *= 0.82; if (left <= 0) k *= 0.6; if (buyer.id === c.rival) k *= 1.4; if (c.cash < 0) k *= 0.85; if (!windowOpen(w.day)) k *= 1.2
+  if (p.list === 1) k *= 0.68; if (p.want === 'leave') k *= 0.82; if (left <= 0) k *= 0.6; if (buyer.id === c.rival) k *= 1.4; if (c.cash < 0) k *= 0.85; if (!canTrade(w)) k *= 1.2
   return nice(p.val * k)
 }
 /** would he come? returns 0..1 plus his reason if not */
@@ -47,7 +47,7 @@ export function wantWage(p: Player, to: Club): number {
 
 // ───────── what a man is worth when it is you who sells ─────────
 /** games he has played for you since he came */
-export const games = (p: Player) => { const y = p.buy?.yr ?? 0; return p.st.ap + p.hist.reduce((s, h) => s + (h.club === p.club && h.yr >= y ? h.ap : 0), 0) }
+export const games = (p: Player) => { const y = p.buy?.yr ?? 0; return Math.max(0, p.st.ap + p.hist.reduce((s, h) => s + (h.club === p.club && h.yr >= y ? h.ap : 0), 0) - (p.buy?.ap ?? 0)) }
 /**
  * What other clubs would really pay you for him. They know what you paid: a man who was free last month is not worth millions this month, whatever the papers say.
  * Every point he improves with you counts in full from the first day. A bargain is proven by playing, and even then a quarter of the luck stays luck.
@@ -66,7 +66,7 @@ export function movePlayer(w: World, p: Player, to: number, fee: number, wage: n
   if (to === w.user && w.foe) { if (w.foe.club === from && F) vex(w, 7, `You bought ${p.l} from his team`); else if (w.bids.some(b => b.pid === p.id && b.to === to && b.rivals.includes(w.foe!.club))) vex(w, 5, `You signed ${p.l}, and he wanted him too`) } else if (from === w.user && w.foe?.club === to) vex(w, -3, `He bought ${p.l} from you`)
   if (o.sellOn && from >= 0) w.sold.push({ pid: p.id, from, to, pct: o.sellOn })
   p.club = to; p.sq = 0; p.wage = wage; p.until = w.yr + yrs; p.clause = o.clause ?? 0; p.list = 0; p.want = ''; p.loan = null; p.joined = w.yr; p.paid = fee; p.mor = clamp(p.mor + 10, 40, 95); p.sharp = Math.min(p.sharp, 70); p.role = 0
-  p.val = value(p.ovr, p.age, p.pot, p.until - w.yr); delete p.buy; delete p.ac; if (to === w.user) stir(C, p, 1); if (from === w.user && F) stir(F, p, -0.5); if (to === w.user) p.buy = { v: p.val, paid: fee, yr: w.yr, ovr: p.ovr, age: p.age }
+  p.val = value(p.ovr, p.age, p.pot, p.until - w.yr); delete p.buy; delete p.ac; if (to === w.user) stir(C, p, 1); if (from === w.user && F) stir(F, p, -0.5); if (to === w.user) p.buy = { v: p.val, paid: fee, yr: w.yr, ovr: p.ovr, age: p.age, ap: from === to ? 0 : p.st.ap }
   for (const c of [F, C]) if (c) c.xi = c.xi.map(i => (i === p.id ? 0 : i))
   if (fee > 3.5e7 || (to === w.user || from === w.user) || (F && F.nat === w.C[w.user]?.nat && fee > 1.2e7)) news(w, `${nm(p)} joins ${C.name}${F ? ` from ${F.name}` : ''}${fee ? ` for ${eur(fee)}` : ' on a free transfer'}`, 'transfer', to, p.id)
   if (fee && (!w.rec.fee || fee > w.rec.fee.v)) w.rec.fee = { v: fee, t: `${nm(p)} → ${C.name} (${eur(fee)})` }
@@ -131,7 +131,7 @@ export const shelf = (w: World, pos: Pos) => { const d = w.yr * 1000 + w.day; le
  * and a player who has outgrown his club starts to look around. So the market always has real sellers, and a reason behind every sale.
  */
 export function plans(w: World, R = rosters(w)) {
-  const r = w.rng, open = windowOpen(w.day), me = w.C[w.user]
+  const r = w.rng, open = canTrade(w), me = w.C[w.user]
   for (const c of w.C) {
     if (c.id === w.user) continue; const S = R[c.id].filter(p => !p.loan), slot = new Map<Pos, number>(); for (const s of FORMATIONS[c.tac.formation]) slot.set(s.pos, (slot.get(s.pos) ?? 0) + 1)
     const v = (p: Player) => p.ovr + Math.max(0, p.pot - p.ovr) * (p.age < 23 ? 0.45 : 0), have = new Map<Pos, number>(); for (const p of S) if (p.sq === 2 && p.ovr >= c.str - 9) p.sq = 0; let spare = men(S) - 24
@@ -167,7 +167,7 @@ export function shopping(w: World, c: Club, R: Player[][], open: boolean, bar = 
 }
 /** one day of business. Rich clubs hunt upgrades, small clubs sell well, prospects are poached, and everybody respects a budget. */
 export function aiMarket(w: World) {
-  const open = windowOpen(w.day), r = w.rng, late = w.day > 55 && w.day < 64, R = rosters(w)
+  const open = canTrade(w), r = w.rng, late = w.day > 55 && w.day < 64, R = rosters(w)
   // your loan-listed / transfer-listed players and stars attract calls
   if (open) incoming(w, R)
   const act = shuffle(r, w.C.filter(c => c.id !== w.user && chance(r, open ? (late ? 0.3 : 0.14) : 0.012)))
@@ -196,17 +196,19 @@ function stopgap(w: World) {
   if (!S.some(p => p.pos === 'GK') || (S.length < 18 && S.filter(p => p.pos === 'GK').length < 2)) take(L.find(p => p.pos === 'GK')); while (S.length < 18 && L.length) take(L[0])
   if (got.length) mail(w, 'contract', got.length > 1 ? `${got.length} men stay one more year` : `${got[0].l} stays one more year`, `Their contracts were over, and without them you would not have a full squad. The club gave ${got.map(p => p.l).join(', ')} one more year. Find new men or longer deals before next summer.`)
 }
+/** no club lets one of its best men go for nothing if it can help it */
+const gem = (c: Club, p: Player) => p.age < 33 && (p.ovr >= c.str + 2 || p.ovr >= 80 || (p.age < 24 && p.pot >= c.str + 5))
 /** contracts that ran out, renewals at other clubs */
 export function contracts(w: World) {
   stopgap(w)
-  const R = rosters(w), spare = new Set<Player>(); for (const c of w.C) if (c.id !== w.user) { const S = R[c.id].filter(p => !p.loan), B = bill(w, c, S, []), max = wageRoom(w, c, S) * 0.92; let n = men(S), pay = B; for (const p of S.filter(p => p.age > 19).sort((a, b) => a.ovr + (a.pot - a.ovr) * 0.3 - b.ovr - (b.pot - b.ovr) * 0.3)) { if (n <= 21 || (n <= 25 && pay <= max)) break; spare.add(p); n--; pay -= p.wage } }
+  const R = rosters(w), spare = new Set<Player>(); for (const c of w.C) if (c.id !== w.user) { const S = R[c.id].filter(p => !p.loan), B = bill(w, c, S, []), max = wageRoom(w, c, S) * 0.92; let n = men(S), pay = B; for (const p of S.filter(p => p.age > 19).sort((a, b) => a.ovr + (a.pot - a.ovr) * 0.3 - b.ovr - (b.pot - b.ovr) * 0.3)) { if (n <= 21 || (n <= 25 && pay <= max)) break; if (gem(c, p)) continue; spare.add(p); n--; pay -= p.wage } }
   w.P.forEach(p => {
     if (!p || p.club < 0) return; if (p.loan) return
     if (p.club !== w.user && p.want && chance(w.rng, 0.6)) p.want = ''
     if (spare.has(p)) { p.club = -1; p.list = 0; p.want = ''; return }
     if (p.until <= w.yr) {
       if (p.club === w.user) { mail(w, 'contract', `${p.l} has left on a free`, `${nm(p)}'s contract ended and was not renewed.`, { who: p.id }); p.club = -1; p.want = ''; p.list = 0; return }
-      const c = w.C[p.club], keep = p.age < 35 && (p.ovr > c.str - 7 || (p.sq === 2 && p.pot > c.str - 4)) && chance(w.rng, 0.86); if (keep) { p.until = w.yr + int(w.rng, 1, p.age > 30 ? 2 : 4); p.wage = fairWage(p.ovr, p.age, c.rep) } else { p.club = -1; p.list = 0; p.want = '' }
+      const c = w.C[p.club], keep = p.age < 35 && (p.ovr > c.str - 7 || (p.sq === 2 && p.pot > c.str - 4)) && chance(w.rng, gem(c, p) ? 0.97 : 0.86); if (keep) { p.until = w.yr + int(w.rng, 1, p.age > 30 ? 2 : 4); p.wage = fairWage(p.ovr, p.age, c.rep) } else { p.club = -1; p.list = 0; p.want = '' }
     } else if (p.club !== w.user && p.until - w.yr === 1 && p.ovr > w.C[p.club].str - 4 && chance(w.rng, 0.62)) { p.until += int(w.rng, 2, 4); p.wage = Math.max(p.wage, fairWage(p.ovr, p.age, w.C[p.club].rep)) }
   })
 }

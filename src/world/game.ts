@@ -70,12 +70,22 @@ export function playDay(w: World) {
   const L = w.fx.filter(f => !f.done && f.day <= w.day && f.h !== w.user && f.a !== w.user); if (!L.length) return
   const R = rosters(w); for (const f of L) { quick(w, f, R); book(w, f) } for (const c of w.comps) if (c.k !== 'league' && c.k !== 'friendly') advanceComp(w, c)
 }
+/** how fast one of your injured men heals: 1 is a day every day */
+const heal = (w: World) => 1 + (Math.max(20, ...w.staff.filter(s => s.kind === 'physio').map(s => s.skill)) / 40 - 1) * 0.12
+/** the energy a man gets back in one night */
+const rest = (w: World, p: Player, med: number) => med * (0.75 + at(p, 'nat') / 220) * (p.club === w.user ? [1.18, 1, 0.8][w.training.load] : 1) + (p.club === w.user && w.training.focus === 'recovery' ? 2.2 : 0)
+const beds = (c?: Club) => (c ? 4.6 + c.fac.med * 0.32 : 5)
+/** the player as he will be in `n` days, if he does nothing but train until then */
+export function inDays(w: World, p: Player, n: number): Player {
+  if (n <= 0) return p; let { inj, cond } = p, d = n; if (inj > 0) { const h = Math.ceil(inj / (p.club === w.user ? heal(w) : 1)); if (h > n) return p; inj = 0; cond = 74; d = n - h }
+  return { ...p, inj, cond: Math.min(100, cond + d * rest(w, p, beds(w.C[p.club]))) }
+}
 function daily(w: World) {
-  const med = w.C.map(c => 4.6 + c.fac.med * 0.32), rec = w.training.focus === 'recovery' ? 2.2 : 0, ph = Math.max(20, ...w.staff.filter(s => s.kind === 'physio').map(s => s.skill)) / 40
+  const med = w.C.map(beds), hl = heal(w)
   w.P.forEach(p => {
     if (!p) return; const u = p.club === w.user
-    if (p.inj > 0) { p.inj -= u ? 1 + (ph - 1) * 0.12 : 1; if (p.inj <= 0) { p.inj = 0; p.cond = 74; p.sharp = Math.min(p.sharp, 48); if (u) mail(w, 'medical', `${p.l} is fit again`, `${nm(p)} has recovered from a ${p.injN.toLowerCase()}. He needs minutes to get sharp.`, { who: p.id }); p.injN = '' } }
-    else p.cond = Math.min(100, p.cond + (p.club >= 0 ? med[p.club] : 5) * (0.75 + at(p, 'nat') / 220) * (u ? [1.18, 1, 0.8][w.training.load] : 1) + (u ? rec : 0))
+    if (p.inj > 0) { p.inj -= u ? hl : 1; if (p.inj <= 0) { p.inj = 0; p.cond = 74; p.sharp = Math.min(p.sharp, 48); if (u) mail(w, 'medical', `${p.l} is fit again`, `${nm(p)} has recovered from his ${p.injN.toLowerCase()}. He needs minutes to get sharp.`, { who: p.id }); p.injN = '' } }
+    else p.cond = Math.min(100, p.cond + rest(w, p, p.club >= 0 ? med[p.club] : 5))
     if (p.loan && w.day >= p.loan.until) endLoan(w, p)
     if (p.bd === w.day) { p.age++; p.val = value(p.ovr, p.age, p.pot, p.until - w.yr) }
   })
@@ -94,16 +104,18 @@ function daily(w: World) {
 export function skipTo(w: World, max = 60): Stop { let s: Stop = 'day', n = 0; while (s === 'day' && n++ < max) s = advance(w); return s }
 
 // ───────── your match ─────────
-export function autoXI(w: World) { const c = w.C[w.user], s = pickXI(squad(w, c.id), c.tac.formation); c.xi = s.xi; c.bench = s.bench }
+/** one of your men on the day of your next match */
+const onDay = (w: World) => { const f = nextFx(w), n = f ? f.day - w.day : 0; return (p: Player) => inDays(w, p, n) }
+export function autoXI(w: World) { const c = w.C[w.user], s = pickXI(squad(w, c.id).map(onDay(w)), c.tac.formation); c.xi = s.xi; c.bench = s.bench }
 /** fewer than eleven men who can play: the youth coach sends lads, so a match can always start */
 function callUp(w: World) {
-  const c = w.C[w.user], F = squad(w, c.id).filter(fit), got: Player[] = []
+  const c = w.C[w.user], F = squad(w, c.id).map(onDay(w)).filter(fit), got: Player[] = []
   while (F.length < 11) { const pos = FORM(c.tac.formation).map(s => s.pos as Pos).find(k => F.filter(p => p.pos === k).length < FORM(c.tac.formation).filter(s => s.pos === k).length) ?? 'CM', p = prospect(w, c.id, NATS[c.nat].grps[0][0], pos, 1, 17); F.push(p); got.push(p) }
   if (got.length) mail(w, 'youth', got.length > 1 ? `${got.length} lads are called up` : `${got[0].l} is called up`, `You do not have eleven men who can play, so the youth coach has sent ${got.map(p => p.l).join(', ')}. Find some men soon.`)
 }
 /** swap out anyone who cannot play, keep everything else you chose */
 export function fixXI(w: World): string[] {
-  callUp(w); const c = w.C[w.user], S = squad(w, c.id), ok = new Set(S.filter(fit).map(p => p.id)), ch: string[] = []
+  callUp(w); const c = w.C[w.user], S = squad(w, c.id).map(onDay(w)), ok = new Set(S.filter(fit).map(p => p.id)), ch: string[] = []
   if (c.xi.length !== 11) { autoXI(w); return [] }
   const used = new Set<number>(), F = FORM(c.tac.formation), keep = c.xi.map(id => { if (!ok.has(id) || used.has(id)) return 0; used.add(id); return id })
   c.xi = keep.map((id, i) => { if (id) return id; const s = F[i].pos, b = S.filter(p => ok.has(p.id) && !used.has(p.id)).sort((x, y) => eff(y, s) - eff(x, s))[0]; if (!b) return 0; used.add(b.id); if (w.P[c.xi[i]] && !ok.has(c.xi[i])) ch.push(`${b.l} for ${w.P[c.xi[i]].l}`); return b.id })

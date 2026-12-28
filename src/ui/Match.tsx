@@ -16,10 +16,10 @@ import { autosave, bump, commit, go, S, type Summary, setTab, toast, useGame, W 
 import { ACH, comp, finishMatch, fixXI, setupMatch } from '../world/game'
 import { gate } from '../world/life'
 import { eur } from '../world/market'
-import { atBreak, change, mate, surprise } from '../world/help'
+import { atBreak, change, forDay, mate, surprise } from '../world/help'
 import { BIG, bigMatch } from '../world/press'
-import { odds, tip } from '../world/progress'
-import { compLabel, dateStr, eff, fit, sortTable, squad, strength } from '../world/season'
+import { odds, sides, tip } from '../world/progress'
+import { compLabel, dateStr, eff, fit, sortTable, squad } from '../world/season'
 import { tier } from '../world/ratings'
 import type { Club, Fixture } from '../world/types'
 import { Bar, Crest, Foot, Form, HeroShot, Ic, Mark, Meter, Mini, onCol, PFace, Pick, PosTag, PRow, Seg, Sheet, zone } from './bits'
@@ -44,7 +44,7 @@ export function keeperKits(k: [Kit, Kit], H: Club, A: Club): [Kit, Kit] { const 
 function Odds({ f, o }: { f: Fixture; o: Club }) { const [a, b, c] = odds(W(), f), t = tip(o); return <><div className="odds" style={{ margin: '12px 0 0' }}><div className="ob"><i style={{ width: a + '%' }} /><i style={{ width: b + '%' }} /><i style={{ width: c + '%' }} /></div><div className="ol"><span>Win {a}%</span><span>Draw {b}%</span><span>Lose {c}%</span></div></div><p className="tip"><b>{t.see}</b> {t.so}</p></> }
 export function Pre({ f, early }: { f: Fixture; early?: boolean }) {
   useGame(); const w = W(), c = w.C[w.user], H = w.C[f.h], A = w.C[f.a], opp = f.h === w.user ? A : H, [mode, sM] = useState<ViewMode>((w.prefs.view as ViewMode) || 'extended'), [how, setHow] = useState(w.prefs.lines === 0 ? 'pitch' : 'pos'), sub = useRef<string[] | null>(null); if (!sub.current) sub.current = early ? [] : fixXI(w)
-  const mine = strength(w, c.xi, c.tac.formation), os = squad(w, opp.id, 0).filter(fit).sort((a, b) => b.ovr - a.ovr), tired = c.xi.map(i => w.P[i]).filter(p => p && p.cond < 72), F = FORMATIONS[c.tac.formation], empty = c.xi.filter(x => !x).length
+  const T = sides(w, f), me = f.h === w.user ? 0 : 1, lv = (t: number) => Math.round((T[t].att + T[t].def) / 2), os = T[1 - me].xi.map(i => w.P[i]).filter(p => p && p.pos !== 'GK').sort((a, b) => b.ovr + THREAT[zone(b.pos)] - a.ovr - THREAT[zone(a.pos)]), see = forDay(w), tired = c.xi.map(i => w.P[i]).filter(Boolean).map(see).filter(p => p.cond < 72), F = FORMATIONS[c.tac.formation], empty = c.xi.filter(x => !x).length
   const start = () => { if (empty) { toast('Pick eleven fit players first', 'bad'); return } w.prefs.view = mode; sound.unlock(); sound.setVol({ master: w.prefs.vol, crowd: w.prefs.crowd, com: w.prefs.com }); release(); S.match = { f, live: null, mode }; S.stack = []; autosave(true); bump() }
   const home = early ? undefined : 'pre'
   return <div className={'md ' + (home ?? '')}><MatchHero f={f} H={H} A={A} b={matchKits(H, A)[1].a} mid={<><b className="vs1">v</b></>}><div className="sm ct" style={{ opacity: 0.92 }}>{compLabel(comp(w, f), f)}<br />{f.n ? 'Neutral ground' : H.ground}, {H.cap.toLocaleString()} seats</div></MatchHero>
@@ -55,15 +55,17 @@ export function Pre({ f, early }: { f: Fixture; early?: boolean }) {
       <div className="bh hd"><h3>Your eleven <small>{c.tac.formation}</small></h3><button onClick={() => setTab('squad', 'tac')}>Tactics <Ic n="arr" s={15} /></button></div>
       <Seg v={how} set={x => { setHow(x); w.prefs.lines = x === 'pos' ? 1 : 0 }} o={[['pos', 'By position'], ['pitch', 'On the pitch']]} />
       {how === 'pos' ? <Lines /> :
-      <div className="pitch view" onClick={() => setTab('squad', 'tac')}><PitchLines />{F.map((s, i) => { const p = w.P[c.xi[i]], [x, y] = slots(c.tac.formation)[i]; return <Man key={i} p={p} q={p ? eff(p, s.pos) : 0} pos={s.pos} tabIndex={-1} style={{ left: x + '%', top: y + '%' }} /> })}</div>}
+      <div className="pitch view" onClick={() => setTab('squad', 'tac')}><PitchLines />{F.map((s, i) => { const q = w.P[c.xi[i]], p = q && see(q), [x, y] = slots(c.tac.formation)[i]; return <Man key={i} p={p} q={p ? eff(p, s.pos) : 0} pos={s.pos} tabIndex={-1} style={{ left: x + '%', top: y + '%' }} /> })}</div>}
     </div><div>
-      {mate(w) && <div className="pn asb"><h3>{mate(w)!.name}, your assistant</h3><Tips n={3} only={k => /^(xi|swap|plan|read|load)/.test(k)} empty="The team looks right to me. Nothing I would change." />{surprise(w) && <p className="mu sm" style={{ margin: '10px 0 0' }}>You are set up differently from your last games, so {opp.mgr.name} has prepared for the wrong team.</p>}{w.once && <p className="mu sm" style={{ margin: '8px 0 0' }}>This plan is for today only. Your usual tactics come back after the match.</p>}</div>}
+      {mate(w) && <div className="pn asb"><h3>{mate(w)!.name}, your assistant</h3><Tips n={3} only={k => /^(xi|swap|plan|read|load)/.test(k)} empty={early && w.help?.team ? 'I pick the strongest eleven for you on the day. You can still change it then.' : 'The team looks right to me. Nothing I would change.'} />{surprise(w) && <p className="mu sm" style={{ margin: '10px 0 0' }}>You are set up differently from your last games, so {opp.mgr.name} has prepared for the wrong team.</p>}{w.once && <p className="mu sm" style={{ margin: '8px 0 0' }}>This plan is for today only. Your usual tactics come back after the match.</p>}</div>}
       {!early && <><div className="bh hd"><h3>How do you want to watch?</h3></div><div className="watch" role="radiogroup" aria-label="How do you want to watch?">{VIEWS.map(v => <button key={v.k} role="radio" aria-checked={mode === v.k} className={mode === v.k ? 'on' : ''} onClick={() => sM(v.k)}><Ic n={WATCH[v.k]} s={22} /><span className="g"><b>{v.name}</b><small>{v.note}</small></span></button>)}</div></>}
-      <div className="pn"><div className="row sb"><h3 className="hd" style={{ margin: 0 }}>{opp.name}</h3><span className="chip">{opp.tac.formation}</span></div><div className="mu sm" style={{ margin: '6px 0 12px' }}>{opp.mgr.name} usually goes {MENTALITY[opp.tac.mentality + 2].toLowerCase()}{opp.tac.press === 2 ? ', presses high' : ''}{opp.tac.line === 2 ? ', holds a high line' : opp.tac.line === 0 ? ', sits deep' : ''}{opp.tac.passing === 2 ? ', goes direct' : opp.tac.passing === 0 ? ', plays short' : ''}.</div><Duel a={Math.round((mine.att + mine.def) / 2)} b={Math.round(os.slice(0, 11).reduce((s, p) => s + p.ovr, 0) / 11)} /><Odds f={f} o={opp} /><h3 className="hd">Danger men</h3><div className="rail">{os.slice(0, 5).map(p => <Mini key={p.id} p={p} />)}</div></div>
+      <div className="pn"><div className="row sb"><h3 className="hd" style={{ margin: 0 }}>{opp.name}</h3><span className="chip">{opp.tac.formation}</span></div><div className="mu sm" style={{ margin: '6px 0 12px' }}>{opp.mgr.name} usually goes {MENTALITY[opp.tac.mentality + 2].toLowerCase()}{opp.tac.press === 2 ? ', presses high' : ''}{opp.tac.line === 2 ? ', holds a high line' : opp.tac.line === 0 ? ', sits deep' : ''}{opp.tac.passing === 2 ? ', goes direct' : opp.tac.passing === 0 ? ', plays short' : ''}.</div><Duel a={lv(me)} b={lv(1 - me)} /><Odds f={f} o={opp} /><h3 className="hd">Danger men</h3><div className="rail">{os.slice(0, 5).map(p => <Mini key={p.id} p={p} />)}</div></div>
     </div></div>
     {!early && <Foot><button className="btn" onClick={() => setTab('squad', 'tac')}><Ic n="tac" s={20} />Tactics</button><button className="btn go" onClick={start}><Ic n={mode === 'instant' ? 'next' : 'ball'} s={24} />{mode === 'instant' ? 'Get the result' : 'Kick off'}</button></Foot>}</div>
 }
 const WATCH: Record<ViewMode, string> = { extended: 'play', key: 'star', full: 'eye', text: 'list', instant: 'next' }
+/** who hurts you: a forward does it more often than a full-back of the same class */
+const THREAT: Record<string, number> = { F: 5, M: 2, D: -3, GK: -9 }
 /** your eleven against theirs, on one line */
 const Duel = ({ a, b }: { a: number; b: number }) => <div className="duel"><b className={a >= b ? 'good' : ''}>{a}</b><span className="g"><small>Your eleven</small><small>Theirs</small><i><i style={{ width: `${Math.max(12, Math.min(88, 50 + (a - b) * 3))}%` }} /></i></span><b className={b > a ? 'warn' : ''}>{b}</b></div>
 /** the two clubs across the top of the match day and full-time pages */

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { goFor, hour, letGo, LAST, onNow, openBids, openMen, promised, reply, run, SHUTS, sum, table, total, waiting } from '../src/world/deadline'
 import { advance, fixXI } from '../src/world/game'
 import { outlook } from '../src/world/books'
-import { squad, windowOpen } from '../src/world/season'
+import { bidLetter } from '../src/world/market'
+import { canTrade, squad, tradeDays, windowOpen } from '../src/world/season'
 import type { World } from '../src/world/types'
 import { career, until, win } from '../tools/season'
 
@@ -14,6 +15,11 @@ describe('deadline day', () => {
     expect(seen).toEqual(LAST); expect(windowOpen(w.day)).toBe(false); fair(w)
   }, 60000)
   it('plays itself to the end if you walk on without looking', () => { const w = opened(100), d = w.day; advance(w); expect(w.dd!.end).toBe(1); expect(w.dd!.h).toBe(SHUTS); expect(w.day).toBe(d + 1) }, 60000)
+  it('shuts the doors at eleven: that evening nobody is bought or sold, and offers still open are gone', () => {
+    const w = opened(100), p = squad(w, 100, 0)[0]; bidLetter(w, p, w.C[3], 1e6, 1e6); expect(canTrade(w)).toBe(true); expect(tradeDays(w)).toBe(1); run(w, true); while (!w.dd!.end) hour(w)
+    expect(w.day).toBe(LAST[0]); expect(canTrade(w)).toBe(false); const evening = tradeDays(w); expect(evening).toBeLessThan(-80); expect(w.msg.some(m => m.act?.k === 'bid' && !m.act.done)).toBe(false)
+    advance(w); expect(tradeDays(w)).toBe(evening + 1)
+  }, 60000)
   it('is busy: the others do business, most of it late, and the ticker tells you', () => {
     let n = 0, early = 0; for (const s of [7, 8, 9]) { const w = opened(60, s); run(w, true); while (!w.dd!.end) hour(w); const L = w.dd!.log.filter(l => l.k === 'deal' || l.k === 'foe'); n += L.length; early += L.filter(l => l.h < 16).length; expect(L.every(l => l.t.length < 110)).toBe(true); fair(w) }
     expect(n).toBeGreaterThan(20); expect(early).toBeLessThan(n * 0.5)

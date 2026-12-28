@@ -6,7 +6,7 @@ import { makeManager, makePlayer, styleTactics } from './gen'
 import { mail, news } from './mail'
 import { askPrice, bond, eur, games, going, nm, roots, wantWage, plans, shape } from './market'
 import { at, GKA, rate, value, weights } from './ratings'
-import { attendance, money, rosters, sortTable, squad } from './season'
+import { attendance, canTrade, money, rosters, sortTable, squad } from './season'
 import { bizWeek } from './biz'
 import { acadWeek, bill, borrow, flows, loans, repay, scale, youthWage } from './books'
 import { type Club, GRP_NAME, NATS, type Player, type Staff, type World, SQUAD } from './types'
@@ -136,8 +136,8 @@ function managers(w: World) { for (const c of w.C) { if (c.id === w.user) contin
 /** a letter you leave lying answers itself in the end: the bid is taken back, the job goes to another man, the dressing room moves on.
  *  So an old letter never waits for ever, and never keeps new bids, jobs and events away */
 export function lapse(w: World) {
-  for (const m of w.msg) { const a = m.act; if (!a || a.done || a.k === 'crown' || a.k === 'night' || a.k === 'deal') continue; const bid = a.k === 'bid' || a.k === 'loanbid', n = (w.yr - m.yr) * YEAR + w.day - m.day; if (n < (bid ? 14 : 21)) continue
-    a.done = bid ? 'They heard nothing and took the offer back.' : a.k === 'job' ? 'They heard nothing and hired somebody else.' : 'You gave no answer, and the moment has passed.'; m.read = 1 }
+  for (const m of w.msg) { const a = m.act; if (!a || a.done || a.k === 'crown' || a.k === 'night' || a.k === 'deal') continue; const bid = a.k === 'bid' || a.k === 'loanbid', n = (w.yr - m.yr) * YEAR + w.day - m.day, shut = bid && !canTrade(w); if (!shut && n < (bid ? 14 : 21)) continue
+    a.done = shut ? 'The window shut before you answered.' : bid ? 'They heard nothing and took the offer back.' : a.k === 'job' ? 'They heard nothing and hired somebody else.' : 'You gave no answer, and the moment has passed.'; m.read = 1 }
 }
 /** things that happen at football clubs. Each has a cause in the squad's actual state, and each choice costs something. */
 function event(w: World) {
@@ -176,7 +176,7 @@ export function answer(w: World, id: number, e: string): string {
 export function grown(w: World, ids: number[]) {
   const c = w.C[w.user]; for (const id of ids) {
     const p = w.P[id]; if (!p || p.club !== w.user || p.loan) continue; const o = roots(p); if (!o) continue; const n = games(p)
-    if (n === 1 && o === 'ours') { c.fans = clamp(c.fans + 2, 0, 100); w.me.xp += 25; p.mor = clamp(p.mor + 12, 0, 100); mail(w, 'grow', `${p.l} plays his first game`, `A boy from your own youth team has made it to the first team at ${p.age}. The fans sang his name. +25 XP for you.`, { who: p.id }) }
+    if (n === 1 && o === 'ours' && p.age < 23) { c.fans = clamp(c.fans + 2, 0, 100); w.me.xp += 25; p.mor = clamp(p.mor + 12, 0, 100); mail(w, 'grow', `${p.l} plays his first game`, `A boy from your own youth team has made it to the first team at ${p.age}. The fans sang his name. +25 XP for you.`, { who: p.id }) }
     else if ([25, 50, 100, 200].includes(n)) { const x = n === 25 ? 40 : n === 50 ? 60 : 100; c.fans = clamp(c.fans + 1.5, 0, 100); w.me.xp += x; p.mor = clamp(p.mor + 10, 0, 100); mail(w, 'grow', `${n} games for ${p.l}`, `${o === 'ours' ? 'You raised him here' : `You found him at ${p.buy?.age}`} and he has now played ${n} games for you. ${(p.buy?.ovr ?? p.log[0] ?? p.ovr) < p.ovr ? `He was rated ${p.buy?.ovr ?? p.log[0]} once. Today he is ${p.ovr}. ` : ''}+${x} XP for you.`, { who: p.id }) }
   }
 }

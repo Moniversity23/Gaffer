@@ -43,7 +43,7 @@ export type Tier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export function tier(p: Player): Tier { const o = p.ovr; return o >= 86 ? 'legendary' : o >= 80 ? 'epic' : o >= 74 ? 'rare' : o >= 66 ? 'uncommon' : 'common' }
 export const value = (ovr: number, age: number, pot: number, left: number) => {
   const up = Math.max(0, pot - ovr), y = clamp((25 - age) / 7, 0, 1), eff = ovr + up * 0.42 * y
-  const ag = age < 21 ? 1.05 : age < 27 ? 1.12 : age < 29 ? 1 : age < 31 ? 0.72 : age < 33 ? 0.45 : age < 35 ? 0.22 : 0.09
+  const ag = age < 21 ? 1.3 : age < 24 ? 1.2 : age < 27 ? 1.12 : age < 29 ? 1 : age < 31 ? 0.72 : age < 33 ? 0.45 : age < 35 ? 0.22 : 0.09
   const v = 300_000 * Math.exp((eff - 60) * 0.205) * ag * (left <= 0 ? 0.35 : left === 1 ? 0.72 : left === 2 ? 0.92 : 1)
   const q = Math.pow(10, Math.floor(Math.log10(Math.max(1000, v))) - 1); return Math.max(10_000, Math.round(v / q) * q)
 }

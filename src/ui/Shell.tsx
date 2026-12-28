@@ -3,7 +3,7 @@ import { go, S, setTab, toast, useGame, W } from '../state/store'
 import { hh, onNow } from '../world/deadline'
 import { today } from '../world/game'
 import { eur } from '../world/market'
-import { dateStr, windowDays, windowOpen } from '../world/season'
+import { dateStr, tradeDays, canTrade } from '../world/season'
 import { DAILY_XP, dailyView, level } from '../world/progress'
 import { Crest, Ic, Sheet, sheet } from './bits'
 
@@ -32,7 +32,7 @@ export function Side() {
 function Saved() { const [, r] = useState(0); useEffect(() => { const f = () => r(x => x + 1), t = setInterval(f, 20000); addEventListener('saved', f); return () => { clearInterval(t); removeEventListener('saved', f) } }, []); const m = S.saved ? Math.floor((Date.now() - S.saved) / 60000) : -1; return <>{m < 0 ? 'Saves as you play' : m < 1 ? 'Saved just now' : m < 60 ? `Saved ${m}m ago` : `Saved ${Math.floor(m / 60)}h ago`}</> }
 /** auto save, notifications, daily challenge and transfer window */
 export function Tiles({ onPlay }: { onPlay: () => void }) {
-  useGame(); const w = W(), p = post(), d = dailyView(w), o = windowOpen(w.day), n = windowDays(w.day)
+  useGame(); const w = W(), p = post(), d = dailyView(w), o = canTrade(w), n = tradeDays(w)
   return <><button className="tl" onClick={() => go('set')}><span className="ic ok"><Ic n="check" s={20} /></span><span className="g"><b>Auto Save</b><small><Saved /></small></span></button>
     <button className="tl" onClick={() => go('inbox', undefined, p.ask ? 'act' : 'all')}><span className="ic"><Ic n="bell" s={27} /></span><span className="g"><b>Notifications</b><small>{p.ask ? `${p.ask} to answer` : p.mail ? `${p.mail} unread` : 'All caught up'}</small></span><Dot n={p.ask || p.mail} /></button>
     {d && <button className="tl" onClick={() => { if (d.done) toast('A new challenge arrives tomorrow'); else onPlay() }} aria-label={`Daily challenge: ${d.t}, ${d.v} of ${d.n}`}><span className="ic gold"><Ic n="gift" s={27} /></span><span className="g"><b>Daily Challenge</b><small>{d.done ? <span className="good">Done, +{DAILY_XP} XP</span> : <>{d.t} <em>{d.n > 1 ? `${d.v}/${d.n}` : `+${DAILY_XP} XP`}</em></>}</small></span></button>}

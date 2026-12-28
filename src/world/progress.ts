@@ -1,9 +1,9 @@
 import { FORMATIONS } from '../engine/tactics'
 import type { Tactics } from '../engine/types'
-import { comp, myFx, YOUTH } from './game'
+import { comp, inDays, myFx, YOUTH } from './game'
 import { ord, position } from './life'
 import { eur } from './market'
-import { pickXI, squad, strength } from './season'
+import { fit, pickXI, squad, strength } from './season'
 import { youthPay } from './biz'
 import { outlook } from './books'
 import type { Club, Fixture, Player, World } from './types'
@@ -13,9 +13,14 @@ import type { Club, Fixture, Player, World } from './types'
 export function level(xp: number) { let n = 1, need = 150, left = Math.max(0, xp); while (left >= need && n < 99) { left -= need; n++; need = 100 + 50 * n } return { n, xp: Math.round(left), need } }
 
 // ───────── before a match ─────────
+/** the two elevens as they will be on the day, and what each is worth: yours as you picked it, theirs as a coach would pick it */
+export function sides(w: World, f: Fixture): { att: number; def: number; xi: number[] }[] {
+  const n = f.day - w.day, see = (p: Player) => inDays(w, p, n)
+  return [w.C[f.h], w.C[f.a]].map(c => { const fm = FORMATIONS[c.tac.formation] ? c.tac.formation : '4-3-3', own = c.id === w.user && c.xi.length === 11 && c.xi.every(i => w.P[i]?.club === c.id && fit(see(w.P[i]))), xi = own ? c.xi : pickXI(squad(w, c.id).map(see), fm).xi; return { ...strength(w, xi, fm, see), xi } })
+}
 /** chance to win, draw and lose, from the same sums the statistical matches use. Nothing here touches the world's dice. */
 export function odds(w: World, f: Fixture): [number, number, number] {
-  const T = [w.C[f.h], w.C[f.a]].map(c => { const own = c.id === w.user && c.xi.length === 11 && c.xi.every(i => w.P[i]?.club === c.id && w.P[i].inj <= 0 && w.P[i].susp <= 0); return strength(w, own ? c.xi : pickXI(squad(w, c.id), c.tac.formation).xi, FORMATIONS[c.tac.formation] ? c.tac.formation : '4-3-3') })
+  const T = sides(w, f)
   const H = w.C[f.h], A = w.C[f.a], ha = f.n ? 0 : 0.17, lv = (H.mgr.lvl - A.mgr.lvl) * 0.045, men = (H.tac.mentality + A.tac.mentality) * 0.05, cl = (x: number) => Math.max(0.08, Math.min(6.5, x))
   const lh = cl(1.3 * Math.exp(0.062 * (T[0].att - T[1].def) + ha + lv + men)), la = cl(1.3 * Math.exp(0.062 * (T[1].att - T[0].def) - ha * 0.45 - lv + men)), P = (l: number) => { const o = [Math.exp(-l)]; for (let k = 1; k < 13; k++) o.push((o[k - 1] * l) / k); return o }, h = P(lh), a = P(la)
   let win = 0, dr = 0, all = 0; h.forEach((x, i) => a.forEach((y, j) => { all += x * y; if (i > j) win += x * y; else if (i === j) dr += x * y })); win /= all; dr /= all; const pw = Math.round((f.h === w.user ? win : 1 - win - dr) * 100), pd = Math.round(dr * 100); return [pw, pd, 100 - pw - pd]

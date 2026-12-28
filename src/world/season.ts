@@ -17,6 +17,10 @@ export const intlWeek = (wk: number) => BREAKS.includes(wk)
 export const DEADLINE = [63, 182]
 export const windowOpen = (d: number) => d <= 63 || (d >= 147 && d <= 182)
 export const windowDays = (d: number) => (d <= 63 ? 64 - d : d >= 147 && d <= 182 ? 183 - d : d < 147 ? -(147 - d) : -(364 - d))
+/** the doors shut at eleven on the last day, so that evening nobody can be bought or sold any more */
+const shutNow = (w: World) => !!w.dd?.end && w.dd.yr === w.yr && w.dd.day === w.day
+export const canTrade = (w: World) => windowOpen(w.day) && !shutNow(w)
+export const tradeDays = (w: World) => (shutNow(w) ? windowDays(w.day + 1) - 1 : windowDays(w.day))
 /** The first day of a season is the Monday nearest to 1 July, so the dates shown are real ones. */
 const DAY = 864e5, day0 = (yr: number) => { const t = Date.UTC(yr, 6, 1), d = (new Date(t).getUTCDay() + 6) % 7; return t - (d > 3 ? d - 7 : d) * DAY }
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -99,9 +103,10 @@ export function pickXI(list: Player[], formation: string, keep = 0): { xi: numbe
   for (const p of rest) { if (bench.length >= 9) break; if (p !== gk && p.pos !== 'GK') bench.push(p.id) }
   return { xi, bench }
 }
-export function strength(w: World, xi: number[], formation: string) {
+/** how strong an eleven is going forward and at the back. `see` shows the men as they will be on another day. */
+export function strength(w: World, xi: number[], formation: string, see: (p: Player) => Player = p => p) {
   const slots = FORMATIONS[formation]; let at_ = 0, aw = 0, df = 0, dw = 0
-  xi.forEach((id, i) => { const p = w.P[id], s = slots[i], o = p ? eff(p, s.pos) : 40, a = s.pos === 'GK' ? 0 : 0.12 + s.x * 0.9, d = s.pos === 'GK' ? 1.7 : 1.05 - s.x * 0.8; at_ += o * a; aw += a; df += o * d; dw += d }); return { att: at_ / aw, def: df / dw }
+  xi.forEach((id, i) => { const p = w.P[id], s = slots[i], o = p ? eff(see(p), s.pos) : 40, a = s.pos === 'GK' ? 0 : 0.12 + s.x * 0.9, d = s.pos === 'GK' ? 1.7 : 1.05 - s.x * 0.8; at_ += o * a; aw += a; df += o * d; dw += d }); return { att: at_ / aw, def: df / dw }
 }
 
 // ───────── statistical match for clubs you are not playing — tuned to give the same scorelines the full engine gives ─────────

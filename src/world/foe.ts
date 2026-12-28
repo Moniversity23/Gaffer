@@ -9,7 +9,7 @@ import { ord, position } from './life'
 import { mail, news } from './mail'
 import { bidLetter, interest, nice, worth } from './market'
 import { usualPlan } from './help'
-import { seasonName, squad, windowOpen } from './season'
+import { seasonName, squad, canTrade } from './season'
 import type { Club, Fixture, Msg, Player, World } from './types'
 
 const abs = (w: World) => w.yr * 364 + w.day
@@ -65,7 +65,7 @@ export function foeWeek(w: World) {
   // out of work, he waits for a chair in your league
   if (F.club < 0) { if (abs(w) - (F.out ?? 0) > 20 && w.day > 40 && w.day < 280 && chance(w.rng, 0.16)) { const o = L.teams.filter(t => t !== w.user && w.C[t].mgr.lvl <= 4).map(t => w.C[t]).sort((a, b) => position(w, b) - b.aim - (position(w, a) - a.aim))[0]; if (o) hire(w, o, `${F.name} is back`, `${o.name} have let ${o.mgr.name} go and given the job to ${F.name}. He asked at once when his team meets yours.`) } return }
   // he knows which of your men are unhappy
-  if (windowOpen(w.day) && F.heat >= 35 && chance(w.rng, 0.22)) { const o = w.C[F.club], S = squad(w, w.user, 0).filter(p => !p.loan && (p.want === 'leave' || p.mor < 42 || p.list === 1) && p.joined !== w.yr && Math.abs(level(o.rep) - p.ovr) < 9 && !w.msg.some(m => m.act && !m.act.done && m.act.d?.pid === p.id) && purse(w, o) > worth(w, p) * 0.8 && interest(w, p, o).v > 0.35).sort((a, b) => b.ovr - a.ovr)[0]; if (S) raid(w, S, o) }
+  if (canTrade(w) && F.heat >= 35 && chance(w.rng, 0.22)) { const o = w.C[F.club], S = squad(w, w.user, 0).filter(p => !p.loan && (p.want === 'leave' || p.mor < 42 || p.list === 1) && p.joined !== w.yr && Math.abs(level(o.rep) - p.ovr) < 9 && !w.msg.some(m => m.act && !m.act.done && m.act.d?.pid === p.id) && purse(w, o) > worth(w, p) * 0.8 && interest(w, p, o).v > 0.35).sort((a, b) => b.ovr - a.ovr)[0]; if (S) raid(w, S, o) }
 }
 function raid(w: World, p: Player, o: Club) { const fee = nice(Math.min(purse(w, o), worth(w, p) * range(w.rng, 0.95, 1.2))); bidLetter(w, p, o, fee, nice(fee * range(w.rng, 1.02, 1.25)), `${w.foe!.name} has heard that ${p.l} is not happy, and wants him for himself. `); vex(w, 2, `He made an offer for ${p.l}`) }
 /** two days before you meet, he picks up the telephone */

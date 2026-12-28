@@ -55,7 +55,8 @@ export function Sheet({ children, close }: { children: ReactNode; close: () => v
 export function Foot({ children }: { children: ReactNode }) { const [e, set] = useState<Element | null>(null); useLayoutEffect(() => set(document.getElementById('foot')), []); return e && createPortal(children, e) }
 export const sheet = (n: ReactNode | null) => { S.sheet = n; bump() }
 /** a question before something that cannot be undone */
-export const ask = (q: string, yes: string, f: () => void) => sheet(<Sheet close={() => sheet(null)}><h2 style={{ marginBottom: 16 }}>{q}</h2><div className="col"><button className="btn d full" onClick={() => { sheet(null); f() }}>{yes}</button><button className="btn full" onClick={() => sheet(null)}>Cancel</button></div></Sheet>)
+/** are you sure? Red is for things that take something away; `ok` makes it an ordinary yes. */
+export const ask = (q: string, yes: string, f: () => void, ok = false) => sheet(<Sheet close={() => sheet(null)}><h2 style={{ marginBottom: 16 }}>{q}</h2><div className="col"><button className={`btn ${ok ? 'p' : 'd'} full`} onClick={() => { sheet(null); f() }}>{yes}</button><button className="btn full" onClick={() => sheet(null)}>Cancel</button></div></Sheet>)
 
 /** the collectable face of a player: same portrait, same numbers the match engine uses */
 export function Card({ p, onClick }: { p: Player; onClick?: () => void }) {

@@ -3,6 +3,7 @@ import { bill, borrow, crowdAt, loans, outlook, repay, settle as payOff, settleC
 import { advance, setupMatch, today } from '../src/world/game'
 import { askPrice, bond, makeBid, movePlayer, wantWage, worth } from '../src/world/market'
 import { makeWorld } from '../src/world/gen'
+import { value } from '../src/world/ratings'
 import { squad } from '../src/world/season'
 import { career, draw, until, win } from '../tools/season'
 import { migrate } from '../src/state/db'
@@ -35,6 +36,11 @@ describe('no money for nothing', () => {
     } } expect(seen).toBeGreaterThan(20)
   })
   it('a bargain is a bargain, and a full price is a full price', () => { const w = career(0), L = w.P.filter(p => p && p.club > 40 && !p.loan && p.val > 5e6); const a = L[0], b = L[1]; movePlayer(w, a, 0, a.val, 9000, 3); movePlayer(w, b, 0, Math.round(b.val * 0.3), 9000, 3); expect(worth(w, a)).toBeGreaterThan(a.val * 0.9); expect(worth(w, b)).toBeLessThan(b.val * 0.75) })
+  it('the games he played for somebody else that season prove nothing about your bargain', () => {
+    const w = career(0), p = w.P.find(p => p && p.club > 40 && !p.loan && p.val > 5e6)!; p.st.ap = 30; movePlayer(w, p, 0, Math.round(p.val * 0.4), 9000, 3); const a = worth(w, p); expect(a).toBeLessThan(p.val * 0.6)
+    p.st.ap += 40; expect(worth(w, p)).toBeGreaterThan(a * 1.3)
+  })
+  it('a boy is worth more than a man who is no better', () => { expect(value(76, 18, 76, 3)).toBeGreaterThan(value(76, 25, 76, 3)); expect(value(76, 22, 78, 3)).toBeGreaterThan(value(76, 26, 78, 3)) })
   it('an academy boy has to play before anybody pays for him', () => { const w = career(0), p = squad(w, 0)[0]; p.ac = 1; p.home = 0; p.age = 17; p.log = []; delete p.buy; const zero = { ...p.st, ap: 0 }; p.st = zero; const a = worth(w, p); p.st = { ...zero, ap: 25 }; expect(worth(w, p)).toBeGreaterThan(a * 1.5); expect(worth(w, p)).toBeGreaterThan(p.val * 0.9) })
 })
 

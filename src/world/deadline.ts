@@ -5,6 +5,7 @@ import { level, outlook, purse } from './books'
 import { vex } from './foe'
 import { fixXI } from './game'
 import { mate, targets, weakSpot } from './help'
+import { lapse } from './life'
 import { news } from './mail'
 import { agentFee, askPrice, eur, importance, interest, loanOut, movePlayer, nice, nm, plays, shopping, wantWage, worth } from './market'
 import { money, rosters, squad } from './season'
@@ -115,7 +116,7 @@ export function hour(w: World) {
   others(w, R); calls(w, R); if (chance(w.rng, 0.62)) offers(w); if (chance(w.rng, 0.2)) say(w, 'word', pick(w.rng, COLOR), w.user)
 }
 /** eleven o'clock */
-function shut(w: World) { const D = w.dd!; D.men.forEach(m => { if (m.st === 'war' || !m.st || m.st === 'med') m.st = 'lost' }); D.bids.forEach(b => { if (!b.st) b.st = 'no' }); D.end = 1; fixXI(w); say(w, 'word', 'The doors are shut. The window is closed.', w.user); const s = sum(w); if (s.into.length + s.out.length) news(w, `${w.C[w.user].name}: ${s.into.length} in and ${s.out.length} out on the last day of the window`, 'transfer', w.user) }
+function shut(w: World) { const D = w.dd!; D.men.forEach(m => { if (m.st === 'war' || !m.st || m.st === 'med') m.st = 'lost' }); D.bids.forEach(b => { if (!b.st) b.st = 'no' }); D.end = 1; lapse(w); fixXI(w); say(w, 'word', 'The doors are shut. The window is closed.', w.user); const s = sum(w); if (s.into.length + s.out.length) news(w, `${w.C[w.user].name}: ${s.into.length} in and ${s.out.length} out on the last day of the window`, 'transfer', w.user) }
 /** the things on the table right now, each with a key of its own: a call, a man who can be had, a club that has offered more */
 export const table = (w: World) => [...openBids(w).map(b => 'b' + b.id + b.n), ...(w.dd?.men ?? []).filter(m => !m.st || m.st === 'war').map(m => (m.st || 'new') + m.pid)]
 /** go on hour by hour until something needs you, or to the end of the day */
