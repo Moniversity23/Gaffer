@@ -201,7 +201,7 @@ if(pid==0){
   float cr=y>1.42?min(.0975-length(vec2(x,z-.012)),y-1.504+.041*smoothstep(-.03,.068,z)+.019):-1.;float trim=smoothstep(-aa*.5,aa*.5,cr);trim=max(trim,smoothstep(.70,.705,at)*step(.0,ax-seam));
   c=mix(c,uKc,trim);
   if(z<.0&&ax<.16){vec2 q=vec2(-x/.30+.5,(y-1.055)/.36);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec2 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw).rg;float cv=min(1.,t.x+t.y);c=mix(c,mix(uNe,uNu,t.x/max(cv,.001)),cv);}}
-  if(z>.0){vec2 q=vec2((x+.075)/.1+.5,(y-1.275)/.11);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<.8){vec2 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw).rg;float cv=min(1.,t.x+t.y);c=mix(c,mix(uNe,uNu,t.x/max(cv,.001)),cv);}
+  if(z>.0){vec2 q=vec2((x+.075)/.1+.5,(y-1.275)/.11);if(q.x>0.&&q.x<1.&&q.y>.06&&q.y<.72){vec2 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw).rg;float cv=min(1.,t.x+t.y);c=mix(c,mix(uNe,uNu,t.x/max(cv,.001)),cv);}
     vec2 k=(vec2(x,y)-vec2(.082,1.318))/vec2(.024,.030);float sd=k.y>0.?max(abs(k.x),k.y*1.05):max(length(vec2(k.x,k.y*.86)),abs(k.x));vec3 bi=distance(uKb,uKc)<.3?uKa*.55:uKb;float bh=.10+fwidth(sd)*.6;c=mix(c,uKc,1.-smoothstep(1.-bh*.5,1.+bh*.5,sd));c=mix(c,bi,1.-smoothstep(.76-bh*.5,.76+bh*.5,sd));float ch=abs(k.y+.06-abs(k.x)*.55);c=mix(c,uKc,(1.-smoothstep(.10,.17,ch))*(1.-smoothstep(.40,.48,abs(k.x))));}
   if(uCap>.5&&x>.0&&at>.42&&at<.62)c=vec3(.85,.75,.05);
 #ifdef FAR
