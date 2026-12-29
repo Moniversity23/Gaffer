@@ -35,6 +35,7 @@ export function tReach(d: number, v0: number, vm: number, a: number): number {
   const ta = (vm - v0) / a, da = v0 * ta + 0.5 * a * ta * ta
   return d < da ? (-v0 + Math.sqrt(v0 * v0 + 2 * a * d)) / a : ta + (d - da) / vm
 }
+const num = (v: unknown): v is number => typeof v === 'number' && v - v === 0
 const cloneAny = (o: any): any => {
   if (o === null || typeof o !== 'object') return o
   if (ArrayBuffer.isView(o)) return (o as Float64Array).slice()
@@ -55,7 +56,11 @@ export class Match {
   private o2: [number, number] = [0, 0]
   /** nobody is watching: the assistant may take off tired legs for a team that is run by a person */
   mind = false
+  /** how often this match had to be put back on its feet. In a healthy game it stays at 0 */
+  faults = 0
   constructor(public set: MatchSetup, state?: MatchState) {
+    // a man who comes in with a broken number plays with an ordinary one, so that it can never spread to the ball and the others
+    for (const T of set.teams) for (const p of T.players) { if (!num(p.cond)) p.cond = 0.92; if (!num(p.sharp)) p.sharp = 0.65; if (!num(p.morale)) p.morale = 0.65; for (const k of ATTRS) if (!num(p.a[k])) p.a[k] = 50 }
     this.s = state ? cloneAny(state) : this.init(); this.recall()
     this.bindAll()
   }
@@ -101,7 +106,34 @@ export class Match {
   top(i: number) { const p = this.s.p[i]; return this.vmax[i] * (0.8 + 0.2 * smooth(0.25, 0.8, p.en)) * (0.88 + 0.12 * p.burst) * (p.inj ? 0.6 : 1) }
 
   // ───────────────────────────── main step ─────────────────────────────
+  /** one sixtieth of a second. Whatever goes wrong inside it, the match goes on */
   step() {
+    try { this.once() } catch (e) { if (!this.faults) console.error(e); this.faults++; this.rescue() }
+  }
+  /** puts anything that is no longer a number back where it belongs. It uses no chance, so a healthy match is not touched by it */
+  steady(): boolean {
+    const s = this.s, b = s.ball; let hit = false
+    const whole = (o: any) => { for (const k in o) if (typeof o[k] === 'number' && !num(o[k])) { o[k] = 0; hit = true } }
+    for (const p of s.p) {
+      whole(p.st); const x = p.x + p.z + p.vx + p.vz + p.yaw + p.tx + p.tz + p.ts + p.en + p.burst + p.at + p.react + p.think + p.run + p.cool + p.ax + p.ay + p.az + p.rx + p.rz + p.offs; if (x - x === 0) continue
+      const T = s.tm[p.team], sl = this.slotOf(p), hx = (-30 + sl.x * 24) * T.dir, hz = sl.z * 26 * T.dir, o = p as any; hit = true
+      const D: Partial<PState> = { x: hx, z: hz, vx: 0, vz: 0, yaw: T.dir > 0 ? 0 : Math.PI, tx: num(p.x) ? p.x : hx, tz: num(p.z) ? p.z : hz, ts: 2, en: 0.7, burst: 1, at: 0, react: 0, think: 0, run: 0, cool: 0, ax: 0, ay: 0, az: 0, rx: 0, rz: 0, offs: 0 }
+      for (const k in D) if (!num(o[k])) o[k] = (D as any)[k]
+    }
+    for (const k in b) if (typeof (b as any)[k] === 'number' && !num((b as any)[k])) { (b as any)[k] = k === 'y' ? R : 0; hit = true }
+    whole(s.ref); for (const T of s.tm) { whole(T); whole(T.st) } if (!num(s.clock)) { s.clock = 0; hit = true } if (hit) this.predOk = false; return hit
+  }
+  /** something broke in the middle of a moment: everybody back on his feet, and the ball to the nearest man */
+  private rescue() {
+    const s = this.s; this.steady(); this.bindAll(); s.plan = null; s.pend = null; s.shot = null; this.predOk = false
+    if (s.phase === 'end' || s.phase === 'break') return
+    if (this.faults > 240) { s.phase = 'end'; s.pt = 0; s.dead = null; this.emit('ft'); return } // it will not go on: the score stands
+    if (s.so || s.phase === 'pre') return
+    const t = s.dead?.team ?? s.lastTeam, dir = s.tm[t].dir, b = s.ball; b.x = clamp(b.x, -HALF_L + 1, HALF_L - 1); b.z = clamp(b.z, -HALF_W + 1, HALF_W - 1); b.vx = b.vy = b.vz = 0; b.y = R
+    let m: PState | null = null, d = 1e9; for (const p of s.p) if (p.on && !p.inj && p.team === t && p.slot) { const q = hyp(p.x - b.x, p.z - b.z); if (q < d) { d = q; m = p } }
+    s.dead = null; s.phase = 'play'; s.pt = 0; if (m) { m.x = b.x - dir * 0.4; m.z = b.z; m.vx = m.vz = 0; m.act = ''; s.owner = m.i; s.last = m.i; s.lastTeam = t }
+  }
+  private once() {
     const s = this.s
     if (s.phase === 'end' || s.phase === 'break') { s.pt += DT; if (this.over) this.afterStep(); return }
     s.tick++; s.pt += DT
@@ -113,7 +145,7 @@ export class Match {
     else if (s.phase === 'goal' || s.phase === 'var') this.goalStep()
     this.moveAll()
     this.refMove()
-    if (s.tick % 60 === 0) this.second()
+    if (s.tick % 60 === 0) { if (this.steady()) this.faults++; this.second() }
   }
 
   private timers() {
@@ -1298,7 +1330,7 @@ export class Match {
     s.prevPass = -1
     p.x = b.x - Math.cos(p.yaw) * 0.45; p.z = b.z - Math.sin(p.yaw) * 0.45
     if (d.kind === 'throw') { p.z = d.z + Math.sign(d.z) * 0.3; p.x = d.x }
-    if (d.kind === 'kickoff') { let bm: PState | null = null, bd = 99; for (const m of mates()) { const dd = Math.abs(hyp(m.x, m.z) - 13); if (m.slot && dd < bd) { bd = dd; bm = m } } this.plan(p.i, 'pass', bm!.i, bm!.x, 0, bm!.z, groundSpeed(hyp(bm!.x, bm!.z), 7), 0, 0, 0, 0); return }
+    if (d.kind === 'kickoff') { let bm: PState | null = null, bd = 99; for (const m of mates()) { const dd = Math.abs(hyp(m.x, m.z) - 13); if (m.slot && dd < bd) { bd = dd; bm = m } } bm ??= mates()[0]; this.plan(p.i, 'pass', bm!.i, bm!.x, 0, bm!.z, groundSpeed(hyp(bm!.x, bm!.z), 7), 0, 0, 0, 0); return }
     if (d.kind === 'penalty') {
       const side = chance(s.rng, 0.5) ? 1 : -1, bold = 0.4 + 0.6 * a.com
       this.plan(p.i, 'shot', -1, HALF_L * D, chance(s.rng, 0.62) ? range(s.rng, 0.15, 0.6) : range(s.rng, 1.2, 1.95), side * lerp(1.8, 3.1, bold * rnd(s.rng) + (1 - bold) * 0.4), lerp(21, 27, a.sho), 0, 0, 0, 5)

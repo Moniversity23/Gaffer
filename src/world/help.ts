@@ -8,6 +8,7 @@ import { CAMPS, campBar, campCost, campFit } from './biz'
 import { outlook, WEEKS } from './books'
 import { act, autoXI, inDays, nextFx } from './game'
 import { answer } from './life'
+import { loadOf } from './heal'
 import { mail } from './mail'
 import { agentFee, askPrice, eur, going, interest, nm, offerTerms, plays, roots, wantWage, worth } from './market'
 import { odds, tip } from './progress'
@@ -92,13 +93,13 @@ let memo: { k: string; v: Tip[] } = { k: '', v: [] }
 export function counsel(w: World): Tip[] {
   const c = w.C[w.user], h = mate(w); if (!c) return []
   if (!h) return [{ k: 'hire', ic: 'aide', n: 5, t: 'You have no assistant', b: 'A good one warns you about tired legs, contracts and money, and can take whole jobs off your hands.', to: { tab: 'club', sub: 'staff' } }]
-  const key = [w.seed, w.yr, w.day, w.user, w.mid, c.xi.join(), c.bench.join(), JSON.stringify(c.tac), Math.round(c.cash / 1e3), h.id, w.short.length, JSON.stringify(w.help ?? 0), Object.keys(c.biz?.offers ?? {}).length, w.P.length, squad(w, c.id).map(p => p.sq + '' + p.until + p.list).join('')].join('|'); if (memo.k === key) return memo.v
+  const key = [w.seed, w.yr, w.day, w.user, w.mid, c.xi.join(), c.bench.join(), JSON.stringify(c.tac), Math.round(c.cash / 1e3), h.id, w.short.length, w.training.load, w.training.focus, JSON.stringify(w.help ?? 0), Object.keys(c.biz?.offers ?? {}).length, w.P.length, squad(w, c.id).map(p => p.sq + '' + p.until + p.list).join('')].join('|'); if (memo.k === key) return memo.v
   const T: Tip[] = [], S = squad(w, c.id), A = S.filter(p => p.sq !== 2 && !p.loan), f = nextFx(w), opp = f ? w.C[f.h === c.id ? f.a : f.h] : null, near = f ? f.day - w.day : 99, F = FORMATIONS[c.tac.formation], L = outlook(w, c), sk = h.skill, open = canTrade(w), wd = tradeDays(w), soon = open || -wd < 30, lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id)), games = lg?.table.find(r => r.t === c.id)?.p ?? 0
   // the team
   const X = swaps(w, sk), far = Math.max(0, Math.min(near, 9) - 3) * 5; if (f && !w.help?.team) { if (X.length >= 3) T.push({ k: 'xi', ic: 'squad', n: 88 - far, t: `${X.length} changes would make the team stronger`, b: X.slice(0, 3).map(s => `${s.on.l} ${PLACE[F[s.i].pos]}`).join(', ') + '.', act: { n: 'Make them all', k: 'best' } }); else for (const s of X.slice(0, 2)) T.push({ k: 'swap' + s.i, ic: 'swap', n: (s.why === 'out' ? 95 : 70 + s.now - s.was) - far, t: s.why === 'out' ? `You need a man ${PLACE[F[s.i].pos]}` : s.why === 'tired' ? `Rest ${s.off!.l}` : `Play ${s.on.l} ${PLACE[F[s.i].pos]}`, b: swapText(s, F[s.i].pos), who: s.on.id, act: { n: `Bring in ${s.on.l}`, k: 'swap', a: s.i, b: s.on.id } }) }
   // the opponent
   if (opp && near < 5) { const t = tip(opp), x = t.x(c.tac), k = Object.keys(x) as (keyof Tactics)[], fresh = k.filter(q => c.tac[q] !== x[q]); if (fresh.length && sk > 35) T.push({ k: 'plan', ic: 'tac', n: 62, t: `A plan for ${opp.name}`, b: `${t.see} ${t.so} Your usual instructions come back after the match.`, act: { n: 'Use it this once', k: 'plan' } }); if (opp.mgr.lvl >= 3 && (w.habit?.length ?? 0) >= 3 && !surprise(w) && odds(w, f!)[0] < 70) T.push({ k: 'read', ic: 'eye', n: opp.mgr.lvl >= 4 ? 58 : 44, t: `${opp.mgr.name} knows how you play`, b: `You have set up much the same way for weeks, and good coaches prepare for that. Change your shape or your line and the homework is wasted.`, to: { tab: 'squad', sub: 'tac' } }) }
-  if (A.filter(p => p.cond < 70).length >= 5 && w.training.load > 0) T.push({ k: 'load', ic: 'plus', n: 64, t: 'The players are tired', b: `${A.filter(p => p.cond < 70).length} men are under 70% energy. Lighter training would bring them back sooner.`, act: { n: 'Train lighter', k: 'load' } })
+  if (A.filter(p => p.cond < 70).length >= 5 && loadOf(w) > 0) T.push({ k: 'load', ic: 'plus', n: 64, t: 'The players are tired', b: `${A.filter(p => p.cond < 70).length} men are under 70% energy. Lighter training would bring them back sooner.`, act: { n: 'Train lighter', k: 'load' } })
   // the money
   if (c.cash < 0) T.push({ k: 'red', ic: 'coin', n: 99, t: 'The club is overdrawn', b: `You are ${eur(-c.cash)} below zero. Sell somebody or borrow before the board loses patience.`, to: { tab: 'club', sub: 'fin' } }); else if (L.dry && L.dry < L.left && L.end < 0) T.push({ k: 'dry', ic: 'coin', n: 92 - L.dry, t: `The money lasts about ${L.dry} week${L.dry > 1 ? 's' : ''}`, b: `At this pace you end the season ${eur(-L.end)} short. Wages are the biggest part of it.`, to: { tab: 'club', sub: 'fin' } })
   const off = Object.keys(c.biz?.offers ?? {}).filter(k => c.biz!.offers[k as 'shirt']?.L.length).length; if (off) T.push({ k: 'deal', ic: 'gift', n: 66, t: off > 1 ? `${off} sponsor places are open` : 'A sponsor place is open', b: 'Companies are waiting for your answer, and every week without one costs you money.', to: { tab: 'club', sub: 'biz' } })
@@ -122,7 +123,7 @@ export function counsel(w: World): Tip[] {
 export function follow(w: World, t: Tip): string {
   const c = w.C[w.user], a = t.act; if (!a) return ''; const p = w.P[a.b ?? a.a ?? 0]
   if (a.k === 'best') { autoXI(w); return 'The strongest fit eleven is picked' } if (a.k === 'swap') { trade(w, a.a!, a.b!); return `${p.l} comes in` }
-  if (a.k === 'plan') { const f = nextFx(w); if (f) planFor(w, tip(w.C[f.h === c.id ? f.a : f.h]).x(c.tac)); return 'The plan is set for this match only' } if (a.k === 'load') { w.training.load--; return 'Lighter training from today' }
+  if (a.k === 'plan') { const f = nextFx(w); if (f) planFor(w, tip(w.C[f.h === c.id ? f.a : f.h]).x(c.tac)); return 'The plan is set for this match only' } if (a.k === 'load') { const l = loadOf(w); w.training.load = Math.max(0, l - 1); return l ? 'Lighter training from today' : 'Training is as light as it gets' }
   if (a.k === 'up') { p.sq = 0; p.mor = clamp(p.mor + 20, 0, 100); return `${p.l} moves up to the first team` } if (a.k === 'list') { p.list = 1; return `${p.l} is for sale` } return ''
 }
 

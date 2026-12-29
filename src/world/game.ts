@@ -16,6 +16,7 @@ import { nameOf, outlook } from './books'
 import { CROWN, crownNight, line, LISTED, merit, NIGHT, seenNight, shortlist, skip } from './press'
 import { review } from './review'
 import { older, yearLetter } from './age'
+import { loadOf, mend, ok, sick } from './heal'
 import { BOTTOM, type OwnClub, ownClub } from './own'
 import { type Club, type Comp, COUNTRY, type Fixture, NATS, type Player, type World } from './types'
 
@@ -62,7 +63,7 @@ export function advance(w: World): Stop {
   playDay(w)
   if (w.day >= END_DAY) { endSeason(w); return 'season' }
   const before = w.msg.length ? w.msg[0].id : 0
-  w.day++; daily(w); if (w.over) return 'sacked'
+  w.day++; daily(w); if (sick(w)) mend(w); if (w.over) return 'sacked'
   if (today(w)) { helpTeam(w); return 'match' }
   if (onNow(w)) return 'dead'
   return w.msg.some(m => m.id > before && ((m.act && !m.act.done) || ['board', 'scout', 'youth'].includes(m.k))) ? 'mail' : 'day'
@@ -74,7 +75,7 @@ export function playDay(w: World) {
 /** how fast one of your injured men heals: 1 is a day every day */
 const heal = (w: World) => 1 + (Math.max(20, ...w.staff.filter(s => s.kind === 'physio').map(s => s.skill)) / 40 - 1) * 0.12
 /** the energy a man gets back in one night */
-const rest = (w: World, p: Player, med: number) => med * (0.75 + at(p, 'nat') / 220) * (p.club === w.user ? [1.18, 1, 0.8][w.training.load] : 1) + (p.club === w.user && w.training.focus === 'recovery' ? 2.2 : 0)
+const rest = (w: World, p: Player, med: number) => med * (0.75 + at(p, 'nat') / 220) * (p.club === w.user ? [1.18, 1, 0.8][loadOf(w)] : 1) + (p.club === w.user && w.training.focus === 'recovery' ? 2.2 : 0)
 const beds = (c?: Club) => (c ? 4.6 + c.fac.med * 0.32 : 5)
 /** the player as he will be in `n` days, if he does nothing but train until then */
 export function inDays(w: World, p: Player, n: number): Player {
@@ -124,10 +125,11 @@ export function fixXI(w: World): string[] {
 }
 import { baseOf, FORMATIONS, keyOf, letterOf } from '../engine/tactics'
 const FORM = (f: string) => FORMATIONS[f]
-const mp = (p: Player, i: number): MatchPlayer => ({ id: p.id, name: p.l, num: i, pos: p.pos, a: attrs(p), foot: p.foot, height: p.h, weight: p.w, cond: clamp(p.cond / 100, 0.35, 1), sharp: p.sharp / 100, morale: p.mor / 100 })
+const mp = (p: Player, i: number): MatchPlayer => ({ id: p.id, name: p.l, num: i, pos: p.pos, a: attrs(p), foot: p.foot, height: p.h, weight: p.w, cond: ok(p.cond) ? clamp(p.cond / 100, 0.35, 1) : 0.92, sharp: ok(p.sharp) ? p.sharp / 100 : 0.65, morale: ok(p.mor) ? p.mor / 100 : 0.65 })
 /** shirt numbers that stay the same all season */
 export function shirt(w: World, p: Player): number { const S = squad(w, p.club >= 0 ? p.club : w.user).sort((a, b) => a.joined - b.joined || b.ovr - a.ovr || a.id - b.id), want: Record<string, number[]> = { GK: [1, 13, 25], CB: [4, 5, 15, 24], LB: [3, 21], RB: [2, 22], DM: [6, 16], CM: [8, 14, 18], AM: [10, 20], LM: [11, 17], RM: [7, 19], LW: [11, 17], RW: [7, 19], ST: [9, 12, 23] }, used = new Set<number>(); for (const q of S) { let n = (want[q.pos] ?? []).find(x => !used.has(x)); if (!n) { n = 26; while (used.has(n)) n++ } used.add(n); if (q.id === p.id) return n } return 99 }
 export function setupMatch(w: World, f: Fixture): MatchSetup {
+  if (sick(w)) mend(w)
   const R = rosters(w), nums = (l: Player[]) => { const S = [...l].sort((a, b) => a.joined - b.joined || b.ovr - a.ovr || a.id - b.id), want: Record<string, number[]> = { GK: [1, 13, 25], CB: [4, 5, 15, 24], LB: [3, 21], RB: [2, 22], DM: [6, 16], CM: [8, 14, 18], AM: [10, 20], LM: [11, 17], RM: [7, 19], LW: [11, 17], RW: [7, 19], ST: [9, 12, 23] }, u = new Set<number>(), o = new Map<number, number>(); for (const q of S) { let n = (want[q.pos] ?? []).find(x => !u.has(x)); if (!n) { n = 26; while (u.has(n)) n++ } u.add(n); o.set(q.id, n) } return o }
   const mk = (id: number, home: boolean): MatchTeam => {
     const c = w.C[id], me = id === w.user, s = me ? { xi: c.xi, bench: c.bench } : pickXI(R[id], c.tac.formation), N = nums(R[id]); let tac: Tactics = { ...c.tac }
@@ -151,14 +153,15 @@ function prepare(w: World, c: Club, t: Tactics, home: boolean, L: number): Tacti
 }
 export interface Report { f: Fixture; gate: number; mvp: number; rt: Record<number, number>; ach: string[] }
 export function finishMatch(w: World, f: Fixture, m: Match): Report {
-  const s = m.s, c = comp(w, f), friendly = c.k === 'friendly'; f.hs = s.tm[0].score; f.as = s.tm[1].score; if (s.so) { f.ph = s.so.g[0]; f.pa = s.so.g[1] } f.done = 1
+  const s = m.s, c = comp(w, f), friendly = c.k === 'friendly'; f.hs = ok(s.tm[0].score) ? s.tm[0].score : 0; f.as = ok(s.tm[1].score) ? s.tm[1].score : 0; if (s.so) { f.ph = s.so.g[0]; f.pa = s.so.g[1] } f.done = 1
   const rt: Record<number, number> = {}, mins = Math.round(m.time() / 60); let mvp = -1, mb = 0
   for (const t of [0, 1] as const) {
     const T = m.set.teams[t], ga = t ? f.hs : f.as, gf = t ? f.as : f.hs, L = [...s.p.filter(p => p.team === t).map(p => ({ ref: p.ref, st: p.st, en: p.en, yel: p.yel, inj: p.inj, red: p.on ? 0 : 1 })), ...s.out.filter(o => o.team === t).map(o => ({ ref: o.ref, st: o.st, en: o.en, yel: o.yel, inj: o.inj, red: 0 }))]
     for (const x of L) {
+      for (const k in x.st) if (!ok((x.st as any)[k])) (x.st as any)[k] = 0
       const p = w.P[T.players[x.ref].id], end = x.st.off > 0 ? x.st.off : mins, min = clamp(end - x.st.on, 1, 120), won = gf > ga ? 0.15 : gf < ga ? -0.15 : 0, v = Math.round(clamp(Match.rating(x.st, p.pos, ga, min) + won - (x.red ? 1.4 : 0), 1, 10) * 10) / 10; rt[p.id] = v; if (v > mb) { mb = v; mvp = p.id }
       if (!friendly) played(w, p, v, x.st.g, x.st.as, min, ga === 0 && min > 60 && ['GK', 'CB', 'LB', 'RB'].includes(p.pos)); else p.sharp = clamp(p.sharp + 12, 0, 100)
-      p.cond = clamp(Math.round(x.en * 100) - 4, 20, 100); if (x.yel && !friendly) { p.st.yc++; if (p.st.yc % 5 === 0) { p.susp = 2; if (p.club === w.user) mail(w, 'medical', `${p.l} is suspended`, `Five yellow cards means he misses the next match.`, { who: p.id }) } } if (x.red && !friendly) { p.st.rc++; p.susp = 3 }
+      p.cond = ok(x.en) ? clamp(Math.round(x.en * 100) - 4, 20, 100) : 60; if (x.yel && !friendly) { p.st.yc++; if (p.st.yc % 5 === 0) { p.susp = 2; if (p.club === w.user) mail(w, 'medical', `${p.l} is suspended`, `Five yellow cards means he misses the next match.`, { who: p.id }) } } if (x.red && !friendly) { p.st.rc++; p.susp = 3 }
       if (x.inj) { injure(w, p); if (p.club === w.user) mail(w, 'medical', `${p.l}: ${p.injN.toLowerCase()}`, `The scan is back. He will be out for about ${Math.ceil(p.inj / 7)} week${p.inj > 7 ? 's' : ''}.`, { who: p.id }) }
     }
   }
@@ -173,7 +176,7 @@ export function finishMatch(w: World, f: Fixture, m: Match): Report {
   }
   if (!friendly) { grown(w, Object.keys(rt).map(Number).filter(id => w.P[id]?.club === w.user)); w.habit = [...(w.habit ?? []), { ...my.tac }].slice(-6) } planOver(w)
   w.lastXI = [...my.xi]; playDay(w); if (c.k !== 'league' && !friendly) advanceComp(w, c)
-  news(w, `${w.C[f.h].name} ${f.hs}-${f.as} ${w.C[f.a].name}${f.ph || f.pa ? ` (${f.ph}-${f.pa} pens)` : ''}`, 'result', w.user); return { f, gate, mvp, rt, ach: achieve(w) }
+  news(w, `${w.C[f.h].name} ${f.hs}-${f.as} ${w.C[f.a].name}${f.ph || f.pa ? ` (${f.ph}-${f.pa} pens)` : ''}`, 'result', w.user); if (sick(w)) mend(w); return { f, gate, mvp, rt, ach: achieve(w) }
 }
 
 export const ACH: Record<string, [string, string]> = { win1: ['Off the mark', 'Win your first match'], win50: ['Fifty up', 'Win 50 matches'], win200: ['Double century', 'Win 200 matches'], str8: ['Unstoppable', 'Win 8 in a row'], league: ['Champions', 'Win a league title'], cup: ['Cup kings', 'Win a domestic cup'], world: ['Top of the world', 'Win the World Champions Cup'], treble: ['Treble winners', 'Win three trophies in one season'], rags: ['Rise from nothing', 'Win promotion to a top division'], acad: ['Our own', 'Field five home-grown players in a season squad with 20+ appearances'], wonder: ['Wonderkid factory', 'Develop an academy player to 80+'], bank: ['Rich list', 'Have €250M in the bank'], naija: ['Pride of Naija', 'Win the World Champions Cup with a Nigerian club'], globe: ['Globetrotter', 'Win the league in three countries'], crown: ['Crown maker', 'Coach the winner of the Golden Crown'], coach: ['Coach of the season', 'Be voted the best coach in your league'], invinc: ['Invincibles', 'Finish a league season unbeaten'], legend: ['Legend', 'Reach a reputation of 95'], foe: ['Under his skin', 'Beat a rival coach five times'], peace: ['Bigger than that', 'End a feud with a rival coach in peace'], late: ['Before the clock stops', 'Sign a player in the last three hours of deadline day'] }

@@ -5,6 +5,7 @@ import * as db from '../state/db'
 import { autosave, bump, S, toast, useGame } from '../state/store'
 import { DIFF, DIFF_NOTE, newCareer } from '../world/game'
 import { makeWorld } from '../world/gen'
+import { broken } from '../world/heal'
 import { ord } from '../world/life'
 import { eur } from '../world/market'
 import { dateStr, squad, yearOf } from '../world/season'
@@ -18,7 +19,7 @@ const PLAIN = { a: '#1b2230', b: '#1b2230', c: '#e9edf3', pat: 0, shorts: '#111'
 /** put a loaded career on the table, and offer to walk back into a match that was cut short */
 export async function openCareer(w: World) {
   S.w = w; S.stack = []; S.tab = 'home'; S.resume = null; S.report = null
-  try { const l = await db.get<db.Live | null>('kv', 'live'); if (l) { const f = w.fx.find(x => x.id === l.fx); if (f && !f.done && f.day === w.day && l.set.teams[0].name === w.C[f.h].name && l.set.teams[1].name === w.C[f.a].name && l.set.teams.every(t => t.players.every(p => w.P[p.id]?.l === p.name))) S.resume = l } } catch { /* the career itself is fine */ }
+  try { const l = await db.get<db.Live | null>('kv', 'live'); if (l) { const f = w.fx.find(x => x.id === l.fx); if (f && !f.done && f.day === w.day && l.st.p.length === 22 && !broken([l.st, l.set], 1).length && l.set.teams[0].name === w.C[f.h].name && l.set.teams[1].name === w.C[f.a].name && l.set.teams.every(t => t.players.every(p => w.P[p.id]?.l === p.name))) S.resume = l } } catch { /* the career itself is fine */ }
   bump()
 }
 const KEPT = 'Your other career is kept under Load'

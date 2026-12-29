@@ -3,6 +3,7 @@ import { clamp } from '../core/math'
 import { chance, gauss, int, pick, range, rnd, shuffle, weighted } from '../core/rng'
 import { ATTRS, type AttrKey, type Pos } from '../engine/types'
 import { makeManager, makePlayer, styleTactics } from './gen'
+import { loadOf } from './heal'
 import { mail, news } from './mail'
 import { askPrice, bond, eur, games, going, nm, roots, wantWage, plans, shape } from './market'
 import { at, GKA, rate, value, weights } from './ratings'
@@ -20,7 +21,7 @@ const coach = (w: World, c: Club, k: Staff['kind']) => (c.id === w.user ? Math.m
 
 /** weekly growth and decline. Room to grow × age × minutes × facilities × character; old legs go before old heads. */
 export function develop(w: World, p: Player, c: Club | null) {
-  const r = w.rng, mine = c?.id === w.user, tr = c ? c.fac.train : 2, yth = c ? c.fac.youth : 1, load = mine ? w.training.load : 1, room = p.pot - p.ovr
+  const r = w.rng, mine = c?.id === w.user, tr = c ? c.fac.train : 2, yth = c ? c.fac.youth : 1, load = mine ? loadOf(w) : 1, room = p.pot - p.ovr
   const age = p.age, ageK = age < 18 ? 1.25 : age < 21 ? 1.15 : age < 24 ? 0.8 : age < 27 ? 0.42 : age < 30 ? 0.14 : 0
   const min = p.st.ap ? clamp(p.st.min / Math.max(1, (w.day / 7 - 3) * 60), 0, 1.15) : 0, pro = [1.18, 1.08, 1, 0.88, 0.8, 1.04, 1.14, 0.94][p.pers]
   const ment = mine && age < 22 && w.P.some(q => q && q.club === c!.id && q.age > 28 && q.pos === p.pos && (q.pers === 0 || q.pers === 5)) ? 1.1 : 1

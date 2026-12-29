@@ -32,7 +32,7 @@ export const squad = (w: World, c: number, sq?: 0 | 1 | 2) => { const o: Player[
 /** season-long index so we never scan 6,000 players for one squad */
 export function rosters(w: World): Player[][] { const o: Player[][] = w.C.map(() => []); w.P.forEach(p => { if (p && p.club >= 0) o[p.club].push(p) }); return o }
 
-const row = (t: number): Row => ({ t, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 })
+export const row = (t: number): Row => ({ t, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 })
 export const sortTable = (t: Row[]) => [...t].sort((a, b) => b.pts - a.pts || b.gf - b.ga - (a.gf - a.ga) || b.gf - a.gf || a.t - b.t)
 export const fxAdd = (w: World, c: number, r: number, day: number, h: number, a: number, ko: 0 | 1 = 0, n: 0 | 1 = 0, g = -1) => { const f: Fixture = { id: w.fid++, c, r, day, h, a, hs: 0, as: 0, done: 0, ko, n, ph: 0, pa: 0, g }; w.fx.push(f); return f }
 
@@ -87,7 +87,7 @@ export function trophy(w: World, t: number, c: Comp) {
 }
 export const winner = (f: Fixture) => (f.hs !== f.as ? (f.hs > f.as ? f.h : f.a) : f.ph > f.pa ? f.h : f.a)
 export function groupTable(w: World, c: Comp, g: number): Row[] { const T = c.groups[g].map(row); for (const f of w.fx) if (f.c === c.id && f.g === g && f.done) tally(T, f); return sortTable(T) }
-function tally(T: Row[], f: Fixture) { const h = T.find(x => x.t === f.h), a = T.find(x => x.t === f.a); if (!h || !a) return; h.p++; a.p++; h.gf += f.hs; h.ga += f.as; a.gf += f.as; a.ga += f.hs; if (f.hs > f.as) { h.w++; a.l++; h.pts += 3 } else if (f.hs < f.as) { a.w++; h.l++; a.pts += 3 } else { h.d++; a.d++; h.pts++; a.pts++ } }
+export function tally(T: Row[], f: Fixture) { const h = T.find(x => x.t === f.h), a = T.find(x => x.t === f.a); if (!h || !a) return; h.p++; a.p++; h.gf += f.hs; h.ga += f.as; a.gf += f.as; a.ga += f.hs; if (f.hs > f.as) { h.w++; a.l++; h.pts += 3 } else if (f.hs < f.as) { a.w++; h.l++; a.pts += 3 } else { h.d++; a.d++; h.pts++; a.pts++ } }
 export const compLabel = (c: Comp, f: Fixture) => (c.k === 'league' ? `${c.name} · Matchday ${f.r + 1}` : c.k === 'friendly' ? 'Pre-season friendly' : `${c.name} · ${c.rounds[f.r] ?? ''}`)
 
 export function money(w: World, c: Club, cat: string, amt: number) { amt = Math.round(amt); c.cash += amt; c.fin.season[cat] = (c.fin.season[cat] ?? 0) + amt }
