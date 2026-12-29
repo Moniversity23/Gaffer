@@ -101,31 +101,33 @@ float drape(vec3 r){float s=sign(r.x),ax=abs(r.x);vec2 p=vec2(ax,r.y);
   float hang=rid(vec2(r.x*19.+r.z*17.,r.y*2.6))*(1.-smoothstep(.95,1.3,r.y));
   return pull*.9+waist*.75+hang*.6;}
 `
-export interface NumberSheet { tex: THREE.Texture; cols: number; rows: number }
+export interface NumberSheet { tex: THREE.Texture; cols: number; rows: number; ink: string; edge: string }
 /** an edge for the shirt number, so it still reads where a stripe or a hoop runs under it in its own colour */
 export const numberEdge = (k: Kit): string => { if (!k.pat) return 'rgba(0,0,0,0)'; const v = (h: string) => { const n = parseInt(h.length === 4 ? h.slice(1).replace(/./g, '$&$&') : h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255] }, d = (x: string) => { const p = v(x), q = v(k.num); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) }; return d(k.a) > d(k.b) ? k.a : k.b }
-/** one sheet per team: number and name for every shirt */
+/** one sheet per team: number and name for every shirt. It holds only where the ink and its edge are, not their colours, so it is twice as sharp for the same memory and the letters keep a clean rim */
 export function numberSheet(list: { num: number; name: string }[], color: string, outline: string): NumberSheet {
-  const cols = 5, rows = 5, c = mkCanvas(1024, 1024)
-  const g = c.getContext('2d') as CanvasRenderingContext2D, w = 1024 / cols, h = 1024 / rows
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'
-  list.slice(0, 25).forEach((p, i) => {
-    const x = (i % cols) * w + w / 2, y = Math.floor(i / cols) * h
-    g.fillStyle = color; g.strokeStyle = outline
-    const nm = p.name.toUpperCase(); let s = 30; g.font = `700 ${s}px "Barlow Condensed", Arial Narrow, Arial, sans-serif`; while (g.measureText(nm).width > w - 16 && s > 14) { s -= 2; g.font = `700 ${s}px "Barlow Condensed", Arial Narrow, Arial, sans-serif` }
-    g.lineWidth = 5; g.strokeText(nm, x, y + 26); g.fillText(nm, x, y + 26)
-    g.font = '800 150px "Barlow Condensed", Arial Narrow, Arial, sans-serif'; g.lineWidth = 16; g.strokeText(String(p.num), x, y + 124); g.fillText(String(p.num), x, y + 124)
-  })
-  const t = new THREE.CanvasTexture(c as HTMLCanvasElement); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter
-  return { tex: t, cols, rows }
+  const cols = 5, rows = 5, S = list.length ? 1536 : 40, bare = /^(rgba\(.*, ?0\)|#.{6}00)$/.test(outline), out = new Uint8Array(S * S * 2)
+  if (list.length) {
+    const c = mkCanvas(S, S), g = c.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D, w = S / cols, h = S / rows, font = (n: number, b: number) => (g.font = `${b} ${n}px "Barlow Condensed", Arial Narrow, Arial, sans-serif`)
+    g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#0f0'; g.fillStyle = '#f00'
+    const put = (t: string, x: number, y: number, l: number) => { if (!bare) { g.lineWidth = l; g.strokeText(t, x, y) } g.fillText(t, x, y) }
+    list.slice(0, 25).forEach((p, i) => {
+      const x = (i % cols) * w + w / 2, y = Math.floor(i / cols) * h, nm = p.name.toUpperCase(); let s = 60; font(s, 700); while (g.measureText(nm).width > w * 0.86 && s > 24) font((s -= 2), 700)
+      put(nm, x, y + 40, 8); font(225, 800); put(String(p.num), x, y + 186, 24)
+    })
+    const d = g.getImageData(0, 0, S, S).data; for (let y = 0; y < S; y++) for (let x = 0, a = y * S * 4, o = (S - 1 - y) * S * 2; x < S; x++, a += 4, o += 2) { out[o] = d[a]; out[o + 1] = d[a + 1] }
+  }
+  const t = new THREE.DataTexture(out, S, S, THREE.RGFormat); t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true
+  return { tex: t, cols, rows, ink: color, edge: bare ? color : outline }
 }
 export interface BodyMatOpts { look: Look; kit: Kit; sheet: NumberSheet; cell: number; hi?: boolean; gk?: boolean; boots?: string; skinA: THREE.Texture; skinB: THREE.Texture; mask: THREE.Texture; capt?: boolean }
-export function bodyMaterial(o: BodyMatOpts): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: THREE.DoubleSide })
-  const L = o.look, K = o.kit, u: Record<string, { value: unknown }> = {
+/** what a man is painted with. `far` is the same man for the wide shot: the same skin, shirt, number and folds, without the pores, eyebrows and threads nobody can see from the stand, and with simpler light */
+export function bodyMaterial(o: BodyMatOpts, far?: Record<string, { value: unknown }>): THREE.Material {
+  const m = far ? new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: THREE.DoubleSide })
+  const L = o.look, K = o.kit, u: Record<string, { value: unknown }> = far ?? {
     tA: { value: o.skinA }, tB: { value: o.skinB }, tM: { value: o.mask }, tN: { value: o.sheet.tex }, uMix: { value: L.skin[2] }, uRa: { value: new THREE.Vector3(...L.ref[0]) }, uRb: { value: new THREE.Vector3(...L.ref[1]) }, uSk: { value: new THREE.Vector4(L.con, L.flush, L.freck, L.mole) }, uLip: { value: new THREE.Vector4(...L.lip) }, uBw: { value: new THREE.Vector4(...L.browP) }, uBc: { value: new THREE.Color(...L.browCol) }, uTint: { value: new THREE.Vector3(...L.tint) },
     uHair: { value: new THREE.Color(...L.hairCol) }, uCut: { value: new THREE.Vector4(L.hair ? CUTS[L.hair].y0 : 1.5, L.hair ? CUTS[L.hair].y1 : 1.51, L.hair ? Math.min(1, 0.42 + CUTS[L.hair].side * 110) : L.buzz, L.hair ? 1 : L.buzz) }, uRec: { value: L.rec }, uBeard: { value: new THREE.Vector3(L.beard, L.goatee, L.stubble) },
-    uKa: { value: col(K.a) }, uKb: { value: col(K.b) }, uKc: { value: col(K.c) }, uPat: { value: K.pat }, uSh: { value: col(K.shorts) }, uSo: { value: col(K.socks) }, uBo: { value: col(o.boots ?? '#f4f4f4') },
+    uKa: { value: col(K.a) }, uKb: { value: col(K.b) }, uKc: { value: col(K.c) }, uPat: { value: K.pat }, uSh: { value: col(K.shorts) }, uSo: { value: col(K.socks) }, uBo: { value: col(o.boots ?? '#f4f4f4') }, uNu: { value: col(o.sheet.ink) }, uNe: { value: col(o.sheet.edge) },
     uCell: { value: new THREE.Vector4((o.cell % o.sheet.cols) / o.sheet.cols, 1 - (Math.floor(o.cell / o.sheet.cols) + 1) / o.sheet.rows, 1 / o.sheet.cols, 1 / o.sheet.rows) }, uWet: { value: 0.25 }, uCap: { value: o.capt ? 1 : 0 }, uRim: { value: 0 },
   }
   m.userData.u = u
@@ -134,7 +136,8 @@ export function bodyMaterial(o: BodyMatOpts): THREE.MeshStandardMaterial {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPid;attribute float aAo;attribute float aEdge;varying float vEdge;attribute vec3 aRest;varying float vPid;varying float vAo;varying vec3 vRest;varying vec2 vU;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPid=aPid;vAo=aAo;vEdge=aEdge;vRest=aRest;vU=uv;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D tA,tB,tM,tN;uniform float uRim;uniform vec4 uCut;uniform float uRec;varying float vEdge;uniform float uMix,uPat,uWet,uCap;uniform vec3 uRa,uRb;uniform vec4 uSk,uLip,uBw;uniform vec3 uBc;uniform vec3 uTint,uHair,uBeard,uKa,uKb,uKc,uSh,uSo,uBo;uniform vec4 uCell;
+${far ? '#define FAR' : ''}
+uniform sampler2D tA,tB,tM,tN;uniform float uRim;uniform vec4 uCut;uniform float uRec;varying float vEdge;uniform float uMix,uPat,uWet,uCap;uniform vec3 uRa,uRb;uniform vec4 uSk,uLip,uBw;uniform vec3 uBc;uniform vec3 uTint,uHair,uBeard,uKa,uKb,uKc,uSh,uSo,uBo;uniform vec4 uCell;uniform vec3 uNu,uNe;
 varying float vPid;varying float vAo;varying vec3 vRest;varying vec2 vU;${NOISE}${HASH}${HAIRLINE}${CLOTH}
 float gRough;float gBump;vec3 gSss;
 `).replace('#include <map_fragment>', `
@@ -151,6 +154,7 @@ if(pid==0){
   // blood close to the skin: cheeks, end of the nose, ears
   float fl=exp(-dot((vec3(ax0,F.yz)-vec3(.043,1.597,.128))/vec3(.017,.016,.03),(vec3(ax0,F.yz)-vec3(.043,1.597,.128))/vec3(.017,.016,.03)))*.8+exp(-dot((F.xy-vec2(0.,1.594))/vec2(.012,.011),(F.xy-vec2(0.,1.594))/vec2(.012,.011)))*.7*zf+smoothstep(.074,.084,ax0)*step(1.58,F.y)*.6;
   c*=mix(vec3(1.),vec3(1.05,.84,.82),fl*uSk.y*(.75+vn(F.xy*160.)*.5));
+#ifndef FAR
   // lips: his own colour, soft at the edges
   float lx=ax0/.0255,ly=(F.y-1.5733)/mix(F.y>1.5733?.0062:.0082,.0022,smoothstep(.25,1.,lx));float lm=(1.-smoothstep(.5,1.12,length(vec2(lx*.96,ly))))*zf;c=mix(c,uTint*uLip.rgb*(.82+.18*kk),lm*uLip.w);
   // eyebrows: hairs that start upright by the nose and lie flat towards the temple
@@ -159,18 +163,30 @@ if(pid==0){
   float al=(1.-smoothstep(.35,1.35,abs(F.y-yc)/hh+(sn-.5)*1.1))*smoothstep(-.10,.12,bt+(sn-.5)*.1)*(1.-smoothstep(.86,1.06,bt))*zf;c=mix(c,uBc*(.75+sn*.5),al*(.62+.36*smoothstep(.25,.7,sn)));}}
   // freckles and moles
   if(uSk.z>0.){float f1=vn(F.xy*980.+3.),f2=vn(F.xy*560.+9.);float fz=exp(-pow((F.y-1.604)/.024,2.))*zf*smoothstep(.075,.05,ax0);c*=mix(vec3(1.),vec3(.80,.66,.56),smoothstep(.60,.86,f1*.6+f2*.45)*fz*uSk.z);}
-  if(uSk.w>0.){vec2 m1=vec2(fract(uSk.w*.37)-.5,fract(uSk.w*.61))*vec2(.09,.085)+vec2(0.,1.553);c*=mix(vec3(1.),vec3(.35,.26,.22),(1.-smoothstep(.0006,.0012,length(F.xy-m1)))*zf);}}
+  if(uSk.w>0.){vec2 m1=vec2(fract(uSk.w*.37)-.5,fract(uSk.w*.61))*vec2(.09,.085)+vec2(0.,1.553);c*=mix(vec3(1.),vec3(.35,.26,.22),(1.-smoothstep(.0006,.0012,length(F.xy-m1)))*zf);}
+#endif
+  }
+#ifdef FAR
+  float n=.6;
+#else
   float n=h21(floor(vU*${o.hi ? '2300.' : '512.'}))*.55+vn(vU*${o.hi ? '900.' : '260.'})*.6;
+#endif
   // scalp seen through the hair: thin and grey where the sides are clipped short, solid under length
   float hl=hairline(vRest,vEdge,uRec);float up=smoothstep(uCut.x,uCut.y,vRest.y);
   float d=vEdge<-.03?0.:smoothstep(-.003,.012,hl)*mix(uCut.z*smoothstep(-.006,.04,hl+up*.05),uCut.w,up);d=clamp(d*(.80+n*.32),0.,1.);
   c=mix(c,uHair*(.72+n*.42)+c*.05,d*.95);
+#ifdef FAR
+  float bn=.5;
+#else
   float bn=${o.hi ? 'vn(vec2(vRest.x*2600.+vRest.z*1900.,vRest.y*900.))*.5+vn(vec2(vRest.x*1300.-vRest.z*900.+vRest.y*500.,vRest.y*520.))*.5' : 'n'};
+#endif
   c*=mix(vec3(1.),vec3(.66,.68,.72),mk.g*uBeard.z*(.8+vn(vU*700.)*.25));float be=max(mk.g*uBeard.x,mk.b*uBeard.y*(1.-smoothstep(.72,1.12,length(vec2(vRest.x/.0245,(vRest.y-1.561)/.0275)))));float bd=smoothstep(.10,.95,be*(.62+bn*.72));
   c=mix(c,uHair*(.55+bn*.95)+.003,bd*(.62+.34*max(uBeard.x,uBeard.y)));
   gRough=mix(mix(.60,.55,uMix)+(vn(vU*60.)-.5)*.10,.96,max(d,bd))-uWet*.08;
   gSss=c*vec3(1.,.36,.22)*(1.-max(d,bd));
+#ifndef FAR
   gBump=(vn(vU*900.)*.5+vn(vU*430.))*.00022*(1.-d)+bn*bd*.0007+n*d*.00025;
+#endif
 }else if(pid==1){
   float x=vRest.x,y=vRest.y,z=vRest.z;if(y<.836+.012*cos(x*9.))discard;float ax=abs(x);float at=vU.x*1.4-.3;float seam=.158+max(0.,1.46-y)*.25;float sv=smoothstep(-aa*.7,aa*.7,ax-seam),sw=smoothstep(-.007,.007,ax-seam);bool sl=ax>seam;
   c=uKa;float s=0.;
@@ -182,17 +198,32 @@ if(pid==0){
   else if(uPat<6.5){s=(1.-sv)*(1.-smoothstep(.055-aa,.055+aa,abs(y-1.24)));}
   else{s=sv;}
   c=mix(c,uKb,s);
-  float cu=fwidth(vU.y);float trim=smoothstep(.45-cu,.45+cu,vU.y);trim=max(trim,smoothstep(.70,.705,at)*step(.0,ax-seam));
+  float cr=y>1.42?min(.0975-length(vec2(x,z-.012)),y-1.504+.041*smoothstep(-.03,.068,z)+.019):-1.;float trim=smoothstep(-aa*.5,aa*.5,cr);trim=max(trim,smoothstep(.70,.705,at)*step(.0,ax-seam));
   c=mix(c,uKc,trim);
-  if(z<.0&&ax<.16){vec2 q=vec2(-x/.30+.5,(y-1.055)/.36);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec4 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw);c=mix(c,t.rgb/max(t.a,.001),t.a);}}
-  if(z>.0){vec2 q=vec2((x+.075)/.1+.5,(y-1.275)/.11);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<.8){vec4 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw);c=mix(c,t.rgb/max(t.a,.001),t.a);}
+  if(z<.0&&ax<.16){vec2 q=vec2(-x/.30+.5,(y-1.055)/.36);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec2 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw).rg;float cv=min(1.,t.x+t.y);c=mix(c,mix(uNe,uNu,t.x/max(cv,.001)),cv);}}
+  if(z>.0){vec2 q=vec2((x+.075)/.1+.5,(y-1.275)/.11);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<.8){vec2 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw).rg;float cv=min(1.,t.x+t.y);c=mix(c,mix(uNe,uNu,t.x/max(cv,.001)),cv);}
     vec2 k=(vec2(x,y)-vec2(.082,1.318))/vec2(.024,.030);float sd=k.y>0.?max(abs(k.x),k.y*1.05):max(length(vec2(k.x,k.y*.86)),abs(k.x));vec3 bi=distance(uKb,uKc)<.3?uKa*.55:uKb;float bh=.10+fwidth(sd)*.6;c=mix(c,uKc,1.-smoothstep(1.-bh*.5,1.+bh*.5,sd));c=mix(c,bi,1.-smoothstep(.76-bh*.5,.76+bh*.5,sd));float ch=abs(k.y+.06-abs(k.x)*.55);c=mix(c,uKc,(1.-smoothstep(.10,.17,ch))*(1.-smoothstep(.40,.48,abs(k.x))));}
   if(uCap>.5&&x>.0&&at>.42&&at<.62)c=vec3(.85,.75,.05);
+#ifdef FAR
+  float fo=smoothstep(.18,.82,vn(vec2((ax*.8+y*.6)*6.+z*9.,(y*.8-ax*.6)*21.)))*smoothstep(.05,.16,ax)*.55+smoothstep(.18,.82,vn(vec2(x*7.+z*6.,y*24.+ax*6.)))*(1.-smoothstep(1.02,1.16,y))*.7;
+#else
   float fo=0.;if(sw>0.)fo+=sw*rid(vec2(at*7.+z*5.+vn(vRest.xy*8.)*.9,z*13.-y*9.))*.7;if(sw<1.)fo+=(1.-sw)*drape(vRest);
-  c*=.91+.11*fo;c*=1.-.25*(1.-smoothstep(.0,.0025,abs(y-.852-.012*cos(x*9.))));c*=1.-.14*(1.-smoothstep(.0005,.005,abs(ax-seam)))*step(1.25,y)*step(y,1.47);
+#endif
+  c*=${far ? '.86+.18' : '.91+.11'}*fo;c*=1.-.25*(1.-smoothstep(.0,.0025,abs(y-.852-.012*cos(x*9.))));c*=1.-.14*(1.-smoothstep(.0005,.005,abs(ax-seam)))*step(1.25,y)*step(y,1.47);
+#ifndef FAR
   gRough=.86;gBump=fo*.0065+vn(vec2(x*7.,y*6.+z*5.))*.006+vn(vRest.xy*vec2(1500.,1100.))*.00009;
-}else if(pid==2){if(vRest.y>.885)discard;c=uSh;float ax=abs(vRest.x);c=mix(c,uKc,1.-smoothstep(.006,.008,abs(vRest.z+.012)+step(ax,.13)));float ay=vRest.y;float fo=rid(vec2(ax*15.+vRest.z*13.,ay*3.+ax*2.))*.7+rid(vec2(ax*8.-ay*9.,ay*17.+vRest.z*5.)+3.)*smoothstep(.70,.86,ay)*.8;c*=.88+.15*fo;gRough=.84;gBump=fo*.0065+vn(vRest.xy*vec2(1300.,900.))*.00008;}
-else if(pid==3){c=uSo;float y=vRest.y;c=mix(c,uKc,smoothstep(.4,.401,y)*(1.-smoothstep(.424,.425,y)));gRough=.92;gBump=sin(atan(vRest.z,abs(vRest.x)-.19)*46.)*.00022*(1.-smoothstep(.0012,.004,aa));c*=.96+.08*vn(vRest.xy*vec2(40.,9.));}
+#endif
+}else if(pid==2){if(vRest.y>.885)discard;c=uSh;float ax=abs(vRest.x);c=mix(c,uKc,1.-smoothstep(.006,.008,abs(vRest.z+.012)+step(ax,.13)));float ay=vRest.y;
+#ifdef FAR
+  c*=.88+.15*(.25+.5*vn(vec2(ax*15.+vRest.z*13.,ay*3.+ax*2.)));}
+#else
+  float fo=rid(vec2(ax*15.+vRest.z*13.,ay*3.+ax*2.))*.7+rid(vec2(ax*8.-ay*9.,ay*17.+vRest.z*5.)+3.)*smoothstep(.70,.86,ay)*.8;c*=.88+.15*fo;gRough=.84;gBump=fo*.0065+vn(vRest.xy*vec2(1300.,900.))*.00008;}
+#endif
+else if(pid==3){c=uSo;float y=vRest.y;c=mix(c,uKc,smoothstep(.4,.401,y)*(1.-smoothstep(.424,.425,y)));
+#ifndef FAR
+  gRough=.92;gBump=sin(atan(vRest.z,abs(vRest.x)-.19)*46.)*.00022*(1.-smoothstep(.0012,.004,aa));c*=.96+.08*vn(vRest.xy*vec2(40.,9.));
+#endif
+  }
 else{float y=vRest.y,z=vRest.z,ax=abs(vRest.x);float mid=ax-(.196+z*.045);
   vec3 dk=mix(uBo*.18,vec3(.02),.4);c=uBo;
   // heel counter and toe wrap in a darker panel, a swept accent line on both flanks, laces up the tongue, moulded sole
@@ -200,18 +231,21 @@ else{float y=vRest.y,z=vRest.z,ax=abs(vRest.x);float mid=ax-(.196+z*.045);
   float sw=abs((y-.035)-(.055-(z-.02)*.42)*.8);c=mix(c,dk,(1.-smoothstep(.0035,.005,sw))*step(.012,abs(mid))*step(.0,z)*step(z,.15));
   float tong=(1.-smoothstep(.010,.014,abs(mid)))*step(.055,y)*step(.045,z)*step(z,.15);c=mix(c,dk*.8,tong);c=mix(c,vec3(.75),tong*step(.45,fract(z*95.)));
   c=mix(c,vec3(.72,.74,.76),step(y,.017));c=mix(c,vec3(.04),step(y,.010));
-  gRough=.46;gBump=vn(vec2(z*260.,(y+ax)*260.))*.00018;}
+#ifndef FAR
+  gRough=.46;gBump=vn(vec2(z*260.,(y+ax)*260.))*.00018;
+#endif
+  }
 float ao=mix(.42,1.,smoothstep(0.,.85,vAo));
 diffuseColor.rgb=c*mix(ao,1.,.15);
 `).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gRough,.2,1.);')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      .replace('#include <normal_fragment_maps>', far ? '' : `#include <normal_fragment_maps>
 {vec3 vp=-vViewPosition;vec3 sx=dFdx(vp),sy=dFdy(vp);float bx=dFdx(gBump),by=dFdy(gBump);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1)*faceDirection;vec3 gr=sign(dt)*(bx*r1+by*r2);vec3 nn=abs(dt)*normal-gr;if(dot(nn,nn)>1e-20)normal=normalize(nn);}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.5);reflectedLight.indirectDiffuse+=gSss*(.05+fr*.10)*${o.hi ? '1.0' : '.6'};
 // the lamps behind him draw a bright edge along his head, shoulders and arms, which lifts him off the grass
-if(uRim>0.){float up=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);reflectedLight.directSpecular+=(diffuseColor.rgb*1.5+.05)*vec3(.92,.97,1.1)*fr*smoothstep(-.35,.75,up)*uRim;}}`)
+if(uRim>0.){float up=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);reflectedLight.${far ? 'directDiffuse' : 'directSpecular'}+=(diffuseColor.rgb*1.5+.05)*vec3(.92,.97,1.1)*fr*smoothstep(-.35,.75,up)*uRim;}}`)
   }
-  m.customProgramCacheKey = () => 'body' + (o.hi ? 'H' : 'L')
+  m.customProgramCacheKey = () => 'body' + (far ? 'F' : o.hi ? 'H' : 'L')
   return m
 }
 export function faceMaterial(t: THREE.Texture): THREE.MeshStandardMaterial {
@@ -233,10 +267,10 @@ export class Human {
   group = new THREE.Group()
   mesh: THREE.SkinnedMesh
   hair: THREE.Mesh | null = null; face: THREE.Mesh
-  mats: Float32Array; private lod = -1
+  mats: Float32Array; private lod = -1; private near: THREE.Material; private wide = false
   private headM = new THREE.Matrix4()
-  constructor(public pk: Pack, public body: Body, head: HeadParts, mat: THREE.Material, hairMat: THREE.Material | null, faceMat: THREE.Material, hi = false) {
-    this.layers = hi ? [18, 7, 3] : [12, 6, 3]
+  constructor(public pk: Pack, public body: Body, head: HeadParts, mat: THREE.Material, hairMat: THREE.Material | null, faceMat: THREE.Material, hi = false, private far: THREE.Material | null = null) {
+    this.near = mat; this.layers = hi ? [18, 7, 3] : [12, 6, 3]
     const nb = pk.h.bones.length, bones = Array.from({ length: nb }, () => new THREE.Bone())
     const sk = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())); sk.update = () => {}
     this.mesh = new THREE.SkinnedMesh(body.geo[1], mat); this.mesh.bind(sk, new THREE.Matrix4()); this.mesh.bindMode = 'detached'; this.mesh.frustumCulled = false; this.mesh.castShadow = true
@@ -247,6 +281,8 @@ export class Human {
     this.group.scale.setScalar(body.look.scale)
   }
   setLod(l: number) { if (l === this.lod) return; this.lod = l; this.mesh.geometry = this.body.geo[l]; this.face.visible = l < 2; if (this.hair) { const g = this.hair.geometry as THREE.InstancedBufferGeometry, n = this.layers[l]; g.setIndex(g.userData.index[l]); g.instanceCount = n; (this.hair.material as THREE.Material).userData.u.uN.value = n } }
+  /** how tall he stands in the picture, in points: from the stand he wears the lighter paint. A gap between the two limits keeps him from changing to and fro */
+  setTall(px: number) { if (this.far && this.wide !== (this.wide ? px < 185 : px < 160)) { this.wide = !this.wide; this.mesh.material = this.wide ? this.far : this.near } }
   /** strand layers when close up, mid pitch and far away */
   layers: number[]
   /** call after writing this.mats */
@@ -257,11 +293,12 @@ export class Human {
     this.face.matrix.copy(this.headM); this.face.matrixWorldNeedsUpdate = true
     if (this.hair) { this.hair.matrix.copy(this.headM); this.hair.matrixWorldNeedsUpdate = true; const k = (this.hair.material as THREE.Material).userData.u.uNk.value as THREE.Matrix4; NK.fromArray(m, 4 * 16); k.copy(this.headM).invert().multiply(NK) }
   }
-  dispose() { this.mesh.skeleton.dispose(); (this.mesh.material as THREE.Material).dispose(); (this.face.material as THREE.Material).dispose(); this.face.geometry.dispose(); if (this.hair) { this.hair.geometry.dispose(); (this.hair.material as THREE.Material).dispose() } for (const g of this.body.geo) g.dispose() }
+  dispose() { this.mesh.skeleton.dispose(); this.near.dispose(); this.far?.dispose(); (this.face.material as THREE.Material).dispose(); this.face.geometry.dispose(); if (this.hair) { this.hair.geometry.dispose(); (this.hair.material as THREE.Material).dispose() } for (const g of this.body.geo) g.dispose() }
 }
-export async function makeHuman(pk: Pack, look: Look, kit: Kit, sheet: NumberSheet, cell: number, opt: { hi?: boolean; gk?: boolean; boots?: string; capt?: boolean; small?: boolean } = {}): Promise<Human> {
+export async function makeHuman(pk: Pack, look: Look, kit: Kit, sheet: NumberSheet, cell: number, opt: { hi?: boolean; gk?: boolean; boots?: string; capt?: boolean; small?: boolean; /** also paint him for the view from the stand */ stand?: boolean } = {}): Promise<Human> {
   const q = opt.hi && !opt.small ? '2' : '1'
   const [a, b, mask, face] = await Promise.all([tex(look.skin[0] + q), tex(look.skin[1] + q), tex('mask', false, 'png'), tex('face')])
   const body = buildBody(pk, look), head = buildHead(pk, body)
-  return new Human(pk, body, head, bodyMaterial({ look, kit, sheet, cell, skinA: a, skinB: b, mask, ...opt }), head.hair ? strandMaterial(hairSpec(look)) : null, faceMaterial(face), opt.hi)
+  const o = { look, kit, sheet, cell, skinA: a, skinB: b, mask, ...opt }, near = bodyMaterial(o)
+  return new Human(pk, body, head, near, head.hair ? strandMaterial(hairSpec(look)) : null, faceMaterial(face), opt.hi, opt.stand ? bodyMaterial(o, near.userData.u) : null)
 }

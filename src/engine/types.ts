@@ -73,7 +73,7 @@ export interface TeamState {
 export interface TStats { sho: number; sot: number; xg: number; cor: number; foul: number; yel: number; red: number; off: number; pas: number; pasC: number; tac: number; big: number; sav: number; third: number }
 export type Restart = 'kickoff' | 'throw' | 'corner' | 'goalkick' | 'freekick' | 'penalty' | 'drop'
 export interface Dead { kind: Restart; team: 0 | 1; x: number; z: number; t: number; min: number; taker: number; ready: number; dir: number; hurt?: number }
-export interface MEvent { t: number; k: string; team: number; p: number; p2: number; x: number; z: number; v: number }
+export interface MEvent { t: number; k: string; team: number; p: number; p2: number; x: number; z: number; v: number; h?: number /* the half it happened in; matches kept by an older version have none */ }
 export interface MatchState {
   tick: number
   clock: number // seconds of play time in the current half

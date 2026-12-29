@@ -83,16 +83,16 @@ export class MatchView {
     let n = 0; const tot = s.cast[0].length + s.cast[1].length
     for (const t of [0, 1] as const) {
       const sheet = numberSheet(s.cast[t].map(c => ({ num: c.num, name: c.name })), s.kits[t].num, numberEdge(s.kits[t])), gks = numberSheet(s.cast[t].map(c => ({ num: c.num, name: c.name })), s.gk[t].num, 'rgba(0,0,0,0)')
-      for (let i = 0; i < s.cast[t].length; i++) { const c = s.cast[t][i]; const h = await makeHuman(pk, c.look, c.gk ? s.gk[t] : s.kits[t], c.gk ? gks : sheet, i, { hi: q.hi, boots: c.boots, capt: c.capt }); (h.mesh.material as THREE.Material).userData.u.uRim.value = 1.5; this.spare.set(t + ':' + i, h); progress(0.35 + (0.6 * ++n) / tot, 'Players in the tunnel') }
+      for (let i = 0; i < s.cast[t].length; i++) { const c = s.cast[t][i]; const h = await makeHuman(pk, c.look, c.gk ? s.gk[t] : s.kits[t], c.gk ? gks : sheet, i, { hi: q.hi, boots: c.boots, capt: c.capt, stand: true }); (h.mesh.material as THREE.Material).userData.u.uRim.value = 1.5; this.spare.set(t + ':' + i, h); progress(0.35 + (0.6 * ++n) / tot, 'Players in the tunnel') }
     }
     // The referee wears black unless a team plays in something close to it, then the first bright colour that nobody on the pitch has on
     const rgb = (h: string) => new THREE.Color(h).toArray().map(v => Math.sqrt(v)), gap = (h: string) => Math.min(...[...s.kits, ...s.gk].map(k => { const a = rgb(h), b = rgb(k.a); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) }))
     const tops = ['#0d0e12', '#e9d820', '#59c2ee', '#ef6a1f', '#d43a8c'], shirt = tops.find(h => gap(h) > 0.45) ?? tops.sort((a, b) => gap(b) - gap(a))[0]
-    const rs = numberSheet([], '#fff', '#fff'); const r = await makeHuman(pk, s.refLook, { a: shirt, b: shirt, c: shirt === '#0d0e12' ? '#e8d21d' : '#0d0e12', pat: 0, shorts: '#0d0e12', socks: '#0d0e12', num: '#fff' }, rs, 24, { boots: '#111' }); this.men[22] = r; this.scene.add(r.group)
+    const rs = numberSheet([], '#fff', '#fff'); const r = await makeHuman(pk, s.refLook, { a: shirt, b: shirt, c: shirt === '#0d0e12' ? '#e8d21d' : '#0d0e12', pat: 0, shorts: '#0d0e12', socks: '#0d0e12', num: '#fff' }, rs, 24, { boots: '#111', stand: true }); this.men[22] = r; this.scene.add(r.group)
     for (let i = 0; i < NA; i++) this.actor.push(idleActor(i))
     this.resize(); progress(0.97, 'Kick-off')
     // everyone who may play today is made ready now, the bench as well: the first sight of a man must not cost a hiccup in the middle of a move
-    const bench = [...this.spare.values()]; for (const h of bench) { h.setLod(1); this.scene.add(h.group) } await this.R.compileAsync(this.scene, this.cam); for (const h of bench) this.scene.remove(h.group)
+    const bench = [...this.spare.values()]; for (const h of bench) { h.setLod(1); this.scene.add(h.group) } for (const px of [1, 999]) { for (const h of [...bench, r]) h.setTall(px); await this.R.compileAsync(this.scene, this.cam) } for (const h of bench) this.scene.remove(h.group)
   }
   /** who is standing in each of the 22 places right now */
   lineup(refs: number[]) {
@@ -155,7 +155,7 @@ export class MatchView {
       h.group.position.set(s.x, 0, s.z); h.group.rotation.y = Math.PI / 2 - yaw
       sph.center.set(s.x, 0.9, s.z); sph.radius = 1.6; const seen = fr.intersectsSphere(sph); if (!seen && this.moving) { sph.center.set(s.x + 0.6, 0.6, s.z + 0.7); sph.radius = 2.4; h.group.visible = fr.intersectsSphere(sph); sph.center.set(s.x, 0.9, s.z) } else h.group.visible = seen // out of the picture he is drawn only as long as his shadow may still fall into it
       const d = this.cam.position.distanceTo(sph.center), px = (k / d) * H
-      h.setLod(px > 230 * ease ? 0 : px > 74 * ease ? 1 : 2)
+      h.setLod(px > 230 * ease ? 0 : px > 74 * ease ? 1 : 2); h.setTall(px / ease)
       if (h.group.visible) {
         a.fwd = s.vx * c + s.vz * sn; a.side = s.vx * sn - s.vz * c; a.phase = s.phase; a.act = s.act; a.at = s.at; a.ad = s.ad; a.ax = s.ax; a.ay = s.ay; a.az = s.az; a.lean = s.lean; a.pitch = s.pitch; a.tired = 1 - s.en; a.time = t; a.gk = i === 0 || i === 11
         if (s.act === 'dive') a.ax = s.ax * -(Math.sin(yaw + Math.PI / 2) > 0 ? 1 : -1) // world side → his own side

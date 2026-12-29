@@ -72,9 +72,9 @@ export function open(x: Scene, go = 1): { set: MatchSetup; st: MatchState; ev: M
   const when = T.map(() => range(r, 6, kind.min - 4)).sort((a, b) => a - b); if (T.length && kind.min > 46) when[T.length - 1] = kind.min - 0.6
   const head = T.slice(0, -1).sort(() => (pick(r, [0, 1]) ? 1 : -1)); [...head, ...T.slice(-1)].forEach((t, i) => {
     const L = s.p.filter(p => p.team === t && p.on && p.slot > 0), pos = (p: (typeof L)[0]) => FORMATIONS[s.tm[t].tac.formation][p.slot].pos, by = weighted(r, L, p => (/ST|W/.test(pos(p)) ? 6 : /AM|CM|LM|RM/.test(pos(p)) ? 2.5 : 0.6)), to = pick(r, L.filter(p => p !== by)), set1 = chance(r, 0.66) ? to.i : -1
-    by.st.g++; by.st.sho++; by.st.sot++; if (set1 >= 0) { to.st.as++; to.st.key++ } const a = s.tm[t].st; a.sho++; a.sot++; a.xg += 0.31; m.ev.push({ t: when[i] * 60, k: 'goal', team: t, p: by.i, p2: set1, x: s.tm[t].dir * 52, z: 0, v: 0 })
+    by.st.g++; by.st.sho++; by.st.sot++; if (set1 >= 0) { to.st.as++; to.st.key++ } const a = s.tm[t].st; a.sho++; a.sot++; a.xg += 0.31; m.ev.push({ t: when[i] * 60, k: 'goal', team: t, p: by.i, p2: set1, x: s.tm[t].dir * 52, z: 0, v: 0, h: when[i] < 45 ? 1 : 2 })
   })
-  m.ev.sort((a, b) => a.t - b.t); s.tm[0].score = sc[0]; s.tm[1].score = sc[1]; s.tm[last].mom = 0.35; s.tm[1 - last].mom = -0.2
+  m.ev.sort((a, b) => (a.h ?? 1) - (b.h ?? 1) || a.t - b.t); s.tm[0].score = sc[0]; s.tm[1].score = sc[1]; s.tm[last].mom = 0.35; s.tm[1 - last].mom = -0.2
   s.kickTeam = last as 0 | 1; s.jump = Math.max(0, at - 45 * 60); for (const p of s.p) p.en = clamp(p.en * (p.team === me && kind.legs ? kind.legs : 1) - (kind.min - 45) * 0.004, 0.2, 1)
   return { set, st: m.snapshot(), ev: m.ev.slice() }
 }

@@ -92,7 +92,7 @@ export function describe(e: MEvent, n: (p: number) => string, club: (t: number) 
     case 'penalty': return { t: `Penalty to ${club(e.team)}! ${b} fouled ${a}`, big: 2 }; case 'offside': return { t: `${a} is flagged offside`, big: 0 }; case 'corner': return { t: `Corner to ${club(e.team)}`, big: 0 }
     case 'tackle': return X > -20 ? { t: V([`${a} wins it from ${b}`, `Good challenge by ${a}`, `${a} takes it off ${b}`]), big: 0 } : { t: `${a} with a vital tackle on ${b}`, big: 0 }
     case 'dribble': return { t: `${a} goes past ${b}`, big: 0 }; case 'injury': return { t: `${a} is down injured`, big: 1 }; case 'added': return { t: `${e.v} minute${e.v > 1 ? 's' : ''} added`, big: 1 }
-    case 'ht': return { t: 'Half-time', big: 1 }; case 'ft': return { t: 'Full-time', big: 2 }; case 'half': return { t: e.v === 2 ? 'Second half under way' : e.v === 5 ? 'It goes to penalties' : 'Extra time', big: 1 }
+    case 'ht': return { t: 'Half-time', big: 1 }; case 'ft': return { t: 'Full-time', big: 2 }; case 'half': return { t: e.v === 2 ? (e.t > 2760 ? 'They kick off again' : 'Second half under way') : e.v === 5 ? 'It goes to penalties' : 'Extra time', big: 1 }
     case 'tactic': return { t: `${club(e.team)} change their approach`, big: 1 }; case 'sogoal': return { t: `${a} scores for ${club(e.team)}`, big: 1 }; case 'somiss': return { t: e.v === 1 ? `${a} has his penalty saved` : e.v === 2 ? `${a}'s penalty comes back off the frame` : `${a} misses the target`, big: 1 }
   }
   return null

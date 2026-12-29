@@ -112,7 +112,7 @@ export class Match {
     this.vmax[p.i] = 7.55 + 2.15 * Math.min(1, a.pac); this.acc[p.i] = 5.2 + 3.2 * Math.min(1, a.acc)
   }
 
-  emit(k: string, team = -1, p = -1, p2 = -1, v = 0, x = this.s.ball.x, z = this.s.ball.z) { this.ev.push({ t: this.time(), k, team, p, p2, x, z, v }) }
+  emit(k: string, team = -1, p = -1, p2 = -1, v = 0, x = this.s.ball.x, z = this.s.ball.z) { this.ev.push({ t: this.time(), k, team, p, p2, x, z, v, h: this.s.half }) }
   /** match time in seconds, counting halves the way a scoreboard does */
   time() { const s = this.s; return s.clock + [0, 0, HALF, HALF * 2, HALF * 2 + 900, HALF * 2 + 1800][s.half] }
   halfLen() { return this.s.half > 2 ? 900 : HALF }

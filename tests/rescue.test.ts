@@ -3,7 +3,7 @@ import { createElement as h, type FC } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Match } from '../src/engine/match'
-import { Session } from '../src/match/session'
+import { minute, Session } from '../src/match/session'
 import * as db from '../src/state/db'
 import { flush, leave, S } from '../src/state/store'
 import { achieve } from '../src/world/game'
@@ -27,6 +27,7 @@ describe('the rescue of the day', () => {
   it.each(Array.from({ length: 10 }, (_, i) => [kindOf(20820 + i).t, 20820 + i] as const))('%s starts as told and plays to the end', (_, n) => {
     const x = scene(n), { set, st, ev } = open(x), k = x.kind, me = x.me, T = st.tm; expect(st.phase).toBe('break'); expect(st.half).toBe(1); expect([T[me].score, T[1 - me].score]).toEqual(k.sc); expect(broken(st)).toEqual([])
     const goals = ev.filter(e => e.k === 'goal'); expect(goals.length).toBe(k.sc[0] + k.sc[1]); for (const t of [0, 1]) expect(goals.filter(e => e.team === t).length).toBe(T[t].score); for (const e of goals) { expect(e.t).toBeLessThan(k.min * 60); expect(e.p < 11 ? 0 : 1).toBe(e.team); expect(e.p % 11).not.toBe(0); expect(e.p2).not.toBe(e.p) } expect(ev.every((e, i) => !i || e.t >= ev[i - 1].t)).toBe(true)
+    for (const e of goals) expect(Number(minute(e.t, e.h!))).toBeLessThanOrEqual(k.min); const ht = ev.findIndex(e => e.k === 'ht'); expect(ev.every((e, i) => (e.h === 2) === i > ht)).toBe(true) // the scorers read 58', never 45+13'
     expect(st.p.filter(p => p.team === me && p.on).length).toBe(k.red ? 10 : 11); expect(st.p.filter(p => p.team !== me && p.on).length).toBe(11)
     const s = new Session(set, null, { who: () => null, club: ['', ''], clubName: ['A', 'B'], home: 0 }, i => `man ${i}`, { st: structuredClone(st), ev: ev.slice() }); let paused = 0; s.onBreak = () => { paused++ }; s.begin('text'); expect(paused).toBe(1); expect(s.phase).toBe('break'); expect(s.feed.filter(l => l.t.startsWith('GOAL!')).length).toBe(goals.length); s.resume(); expect(s.phase).not.toBe('break'); expect(Math.floor(s.m.time() / 60)).toBe(k.min);
     const m = s.m; m.runAll(); expect(m.s.phase).toBe('end'); expect(m.time()).toBeGreaterThan(5390); const w = starsFor(k, me, m); expect(w).toBeGreaterThanOrEqual(0); expect(w).toBeLessThanOrEqual(3); const d = m.s.tm[me].score - m.s.tm[1 - me].score; if (k.ko) expect(d !== 0 || (!!m.s.so && m.s.so.g[0] !== m.s.so.g[1])).toBe(true); if (!k.ko) expect(w > 0).toBe(k.need[0] === 'draw' ? d >= 0 : d > 0); s.close()
