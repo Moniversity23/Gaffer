@@ -64,7 +64,7 @@ export function makeStaff(r: RngState, id: number, kind: Staff['kind'], skill: n
 
 export function makeWorld(seed: number, yr = 2026): World {
   const rng = makeRng(seed), r = rng
-  const w: World = { v: 2, seed, rng, day: 0, yr, pid: 1, mid: 1, fid: 1, P: [], C: [], comps: [], fx: [], msg: [], news: [], me: null as any, user: -1, staff: [], staffPool: [], know: {}, short: [], bids: [], acad: {}, training: { focus: 'balanced', load: 1 }, lastXI: [], rec: {}, hof: [], awards: [], intl: [], ntr: {}, coef: { ENG: 92, ESP: 88, GER: 82, ITA: 82, FRA: 70, BRA: 64, POR: 60, NGA: 38 }, offers: [], summer: 0, over: 0, rel: {}, prefs: { quality: 'balanced', view: 'extended', vol: 0.9, com: 1, crowd: 0.8, len: 1 }, past: [], sold: [], tseen: {} }
+  const w: World = { v: 2, seed, rng, day: 0, yr, pid: 1, mid: 1, fid: 1, P: [], C: [], comps: [], fx: [], msg: [], news: [], me: null as any, user: -1, staff: [], staffPool: [], know: {}, short: [], bids: [], acad: {}, training: { focus: 'balanced', load: 1 }, lastXI: [], rec: {}, hof: [], awards: [], intl: [], ntr: {}, coef: { ENG: 92, ESP: 88, GER: 82, ITA: 82, FRA: 70, BRA: 64, POR: 60, NGA: 38 }, offers: [], summer: 0, over: 0, rel: {}, prefs: { quality: 'balanced', view: 'full', vol: 0.9, com: 1, crowd: 0.8, len: 1 }, past: [], sold: [], tseen: {} }
   for (const nat of Object.keys(NATS) as Nat[]) {
     const src = (clubs as any)[nat], info = NATS[nat]
     for (const t of [1, 2] as const) (src['t' + t] as string[]).forEach((name, i) => {

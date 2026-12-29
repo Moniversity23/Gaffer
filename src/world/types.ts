@@ -83,6 +83,8 @@ export interface Foe {
   used?: string[] // the lines he has already tried before a match
 }
 export interface Manager { name: string; nat: string; grp: string; seed: number; age: number; rep: number; xp: number; style: string; career: { yr: number; club: number; pos: number; w: number; d: number; l: number; tr: string[] }[]; tro: { yr: number; c: string; club: number }[]; w: number; d: number; l: number; gf: number; ga: number; ach: string[]; diff: number; sacked: number; start: number; streak: number; best: number; cos?: number }
+/** your rescue book. n: the day of the last try, last: the last day one was played to the end, run: days in a row, top: the longest row, all: every star */
+export interface Rescue { n: number; tries: number; best: number; last: number; run: number; top: number; all: number; days: number; log: { n: number; s: number }[] }
 export interface World {
   v: number; seed: number; rng: RngState; day: number; yr: number; pid: number; mid: number; fid: number
   P: Player[]; C: Club[]; comps: Comp[]; fx: Fixture[]; msg: Msg[]; news: { day: number; yr: number; t: string; k: string; c: number; p: number }[]
@@ -98,6 +100,7 @@ export interface World {
   dd?: Dead | null; foe?: Foe | null; foes?: { name: string; h: [number, number, number]; yr: number; how: string }[] // a transfer window's last day, your enemy, and the old ones
   shapes?: 1 // the other coaches know the versions of a shape
   ages?: 1 // everybody gets older on the first day of a season, and missed birthdays have been made up
+  res?: Rescue // the rescue of the day
   gala?: Gala; room?: Room | null; spoke?: number; rev?: Review // the award race, an open press conference, the last match you spoke about, last season on one page
 }
 export const NATS: Record<Nat, { name: string; flag: string; grps: [string, number][]; lv: [number, number]; tv: number; l1: string; l2: string; cup: string }> = {

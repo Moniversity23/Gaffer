@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { type Look, WARPS } from './identity'
 import { mkCanvas, type Pack, tex } from './assets'
+import { tailor } from './tailor'
 import { CUTS, HAIRLINE, HASH, hairGeometry, type HairSpec, scalpOf, strandMaterial } from './hair'
 
 export interface Kit { a: string; b: string; c: string; pat: number; shorts: string; socks: string; num: string }
@@ -42,22 +43,10 @@ export function buildBody(pk: Pack, look: Look): Body {
   return { geo, joints: J, delta, look }
 }
 const sst = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
-/** tailoring: shirt sits over neck and shorts instead of through them, and shoulders come in to an athlete's width */
+/** the shared tailoring, and shoulders that come in to an athlete's width */
 function fit(pk: Pack, pos: Float32Array, J: Float32Array) {
-  const q = pk.pos, n = pk.h.n, inn = (x: number) => Math.sign(x) * 0.016 * sst(0.07, 0.2, Math.abs(x))
-  for (let i = 0; i < n; i++) {
-    const a = i * 3, x = q[a], y = q[a + 1], z = q[a + 2], id = pk.pid[i]
-    if (id === 0 && y > 1.38 && y < 1.53 && Math.abs(x) < 0.13) { // neck skin tucks in under the collar
-      const line = 1.504 - 0.041 * sst(-0.03, 0.068, z), k = sst(-0.006, 0.014, line - y) * 0.017, l = Math.hypot(x, z - 0.012) || 1; pos[a] -= (x / l) * k; pos[a + 2] -= ((z - 0.012) / l) * k
-    } else if (id === 1) {
-      if (y > 1.42 && Math.abs(x) < 0.13) { const line = 1.504 - 0.041 * sst(-0.03, 0.068, z), k = sst(0.045, 0, line - y), l = Math.hypot(x, z - 0.012) || 1; pos[a] += (x / l) * k * 0.005; pos[a + 2] += ((z - 0.012) / l) * k * 0.005; pos[a + 1] += k * 0.005 }
-      if (y < 1) { const k = sst(1, 0.8, y) * 0.01, l = Math.hypot(x, z - 0.02) || 1; pos[a] += (x / l) * k; pos[a + 2] += ((z - 0.02) / l) * k }
-    } else if (id === 2) { // less balloon in the legs, and slim under the shirt
-      const up = sst(0.76, 0.86, y), l = Math.hypot(x, z - 0.02) || 1; pos[a] -= (x / l) * up * 0.016; pos[a + 2] -= ((z - 0.02) / l) * up * 0.016
-      const c = Math.sign(x) * 0.135, k = 0.12 * (1 - sst(0.74, 0.84, y)); pos[a] += (c - x) * k; pos[a + 2] += (0.025 - z) * k
-    }
-    if (y > 0.9) pos[a] -= inn(x) * sst(0.95, 1.2, y)
-  }
+  const q = pk.pos, n = pk.h.n, o = tailor(pk), inn = (x: number) => Math.sign(x) * 0.016 * sst(0.07, 0.2, Math.abs(x))
+  for (let i = 0; i < n * 3; i += 3) { pos[i] += o[i]; pos[i + 1] += o[i + 1]; pos[i + 2] += o[i + 2]; if (q[i + 1] > 0.9) pos[i] -= inn(q[i]) * sst(0.95, 1.2, q[i + 1]) }
   for (let b = 6; b < 14; b++) J[b * 3] -= inn(J[b * 3])
 }
 function normals(p: Float32Array, ix: Uint16Array, weld?: Uint16Array): Float32Array {
@@ -107,8 +96,8 @@ float rid(vec2 p){float n=vn(p)*.72+vn(p*2.1+4.7)*.28;return smoothstep(.18,.82,
 // drapery: long soft folds that fan out from the armpits and gather at the waist
 float drape(vec3 r){float s=sign(r.x),ax=abs(r.x);vec2 p=vec2(ax,r.y);
   vec2 d=vec2(p.x*.80+p.y*.60,-p.x*.60+p.y*.80);d+=.03*vec2(vn(r.xy*9.),vn(r.yx*9.+7.));
-  float pull=rid(vec2(d.x*6.,d.y*21.)+s*3.7+step(0.,r.z)*11.)*smoothstep(.05,.16,ax)*smoothstep(1.02,1.2,r.y)*(1.-smoothstep(1.38,1.46,r.y));
-  float waist=rid(vec2(r.x*7.+r.y*3.,r.y*24.+r.x*s*6.)+step(0.,r.z)*5.)*(1.-smoothstep(1.02,1.16,r.y))*smoothstep(.79,.86,r.y);
+  float pull=rid(vec2(d.x*6.+r.z*9.,d.y*21.)+s*3.7)*smoothstep(.05,.16,ax)*smoothstep(1.02,1.2,r.y)*(1.-smoothstep(1.38,1.46,r.y));
+  float waist=rid(vec2(r.x*7.+r.y*3.+r.z*6.,r.y*24.+ax*6.+r.z*3.))*(1.-smoothstep(1.02,1.16,r.y))*smoothstep(.79,.86,r.y);
   float hang=rid(vec2(r.x*19.+r.z*17.,r.y*2.6))*(1.-smoothstep(.95,1.3,r.y));
   return pull*.9+waist*.75+hang*.6;}
 `
@@ -152,6 +141,7 @@ float gRough;float gBump;vec3 gSss;
 int pid=int(vPid+.5);vec3 c;gRough=.75;gBump=0.;gSss=vec3(0.);
 float aa=fwidth(vRest.x)+fwidth(vRest.y);
 if(pid==0){
+  if(abs(vRest.x)<.27&&(vRest.y>.592&&vRest.y<.8||vRest.y<.405))discard;
   vec3 a=texture2D(tA,vU).rgb,b=texture2D(tB,vU).rgb;vec3 mk=texture2D(tM,vU).rgb;
   // the photographs give the detail, his own tone gives the colour
   vec3 kk=mix(a/uRa,b/uRb,uMix);kk=pow(clamp(kk,.02,3.),vec3(uSk.x));kk=mix(kk,vec3(1.),mk.r*.9);
@@ -192,7 +182,7 @@ if(pid==0){
   else if(uPat<6.5){s=(1.-sv)*(1.-smoothstep(.055-aa,.055+aa,abs(y-1.24)));}
   else{s=sv;}
   c=mix(c,uKb,s);
-  float trim=smoothstep(1.478,1.482,y-ax*.12)*step(ax,.12);trim=max(trim,smoothstep(.70,.705,at)*step(.0,ax-seam));
+  float cu=fwidth(vU.y);float trim=smoothstep(.45-cu,.45+cu,vU.y);trim=max(trim,smoothstep(.70,.705,at)*step(.0,ax-seam));
   c=mix(c,uKc,trim);
   if(z<.0&&ax<.16){vec2 q=vec2(-x/.30+.5,(y-1.055)/.36);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec4 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw);c=mix(c,t.rgb/max(t.a,.001),t.a);}}
   if(z>.0){vec2 q=vec2((x+.075)/.1+.5,(y-1.275)/.11);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<.8){vec4 t=texture2D(tN,uCell.xy+vec2(q.x,q.y)*uCell.zw);c=mix(c,t.rgb/max(t.a,.001),t.a);}
@@ -201,8 +191,8 @@ if(pid==0){
   float fo=0.;if(sw>0.)fo+=sw*rid(vec2(at*7.+z*5.+vn(vRest.xy*8.)*.9,z*13.-y*9.))*.7;if(sw<1.)fo+=(1.-sw)*drape(vRest);
   c*=.91+.11*fo;c*=1.-.25*(1.-smoothstep(.0,.0025,abs(y-.852-.012*cos(x*9.))));c*=1.-.14*(1.-smoothstep(.0005,.005,abs(ax-seam)))*step(1.25,y)*step(y,1.47);
   gRough=.86;gBump=fo*.0065+vn(vec2(x*7.,y*6.+z*5.))*.006+vn(vRest.xy*vec2(1500.,1100.))*.00009;
-}else if(pid==2){c=uSh;float ax=abs(vRest.x);c=mix(c,uKc,1.-smoothstep(.006,.008,abs(vRest.z+.012)+step(ax,.13)));float ay=vRest.y;float fo=rid(vec2(ax*15.+vRest.z*13.,ay*3.+ax*2.))*.7+rid(vec2(ax*8.-ay*9.,ay*17.+vRest.z*5.)+3.)*smoothstep(.70,.86,ay)*.8;c*=.88+.15*fo;gRough=.84;gBump=fo*.0065+vn(vRest.xy*vec2(1300.,900.))*.00008;}
-else if(pid==3){c=uSo;float y=vRest.y;c=mix(c,uKc,smoothstep(.4,.401,y)*(1.-smoothstep(.424,.425,y)));gRough=.9;gBump=sin(vRest.y*900.)*.0002;}
+}else if(pid==2){if(vRest.y>.885)discard;c=uSh;float ax=abs(vRest.x);c=mix(c,uKc,1.-smoothstep(.006,.008,abs(vRest.z+.012)+step(ax,.13)));float ay=vRest.y;float fo=rid(vec2(ax*15.+vRest.z*13.,ay*3.+ax*2.))*.7+rid(vec2(ax*8.-ay*9.,ay*17.+vRest.z*5.)+3.)*smoothstep(.70,.86,ay)*.8;c*=.88+.15*fo;gRough=.84;gBump=fo*.0065+vn(vRest.xy*vec2(1300.,900.))*.00008;}
+else if(pid==3){c=uSo;float y=vRest.y;c=mix(c,uKc,smoothstep(.4,.401,y)*(1.-smoothstep(.424,.425,y)));gRough=.92;gBump=sin(atan(vRest.z,abs(vRest.x)-.19)*46.)*.00022*(1.-smoothstep(.0012,.004,aa));c*=.96+.08*vn(vRest.xy*vec2(40.,9.));}
 else{float y=vRest.y,z=vRest.z,ax=abs(vRest.x);float mid=ax-(.196+z*.045);
   vec3 dk=mix(uBo*.18,vec3(.02),.4);c=uBo;
   // heel counter and toe wrap in a darker panel, a swept accent line on both flanks, laces up the tongue, moulded sole

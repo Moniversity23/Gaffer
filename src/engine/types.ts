@@ -52,6 +52,7 @@ export interface PState {
   mark: number
   offs: number // offside flag at the last pass (metres beyond the line; 0 = on)
   yel: number; on: number; inj: number
+  bye?: number // he is being taken off and is jogging to this touchline (-1 or 1)
   cool: number // cannot touch the ball again until this reaches 0
   // stats
   st: PStats
@@ -99,6 +100,7 @@ export interface MatchState {
   chase: [number, number]
   plan: null | { i: number; k: ActKind; to: number; tx: number; ty: number; tz: number; v: number; loft: number; curl: number; first: number; kind: number }
   subQ: { team: 0 | 1; out: number; inn: number }[]
+  jump?: number // a story that begins in the middle of a half: play goes on from this second of it
   build: number // seconds of continuous possession
   evn: number // length of the event log when this state was captured
   out: { team: 0 | 1; ref: number; st: PStats; en: number; yel: number; inj: number }[] // players who have been substituted

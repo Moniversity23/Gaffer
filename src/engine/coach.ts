@@ -33,7 +33,7 @@ export function coachThink(m: Match, team: 0 | 1) {
     if (lvl >= 3 && wide && baseOf(T.tac.formation) === '3-4-3' && diff >= 0) t.formation = '4-4-1-1'
     t.width = O.tac.focus < 0 || O.tac.width === 0 ? Math.min(base.width, 1) : base.width
     // they press high: go over them. they sit deep: move it quicker and wider.
-    if (O.tac.press === 2 && T.st.pas > 40 && T.st.pasC / T.st.pas < 0.76) t.passing = 2
+    if (O.tac.press === 2 && T.st.pas > 14 && T.st.pasC / T.st.pas < 0.66) t.passing = 2
     else t.passing = base.passing
     if (O.tac.mentality <= -1 && min > 25) { t.width = 2; t.tempo = Math.max(t.tempo, 1); t.focus = 1 }
   }

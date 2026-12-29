@@ -4,6 +4,7 @@ import { Animator, idleActor, type Actor } from './anim'
 import { FrameLog, NA, newSample } from './frames'
 import { type Human, type Kit, makeHuman, numberEdge, numberSheet } from './human'
 import type { Look } from './identity'
+import { Beat } from './beat'
 import { Sharp, range } from './sharp'
 import { bakePitch, QUALITY, type Quality, Stadium, type StadiumSpec } from './stadium'
 import { angDiff, clamp, lerp, smooth } from '../core/math'
@@ -25,6 +26,7 @@ const ballMat = () => {
 float seam=1.-smoothstep(.004,.018,best-sec);vec3 t=normalize(cross(bc,vec3(.31,.72,.62)));vec3 u=cross(bc,t);float an=atan(dot(n,t),dot(n,u));float star=smoothstep(.02,-.02,acos(best)-(.26+.10*cos(an*5.)));vec3 c=mix(vec3(.90,.91,.93),vec3(.06,.07,.20),star);c=mix(c,vec3(.75,.06,.14),smoothstep(.02,-.02,acos(best)-(.11+.05*cos(an*5.))));diffuseColor.rgb=mix(c,vec3(.45),seam*.6);}`) }
   return m
 }
+const FR = new THREE.Frustum(), MT = new THREE.Matrix4(), MX = new THREE.Matrix4(), SP = new THREE.Sphere(new THREE.Vector3(), 1.6), EASE = [1, 1.5, 2.2]
 const V = new THREE.Vector3(), W = new THREE.Vector3(), WHITE = new THREE.Color('#fff')
 
 /** a pale streak behind a ball that has really been hit, so that a shot can be followed on a small screen */
@@ -59,9 +61,10 @@ export class MatchView {
     this.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false })
     this.R.toneMapping = THREE.CustomToneMapping; this.R.toneMappingExposure = 1.22; this.R.outputColorSpace = THREE.SRGBColorSpace
   }
-  async build(s: ViewSetup, progress: (p: number, t: string) => void) {
+  async build(s: ViewSetup, progress: (p: number, t: string) => void, step = 1 / 60) {
+    this.beat = new Beat(s.quality === 'saver', step)
     this.setup = s; const q = (this.q = QUALITY[s.quality] ?? QUALITY.balanced)
-    const [lo, first, hi] = range(q.px, window.devicePixelRatio || 1, (this.canvas.clientWidth || 1) * (this.canvas.clientHeight || 1)); this.sharp = new Sharp(lo, hi, first, s.quality === 'saver' ? 0.042 : undefined); this.R.setPixelRatio(this.sharp.px); this.moving = this.R.shadowMap.enabled = q.shadows > 0; this.R.shadowMap.type = THREE.PCFShadowMap
+    const [lo, first, hi] = range(q.px, window.devicePixelRatio || 1, (this.canvas.clientWidth || 1) * (this.canvas.clientHeight || 1)); this.sharp = new Sharp(lo, hi, first, this.beat.goal); this.recall(); this.R.setPixelRatio(this.sharp.px); this.moving = this.R.shadowMap.enabled = q.shadows > 0; this.R.shadowMap.type = THREE.PCFShadowMap
     progress(0.05, 'Opening the turnstiles')
     const pk = await loadPack(); this.an = new Animator(pk); await (document as any).fonts?.ready
     this.stadium = new Stadium(s.stadium, q); this.scene.add(this.stadium.group); const bake = () => bakePitch(this.R, this.stadium.pitch); bake(); this.canvas.addEventListener('webglcontextrestored', bake); progress(0.3, 'Filling the stands')
@@ -87,7 +90,9 @@ export class MatchView {
     const tops = ['#0d0e12', '#e9d820', '#59c2ee', '#ef6a1f', '#d43a8c'], shirt = tops.find(h => gap(h) > 0.45) ?? tops.sort((a, b) => gap(b) - gap(a))[0]
     const rs = numberSheet([], '#fff', '#fff'); const r = await makeHuman(pk, s.refLook, { a: shirt, b: shirt, c: shirt === '#0d0e12' ? '#e8d21d' : '#0d0e12', pat: 0, shorts: '#0d0e12', socks: '#0d0e12', num: '#fff' }, rs, 24, { boots: '#111' }); this.men[22] = r; this.scene.add(r.group)
     for (let i = 0; i < NA; i++) this.actor.push(idleActor(i))
-    this.resize(); progress(0.97, 'Kick-off'); await this.R.compileAsync(this.scene, this.cam)
+    this.resize(); progress(0.97, 'Kick-off')
+    // everyone who may play today is made ready now, the bench as well: the first sight of a man must not cost a hiccup in the middle of a move
+    const bench = [...this.spare.values()]; for (const h of bench) { h.setLod(1); this.scene.add(h.group) } await this.R.compileAsync(this.scene, this.cam); for (const h of bench) this.scene.remove(h.group)
   }
   /** who is standing in each of the 22 places right now */
   lineup(refs: number[]) {
@@ -96,14 +101,24 @@ export class MatchView {
   resize() { const c = this.canvas, w = c.clientWidth || 1, h = c.clientHeight || 1; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix() }
   /** drop or raise the drawing resolution while the match runs; dt is how long the last frame really took */
   private sharp: Sharp | null = null; private cutNow = false
-  pace(dt: number) { const p = this.sharp?.frame(dt, this.cutNow) ?? 0; this.cutNow = false; if (p) this.use(p) }
+  /** when to draw: evenly spaced, whatever the screen and the device */ beat = new Beat()
+  pace(dt: number) {
+    const S = this.sharp; if (!S) return; if (S.goal !== this.beat.goal) S.goal = this.beat.goal; const p = S.frame(dt, this.cutNow); this.cutNow = false; if (p) this.use(p)
+    if (S.tired) { const px = S.px, l = S.level; S.eased(this.beat.ease(), this.beat.goal); if (S.px !== px || S.level !== l) this.use(S.px) }
+  }
+  /** what this device held in its last match is where the next one starts, so nobody sits through the search again */
+  private get memo() { return `gaffer.draw.${this.setup.quality}.${Math.round(((this.canvas.clientWidth || 1) * (this.canvas.clientHeight || 1)) / 6e4)}` }
+  private known = false
+  private recall() { try { const [px, level, ms] = JSON.parse(localStorage.getItem(this.memo) ?? '[]') as number[]; if (!(px > 0)) return; while (this.beat.goal * 1000 < ms - 4 && this.beat.ease()); this.sharp!.goal = this.beat.goal; this.sharp!.begin(px, clamp(level | 0, 0, 2)); this.known = true } catch { /* no storage: start from the middle */ } }
+  /** keep what worked. A little more is asked for next time, because a warm or busy device does better on another day */
+  keep() { const S = this.sharp; if (S) try { localStorage.setItem(this.memo, JSON.stringify([+(S.px * 1.06).toFixed(3), S.level, Math.round(this.beat.goal * 1000)])) } catch { /* no storage */ } }
   private use(p: number) { this.R.setPixelRatio(p); this.resize(); const l = this.sharp!.level; this.stadium.haze(l < 1); const sh = this.q.shadows > 0 && l < 2; if (this.moving !== sh) { this.moving = sh; this.sun.shadow.autoUpdate = sh; this.sun.shadow.intensity = sh ? 0.72 : 0; (this.blobs.material as THREE.MeshBasicMaterial).opacity = sh ? 0.22 : 0.3 } } // turning the light's shadow off would build every shader again, a hitch of its own
   private moving = false
   /** a few trial frames behind the loading screen, so the first kick is already as sharp as this device can hold, and no sharper */
-  tune(t: number, saver = false) {
-    const S = this.sharp, gl = this.R.getContext(), one = new Uint8Array(4), t0 = performance.now(); if (!S || this.log.n < 3) return
+  tune(t: number) {
+    const S = this.sharp, gl = this.R.getContext(), one = new Uint8Array(4), t0 = performance.now(); if (!S || this.log.n < 3) return; if (this.known) { this.use(S.px); for (let i = 0; i < 2; i++) this.render(t, 0.0001); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); this.cut(); return }
     const shot = () => { const a = performance.now(); this.render(t, 0.0001); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); return (performance.now() - a) / 1000 }, take = () => { const a = [shot(), shot(), shot()].sort((x, y) => x - y); return a[1] }
-    shot(); const most = saver ? 0.036 : 0.0185, easy = saver ? 0.02 : 0.0085; let px = S.px, c = shot(); if (c < 0.1) c = take()
+    shot(); const g = this.beat.goal, most = g * 1.1, easy = g * 0.5; let px = S.px, c = shot(); if (c < 0.1) c = take()
     const less = (up: number) => { S.begin(px, Math.min(2, S.level + up)); this.use(S.px) }, late = () => performance.now() - t0 > 1300
     for (let i = 0; i < 5; i++) {
       if (c > most) {
@@ -127,8 +142,8 @@ export class MatchView {
     this.ball.position.set(b[0], b[1], b[2]); this.ball.quaternion.set(b[3], b[4], b[5], b[6]); const goal = b[8] > 0.5
     this.camera(t, dt)
     const far = this.cam.position.distanceTo(this.ball.position), big = clamp(far / 36, 1, 1.36); this.ball.scale.setScalar(big); this.streak.update(L, t, this.cam.position, 0.112 * big)
-    const H = this.canvas.height, k = 1.8 / (2 * Math.tan((this.cam.fov * Math.PI) / 360)), mt = new THREE.Matrix4(), fr = new THREE.Frustum().setFromProjectionMatrix(mt.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)), sph = new THREE.Sphere(new THREE.Vector3(), 1.6)
-    let bi = 0; const ease = [1, 1.5, 2.2][this.sharp?.level ?? 0], bm = this.blobs, e = new THREE.Matrix4()
+    const H = this.canvas.height, k = 1.8 / (2 * Math.tan((this.cam.fov * Math.PI) / 360)), fr = FR.setFromProjectionMatrix(MT.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)), sph = SP
+    let bi = 0; const ease = EASE[this.sharp?.level ?? 0], bm = this.blobs, e = MX
     for (let i = 0; i < NA; i++) {
       const h = this.men[i], s = this.samp[i]; if (!h) continue
       L.actor(t, i, s); h.group.visible = s.on > 0.5 && Math.abs(s.z) < 44; if (!h.group.visible) continue
@@ -138,10 +153,10 @@ export class MatchView {
       const y0 = this.yawS[i], yd = angDiff(y0, yt); this.yawS[i] = this.fresh ? yt : y0 + clamp(yd * Math.min(1, gd * 14), -11 * gd, 11 * gd)
       const yaw = this.yawS[i], c = Math.cos(yaw), sn = Math.sin(yaw)
       h.group.position.set(s.x, 0, s.z); h.group.rotation.y = Math.PI / 2 - yaw
-      sph.center.set(s.x, 0.9, s.z); const seen = fr.intersectsSphere(sph); h.group.visible = seen || this.moving
+      sph.center.set(s.x, 0.9, s.z); sph.radius = 1.6; const seen = fr.intersectsSphere(sph); if (!seen && this.moving) { sph.center.set(s.x + 0.6, 0.6, s.z + 0.7); sph.radius = 2.4; h.group.visible = fr.intersectsSphere(sph); sph.center.set(s.x, 0.9, s.z) } else h.group.visible = seen // out of the picture he is drawn only as long as his shadow may still fall into it
       const d = this.cam.position.distanceTo(sph.center), px = (k / d) * H
       h.setLod(px > 230 * ease ? 0 : px > 74 * ease ? 1 : 2)
-      if (seen || d < 40) {
+      if (h.group.visible) {
         a.fwd = s.vx * c + s.vz * sn; a.side = s.vx * sn - s.vz * c; a.phase = s.phase; a.act = s.act; a.at = s.at; a.ad = s.ad; a.ax = s.ax; a.ay = s.ay; a.az = s.az; a.lean = s.lean; a.pitch = s.pitch; a.tired = 1 - s.en; a.time = t; a.gk = i === 0 || i === 11
         if (s.act === 'dive') a.ax = s.ax * -(Math.sin(yaw + Math.PI / 2) > 0 ? 1 : -1) // world side → his own side
         const look = -angDiff(yaw, Math.atan2(dz, dx)), dist = Math.hypot(dx, dz)
@@ -166,7 +181,7 @@ export class MatchView {
     const b = this.b, asp = this.cam.aspect, tall = asp < 0.8, P = W, T = V; let hf = 30, k = 2.4, kp = 1.9
     const bx = clamp(b[0], -54, 54), bz = clamp(b[2], -36, 36), mode = this.special ? 'special' : this.mode
     // lead the play slightly, the way a camera operator does
-    const lead = new Float32Array(9); this.log.ball(Math.min(this.log.time - 0.05, t + 0.3), lead); const lx = clamp((lead[0] - b[0]) * 1.4, -7, 7)
+    const lead = this.lead; this.log.ball(Math.min(this.log.time - 0.05, t + 0.3), lead); const lx = clamp((lead[0] - b[0]) * 1.4, -7, 7)
     switch (mode) {
       case 'tactical': P.set(bx * 0.72, tall ? 60 : 52, 46); T.set(bx * 0.78, 0, bz * 0.16 + 3); hf = tall ? 37 : 53.5; k = 1.6; kp = 1.3; break
       case 'sideline': P.set(bx - 7, 2.6, 36.8); T.set(bx + lx, 1.1, bz * 0.75); hf = tall ? 31 : 40; k = 3; kp = 2; break
@@ -204,9 +219,9 @@ export class MatchView {
     if (this.side && free) { this.cam.projectionMatrix.elements[8] += this.side * (this.special ? 1 : lerp(0.1, 1, smooth(-36, -6, this.tgt.x))); this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert() }
     this.cam.updateMatrixWorld()
   }
-  zoom = 0; private lastOwner = 9
+  zoom = 0; private lastOwner = 9; private lead = new Float32Array(9)
   /** screen position (0..1) of a man's head, for name tags */
   tag(i: number): [number, number] | null { const s = this.samp[i]; if (!s || s.on < 0.5) return null; V.set(s.x, 2.12, s.z).project(this.cam); return V.z > 1 ? null : [(V.x + 1) / 2, (1 - V.y) / 2] }
   ballPos() { return this.b }
-  dispose() { for (const h of this.spare.values()) h.dispose(); this.men[22]?.dispose(); this.stadium?.dispose(); this.blobs?.dispose(); this.R.dispose(); this.R.forceContextLoss() }
+  dispose() { this.keep(); for (const h of this.spare.values()) h.dispose(); this.men[22]?.dispose(); this.stadium?.dispose(); this.blobs?.dispose(); this.R.dispose(); this.R.forceContextLoss() }
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { drapeWeights, markCollar } from './tailor'
 
 export interface PackHead { n: number; bones: string[]; par: number[]; joints: number[][]; jm: Record<string, number[][]>; sec: Record<string, [number, number]>; lod: [number, number][]; morph: Record<string, [[number, number], [number, number], number, number]>; px: Record<string, Record<'pos' | 'uv' | 'tri' | 'ref' | 'rw', [number, number]>> }
 export interface Clip { n: number; T: number; v: number; loop: number; c: number; q: Float32Array; h: Float32Array }
@@ -34,12 +35,13 @@ export class Pack {
     const H = this.h, p = this.i16(H.sec.pos); this.pos = Float32Array.from(p, v => v / 16384)
     this.pid = this.u8(H.sec.pid); this.weld = this.u16(H.sec.weld); this.lod = H.lod.map(l => this.u16(l))
     this.shared = {
-      uv: new THREE.BufferAttribute(this.u16(H.sec.uv), 2, true), pid: new THREE.BufferAttribute(Float32Array.from(this.pid), 1), ao: new THREE.BufferAttribute(this.u8(H.sec.ao), 1, true),
+      uv: new THREE.BufferAttribute(markCollar(this, this.u16(H.sec.uv).slice()), 2, true), pid: new THREE.BufferAttribute(Float32Array.from(this.pid), 1), ao: new THREE.BufferAttribute(this.u8(H.sec.ao), 1, true),
       rest: new THREE.BufferAttribute(this.pos, 3), si: new THREE.BufferAttribute(this.u8(H.sec.wi), 4), sw: new THREE.BufferAttribute(this.u8(H.sec.ww), 4, true),
     }
     // the waistband belongs to the hips: thighs lift the legs of the shorts, never the part under the shirt
     const S0 = (p: number) => { const t = Math.min(1, Math.max(0, (p - 0.79) / 0.1)); return t * t * (3 - 2 * t) }, wi = (this.shared.si.array as Uint8Array).slice(), ww = (this.shared.sw.array as Uint8Array).slice()
     for (let i = 0; i < H.n; i++) { if (this.pid[i] !== 2) continue; const k = S0(this.pos[i * 3 + 1]); if (k <= 0) continue; let far = 0; for (let q = 0; q < 4; q++) { ww[i * 4 + q] = Math.round(ww[i * 4 + q] * (1 - k)); if (ww[i * 4 + q] < ww[i * 4 + far]) far = q } let hip = [0, 1, 2, 3].find(q => wi[i * 4 + q] === 0); if (hip === undefined) { hip = far; wi[i * 4 + hip] = 0; ww[i * 4 + hip] = 0 } let sum = 0; for (let q = 0; q < 4; q++) if (q !== hip) sum += ww[i * 4 + q]; ww[i * 4 + hip] = 255 - sum }
+    drapeWeights(this, wi, ww)
     this.shared.si = new THREE.BufferAttribute(wi, 4); this.shared.sw = new THREE.BufferAttribute(ww, 4, true)
     this.index = this.lod.map(l => new THREE.BufferAttribute(l, 1))
     const v = unpack<Record<string, any>>(m), d = new Int16Array(m, v.o), nb = H.bones.length

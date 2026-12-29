@@ -11,6 +11,7 @@ import { FoeCard, FoeFace } from './Foe'
 import { hh, onNow, waiting } from '../world/deadline'
 import { Opinion, Tips } from './Help'
 import { mate } from '../world/help'
+import { RescueCard } from './Rescue'
 import { Level, Money, Tiles } from './Shell'
 
 export function MsgView({ m }: { m: Msg }) {
@@ -65,6 +66,7 @@ export function Home({ play }: { play: () => void }) {
     <div className="strip"><Level /><Money /></div>
     <div className="top3"><div className="stage"><h1 className="slog"><span>Dream Big.</span><span className="y">Manage Better.</span><svg viewBox="0 0 300 16" aria-hidden="true"><path d="M4 11C90 3 190 2 296 5M60 14c60-5 130-7 190-6" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" /></svg></h1><div className="men3">{hero[1] && <HeroShot p={hero[1]} cls="l" />}{hero[2] && <HeroShot p={hero[2]} cls="r" />}{hero[0] && <HeroShot p={hero[0]} cls="m" />}</div></div><NextMatch play={play} /></div>
     {onNow(w) && <button className="pn row ddb" onClick={() => go('dead')}><span className="num">{hh(w.dd!.h)}</span><span className="g"><b>It is deadline day</b><small>{waiting(w) ? `${waiting(w)} waiting for your answer` : 'The window shuts at 23:00'}</small></span><Ic n="arr" s={20} /></button>}
+    <RescueCard />
     {act0.length > 0 && <Box t="Waiting for you" c="t askb" more="Open inbox" on={() => go('inbox')}>{act0.slice(0, 3).map(x => <MRow key={x.id} m={x} />)}</Box>}
     <Box t={mate(w) ? `${mate(w)!.name}, your assistant` : 'Your assistant'} c="asb" more="Hand over jobs" on={() => setTab('club', 'staff')}><Tips n={3} /></Box>
     {w.foe && <Box t="Your rival" c="fob"><FoeCard /></Box>}

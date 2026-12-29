@@ -1,7 +1,7 @@
 import type { Match } from '../engine/match'
 import { DT } from '../engine/match'
 import type { ActKind } from '../engine/types'
-import { stride } from './anim'
+import { cadence } from './anim'
 import { angDiff, clamp, lerp } from '../core/math'
 
 /** Everything the renderer draws comes from this log, live or in replay, so a replay is the same football from another angle. */
@@ -25,11 +25,11 @@ export class FrameLog {
     for (let i = 0; i < NA; i++) {
       const p = i < 22 ? s.p[i] : null, r = s.ref, k = o + HEAD + i * PER
       const x = p ? p.x : r.x, z = p ? p.z : r.z, vx = p ? p.vx : r.vx, vz = p ? p.vz : r.vz, yaw = p ? p.yaw : r.yaw, v = Math.hypot(vx, vz)
-      this.ph[i] = (this.ph[i] + (v * DT) / stride(v)) % 1
+      this.ph[i] = (this.ph[i] + DT * cadence(v, v > 0.05 ? angDiff(yaw, Math.atan2(vz, vx)) : 0)) % 1
       const ax = (vx - this.pv[i * 2]) / DT, az = (vz - this.pv[i * 2 + 1]) / DT; this.pv[i * 2] = vx; this.pv[i * 2 + 1] = vz
       const c = Math.cos(yaw), sn = Math.sin(yaw), f = ax * c + az * sn, l = ax * sn - az * c // l: towards his left
       this.lean[i] += (clamp(-l * 0.028, -0.3, 0.3) - this.lean[i]) * 0.09; this.pit[i] += (clamp(f * 0.014, -0.12, 0.13) + (v > 6 ? 0.03 : 0) - this.pit[i]) * 0.07
-      B[k] = x; B[k + 1] = z; B[k + 2] = vx; B[k + 3] = vz; B[k + 4] = yaw; B[k + 5] = p ? ACTS.indexOf(p.act) : 0; B[k + 6] = p ? p.at : 0; B[k + 7] = p ? p.ad : 0; B[k + 8] = p ? p.ax : 0; B[k + 9] = p ? p.ay : 0; B[k + 10] = p ? p.az : 0; B[k + 11] = p ? p.on : 1; B[k + 12] = p ? p.en : 1; B[k + 13] = this.ph[i]; B[k + 14] = this.lean[i]; B[k + 15] = this.pit[i]
+      B[k] = x; B[k + 1] = z; B[k + 2] = vx; B[k + 3] = vz; B[k + 4] = yaw; B[k + 5] = p ? ACTS.indexOf(p.act) : 0; B[k + 6] = p ? p.at : 0; B[k + 7] = p ? p.ad : 0; B[k + 8] = p ? p.ax : 0; B[k + 9] = p ? p.ay : 0; B[k + 10] = p ? p.az : 0; B[k + 11] = p ? (p.on || (p.bye ? 1 : 0)) : 1; B[k + 12] = p ? p.en : 1; B[k + 13] = this.ph[i]; B[k + 14] = this.lean[i]; B[k + 15] = this.pit[i]
     }
     this.n++
   }

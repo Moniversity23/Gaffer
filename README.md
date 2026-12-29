@@ -13,7 +13,7 @@ On Android, open the link in Chrome and choose *Install app*. On iPhone, use Saf
 
 ## What is in it
 
-- **Matches.** Full 3D with broadcast, tactical, sideline, behind-goal, ball and player cameras, automatic replays, VAR, extra time and penalties. Watch everything, extended highlights, key moments, a 2D pitch with written commentary, or skip to the result. All of them play the same match, at 1x, 2x, 3x or 4x. Changes you make on the touchline last for that match only.
+- **Matches.** Full 3D with broadcast, tactical, sideline, behind-goal, ball and player cameras, automatic replays, VAR, extra time and penalties. Every second that is played is shown, at 1x, 2x, 3x or 4x: about four and a half minutes at 1x and a minute and a half at 4x. Or follow it on a 2D pitch with written commentary, or skip to the result. Changes you make on the touchline last for that match only.
 - **Tactics.** Twenty formations with four versions each (classic, attack, control, solid). Tap a player to say what he does with the ball and without it, or drag him to the place you want him in. A coach says in plain words what a set-up does well and what it risks. During a match two players can trade places on the pitch.
 - **Commentary.** Two recorded voices that name players and clubs and only talk about what is in the event log.
 - **Players.** About 7,300 people with 36 attributes. Each has one face, built from their background, age and build, and used on the pitch, on the card and in every list. Names come from about 3,000 first names and surnames, and pairs that belong to well-known footballers are never used.
@@ -23,6 +23,7 @@ On Android, open the link in Chrome and choose *Install app*. On iPhone, use Saf
 - **Your own players cost less.** A man you found or developed asks for less than a stranger would. A bargain sells for his full price only after he has played for you.
 - **An assistant.** Says what matters most today, judges the letters, suggests changes before and during a match, and takes over whole jobs if you let him.
 - **Deadline day.** The last day of each window, hour by hour, with calls for your men, late chances and rival bids.
+- **The rescue of the day.** Every day another team in trouble, with half an hour left. It is the same match for everybody, there are three stars to win and three tries to do it, and seven days in a row bring a talent to your academy.
 - **A rival coach.** One coach in your league takes it personally. He remembers what you said about him, prepares for you, wants the players you want, and follows you when you move.
 - **Clubs that think.** The others buy for the places where they are weak, sell what they do not need, respect their own books and learn how you play.
 - **Your own club.** Name it, design the kits and the badge, create your coach, and start with a poor club at the bottom of the lowest division. Or take over any of the 256.
@@ -55,7 +56,7 @@ npm run build                              # production build in dist/
 npx tsx tools/calibrate.ts 20 74 74        # 20 matches, average numbers
 npx tsx tools/career.ts 5 20               # 5 seasons in charge of club 20
 npx tsx tools/money.ts own 5 busy          # where the money comes from and goes over 5 seasons
-npx tsx tools/director.ts extended 3       # 3 matches through the highlights director
+npx tsx tools/director.ts full 3           # 3 matches through the match director
 python3 tools/music.py OUT_DIR              # play the music again into wav files (needs numpy)
 ```
 
