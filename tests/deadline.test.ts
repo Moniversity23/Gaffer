@@ -34,7 +34,7 @@ describe('deadline day', () => {
   }, 60000)
   it('brings you men you can pay for, takes the money once, and never more than you have', () => {
     let into = 0, asked = 0; for (const s of [3, 4, 5, 6, 7, 8]) for (const club of [0, 'own'] as const) {
-      const w = opened(club, s), c = w.C[w.user], had = c.cash; while (onNow(w)) { for (const m of openMen(w).filter(m => m.st !== 'med')) { asked++; expect(promised(w)).toBeLessThanOrEqual(c.cash); const e = goFor(w, m.pid); if (e) expect(e).toMatch(/You need|40 men/); else { expect(m.st).toBe('med'); expect(goFor(w, m.pid)).toBe('') } } hour(w); expect(c.cash).toBeGreaterThanOrEqual(0) }
+      const w = opened(club, s), c = w.C[w.user], had = c.cash; while (onNow(w)) { for (const m of openMen(w).filter(m => m.st !== 'med')) { asked++; expect(promised(w)).toBeLessThanOrEqual(c.cash); const e = goFor(w, m.pid); if (e) expect(e).toMatch(/You need/); else { expect(m.st).toBe('med'); expect(goFor(w, m.pid)).toBe('') } } hour(w); expect(c.cash).toBeGreaterThanOrEqual(0) }
       const S = sum(w); into += S.into.length; expect(had - c.cash).toBeCloseTo(S.spent - S.got, -1); for (const m of S.into) { expect(w.P[m.pid].club).toBe(w.user); expect(!!w.P[m.pid].loan).toBe(m.kind === 'loan') } expect(openMen(w).length + waiting(w)).toBe(0); fair(w)
     } expect(asked).toBeGreaterThan(15); expect(into).toBeGreaterThan(8); expect(into).toBeLessThan(asked)
   }, 90000)

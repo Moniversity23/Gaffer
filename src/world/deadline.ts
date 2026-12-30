@@ -34,7 +34,7 @@ export function openDay(w: World) {
 }
 /** the assistant and the agents: who can still come, and at what price */
 function offers(w: World) {
-  const D = w.dd!, c = w.C[w.user], r = w.rng; if (openMen(w).length >= 3 || D.h >= SHUTS || squad(w, c.id).length >= 38) return; const seen = new Set(D.men.map(m => m.pid)), late = (D.h - OPENS) / (SHUTS - OPENS)
+  const D = w.dd!, c = w.C[w.user], r = w.rng; if (openMen(w).length >= 3 || D.h >= SHUTS) return; const seen = new Set(D.men.map(m => m.pid)), late = (D.h - OPENS) / (SHUTS - OPENS)
   const gap = weakSpot(w), S = squad(w, c.id, 0), low = [...S].filter(p => !p.loan).sort((a, b) => a.ovr - b.ovr)[0]; if (!low) return
   const spot = gap && chance(r, 0.7) ? gap : (() => { const pos = pick(r, S).pos as Pos, L = S.filter(p => p.pos === pos).sort((a, b) => b.ovr - a.ovr); return { pos, best: L[Math.min(1, L.length - 1)].ovr } })()
   const roll = rnd(r), kind: Man['kind'] = roll < 0.56 ? 'buy' : roll < 0.84 ? 'loan' : 'free', full = (p: Player) => p && !seen.has(p.id) && p.joined !== w.yr && !p.loan && p.club !== w.user
@@ -74,7 +74,7 @@ export function reply(w: World, id: number, e: 'yes' | 'more' | 'no'): string {
 const back = (w: World) => Math.max(4, Math.ceil((315 - w.day) / 7))
 /** you want him: the papers go out and he drives to the doctor. The answer comes with the next hour. */
 export function goFor(w: World, pid: number): string {
-  const D = w.dd, c = w.C[w.user], m = D?.men.find(x => x.pid === pid); if (!D || !m || (m.st && m.st !== 'war')) return ''; const p = w.P[pid]; if (squad(w, c.id).length + D.men.filter(x => x.st === 'med').length >= 40) return 'You already have 40 men. Somebody has to go first.'
+  const D = w.dd, c = w.C[w.user], m = D?.men.find(x => x.pid === pid); if (!D || !m || (m.st && m.st !== 'war')) return ''; const p = w.P[pid]
   const fee = m.st === 'war' ? m.up! : m.fee, cost = fee + (m.kind === 'loan' ? 0 : agentFee(p, m.wage, fee)), left = c.cash - promised(w); if (cost > left) return `You need ${eur(cost)} and have ${eur(Math.max(0, left))}.`
   m.fee = fee; m.st = 'med'; m.h = D.h; say(w, 'you', `${p.l} is on his way to the medical`, c.id, p.id); return ''
 }
