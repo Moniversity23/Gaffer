@@ -9,9 +9,9 @@ import type { MatchSetup, MatchState, MEvent } from '../engine/types'
  * Goals, penalties and red cards are always shown. Nothing here touches the football itself: it only decides which of it you see.
  */
 export type Show = 'full' | 'extended' | 'key'
-export const PLAN: Record<Show, number[]> = { full: [236, 140, 112, 92], extended: [178, 114, 94, 78], key: [120, 84, 72, 62] }
+export const PLAN: Record<Show, number[]> = { full: [228, 136, 109, 90], extended: [173, 111, 91, 76], key: [120, 84, 72, 62] }
 /** a cup tie is planned a little tighter, so that extra time and penalties still fit */
-export const budget = (mode: Show, speed: number, cup = false) => PLAN[mode][clamp(Math.round(speed / 2) - 1, 0, 3)] * (cup ? 0.86 : 1)
+export const budget = (mode: Show, speed: number, cup = false) => PLAN[mode][clamp(Math.round(speed / 2) - 1, 0, 3)] * (cup ? 0.83 : 1)
 const HALF = 2700
 /** the share of the budget that should be spent by now: the last ten minutes get more of it than any other ten. A level cup tie saves some up on the way, and extra time spends it */
 export function part(s: MatchState): number {

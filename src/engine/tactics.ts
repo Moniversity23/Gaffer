@@ -37,7 +37,7 @@ export function shape(slot: Slot, t: Tactics, bx: number, bz: number, att: numbe
   const full = slot.pos === 'LB' || slot.pos === 'RB' || (slot.pos === 'LM' || slot.pos === 'RM')
   if (full) x += att * (6 + men * 1.9 + clamp((bx + 10) * 0.12, 0, 5))
   if (slot.pos === 'DM') x -= att * 2
-  if (slot.pos === 'ST' || slot.pos === 'LW' || slot.pos === 'RW') x += (1 - att) * (men * 3 + t.counter * 2)
+  if (slot.pos === 'ST' || slot.pos === 'LW' || slot.pos === 'RW') x += (1 - att) * (men * (men > 0 ? 2 : 3) + t.counter * 2)
   if (slot.pos === 'CM' || slot.pos === 'AM') x += att * men * 1.5
   const w = lerp(21 + t.width * 1.5, 27.5 + t.width * 2.4 + t.focus * 1.2, att)
   let z = (slot.z + oz) * w
@@ -49,8 +49,9 @@ export function shape(slot: Slot, t: Tactics, bx: number, bz: number, att: numbe
 
 /** Height of the back line in attack coordinates. */
 export function lineTarget(t: Tactics, bx: number, att: number): number {
-  const deep = lerp((t.line ? 19 - t.line * 4 : 14) - t.mentality * 1.2, 24 - t.line * 3 - t.mentality * 1.6, att)
-  const top = lerp(K.lineTop + 2 + t.line * 6 + t.mentality * 2.5, 2 + t.line * 5 + t.mentality * 1.8, att)
+  const men = t.mentality > 0 ? t.mentality * 0.4 : t.mentality // the front men go, the back line only follows a little: that is where the space comes from
+  const deep = lerp((t.line ? 19 - t.line * 4 : 14) - men * 1.2, 24 - t.line * 3 - men * 1.6, att)
+  const top = lerp(K.lineTop + 2 + t.line * 6 - (t.line === 2 ? 3 : 0) + men * 2.5 + (t.press === 2 && t.line ? 2.5 : 0), 2 + t.line * 5 + men * 1.8, att)
   return clamp(bx - deep, -41, top)
 }
 /** How far up the pitch (attack coords of the defending side) this team starts to press. */

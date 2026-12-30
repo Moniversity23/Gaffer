@@ -191,7 +191,7 @@ export class MatchView {
       case 'special': {
         const S = this.special!; S.t += dt; const w = S.who !== undefined ? this.samp[S.who] : null, sd = S.side ?? (bx >= 0 ? 1 : -1); if (w) this.log.actor(t, S.who!, w)
         if (S.kind === 'close' && w) { // a steadicam that travels with him and swings round slowly
-          const y = w.yaw + 0.55; this.orbit = this.snap ? y : this.orbit + angDiff(this.orbit, y) * Math.min(1, dt * 1.6); const a = this.orbit + Math.sin(S.t * 0.25) * 0.3, d = 3.7 + S.t * 0.12; P.set(w.x + Math.cos(a) * d, 1.6, w.z + Math.sin(a) * d); T.set(w.x, tall ? 1.12 : 1.4, w.z); hf = tall ? 24 : 28; k = kp = 60 }
+          const y = w.yaw + 0.55; this.orbit = this.snap ? y : this.orbit + angDiff(this.orbit, y) * Math.min(1, dt * 1.6); const a = this.orbit + Math.sin(S.t * 0.25) * 0.3, d = 3.7 + S.t * 0.12; P.set(w.x + Math.cos(a) * d, 1.6, w.z + Math.sin(a) * d); T.set(w.x, tall ? 0.98 : 1.32, w.z); hf = tall ? 24 : 28; k = kp = 60 }
         else if (S.kind === 'low') { P.set(sd * 57.5, tall ? 2.4 : 1.25, -11 - S.t * 0.3); T.set(lerp(b[0], sd * 46, 0.25), (tall ? 0.2 : 1) + b[1] * 0.5, b[2]); hf = tall ? 25 : 38; k = 7; kp = 9 }
         else if (S.kind === 'goalcam') { P.set(sd * 54.9, 2.9, 1.2); T.set(b[0], 0.8 + b[1] * 0.4, b[2] * 0.9); hf = tall ? 46 : 74; k = 8; kp = 9 }
         else if (S.kind === 'behind') { // over the shoulder of the move: the ball stays in the middle, the goal opens up beyond it
@@ -206,7 +206,7 @@ export class MatchView {
         const near = smooth(-34, 34, bz), wide = clamp(Math.hypot(lead[0] - b[0], lead[2] - b[2]) * 0.5, 0, 3.5)
         // it stands just in front of the upper deck, so no seat or fan is ever in the way, and closes in as an attack nears the goal
         const box = smooth(22, 40, Math.abs(bx)), snug = tall ? 1 : lerp(0.86, 1, smooth(1.25, 1.95, asp)), high = clamp(b[1] - 2, 0, 9) * 0.16
-        P.set(bx * (tall ? 0.5 : 0.62), tall ? 12.2 + near * 2.6 : 14.2 + near * 0.5, tall ? 47 + near * 2.5 : 51.6 + near * 1.2); T.set(lerp(bx, bx * 0.97, 0.5) + lx + Math.sign(bx) * box * (tall ? 1.6 : 2.6), 0.5 + high, bz * (tall ? (bz < 0 ? 0.76 : 0.86) : 0.64) - (tall ? 1.2 : 0.6)); hf = ((tall ? 16.6 + near * 9.4 : 31.4 + near * 7) * (1 - 0.13 * box) + wide + high) * snug + this.zoom; k = 2.4; kp = 1.8
+        P.set(bx * (tall ? 0.56 : 0.62), tall ? 11.6 + near * 3.2 : 14.2 + near * 0.5, tall ? 41 + near * 8 : 51.6 + near * 1.2); T.set(lerp(bx, bx * 0.97, 0.5) + lx + Math.sign(bx) * box * (tall ? 1.2 : 2.6), 0.5 + high, bz * (tall ? (bz < 0 ? 0.93 : 0.88) : 0.64) - (tall ? 0.6 : 0.6)); hf = ((tall ? 15.6 + near * 8.4 : 31.4 + near * 7) * (1 - 0.13 * box) + wide * (tall ? 0.7 : 1) + high) * snug + this.zoom; k = 2.4; kp = 1.8
       }
     }
     if (this.snap) { this.pos.copy(P); this.tgt.copy(T); this.fov = hf; this.snap = false }

@@ -75,8 +75,12 @@
 h3.sec+.pick{margin-top:13px}.top5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-bottom:14px}.top5 .face{width:100%;height:auto;aspect-ratio:4/5}
 .bal{position:relative;height:clamp(92px,16dvh,150px);margin-right:5px}.bal svg{width:100%;height:100%;display:block;overflow:visible}.bal i{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--at);box-shadow:0 0 0 3px rgba(5,10,20,.7)}
 @media (min-width:620px) and (max-width:999px){.sld.five button{font-size:12.5px;padding:0 1px}}
-/* the caption clears the speed and camera buttons, and the first page fits a phone held sideways */
-.goal{top:max(30%,calc(188px + var(--sat)))}
+/* on the page with the result a notice stands above the button, not over the result */
+:root:has(.mh .res) .toast{top:auto;bottom:calc(80px + var(--sab))}
+/* on a phone held upright the speed, camera and sound buttons stand beside the radar, by the thumb, so the top of the picture is all pitch */
+@media (max-width:699px) and (orientation:portrait){.sml:not(.fl){top:auto;bottom:calc(var(--dk,150px) + 16px + var(--sab));flex-direction:column-reverse}}
+/* the caption stands at the scorer's waist, clear of his face, and the first page fits a phone held sideways */
+.goal{top:43%}
 @media (orientation:landscape) and (max-height:560px){.goal{top:max(20%,64px);right:362px}.goal h1{font-size:min(13vw,112px)}.goal p{font-size:19px;padding:5px 13px}}
 @media (orientation:landscape) and (max-height:480px){.title .tb{padding:8px 14px}.title .logo{font-size:min(15dvh,54px)}.title .logo br{display:none}.title .tag{margin:4px 0 9px;font-size:14px}.title .col{gap:7px}.title .btn{min-height:44px!important}}
 /* on wide screens the third player's arm runs behind the match card instead of being cut in the gap */
@@ -120,3 +124,5 @@ h3.sec+.pick{margin-top:13px}.top5{display:grid;grid-template-columns:repeat(5,m
 .tkt{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}.tkt button{padding:9px 4px 8px;min-height:64px;border-radius:12px;text-align:center;background:rgba(150,185,245,.09);box-shadow:inset 0 0 0 1px rgba(150,185,245,.16)}.tkt button.on{background:rgba(43,134,255,.26);box-shadow:inset 0 0 0 1.5px #3a9bff}.tkt b{display:block;font:700 19px/1.1 var(--cond)}.tkt small{display:block;font-size:12px;line-height:1.3;color:var(--mu)}.tkt small.good{color:var(--good)}
 .ofr{padding:11px 0 12px;border-top:1px solid var(--ln)}.ofr b{font-size:15.5px}.ofr .btn b{font-size:inherit}
 .faces{display:flex}.faces button{margin-left:-9px;border-radius:50%}
+/* whose team is yours in a rescue, and on the score of any match */
+.yrs{padding:3px 9px;border-radius:6px;background:linear-gradient(180deg,#ffe06a,#ffb811);color:#181203;font:700 13px/1.2 var(--cond);white-space:nowrap}.yt{display:flex;align-items:center;gap:9px;margin:9px 0 8px;font-size:15.5px}.yt b{font-weight:700}.r1b .me{box-shadow:inset 0 -3px 0 #ffcf33}

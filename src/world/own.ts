@@ -34,3 +34,5 @@ export function ownClub(w: World, o: OwnClub): Club {
   })
   return c
 }
+/** what the league gives a club you made yourself each summer it stays in the second division: enough for a good signing or two, nothing for a club that has money or a name */
+export const growth = (c: Club) => (c.own && c.tier === 2 && c.cash < 9e5 && c.rep < 30 ? Math.round(NATS[c.nat].tv * 340) * 1e4 : 0)

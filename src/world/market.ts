@@ -4,7 +4,7 @@ import { chance, gauss, int, pick, range, rnd, shuffle } from '../core/rng'
 import type { Pos } from '../engine/types'
 import { BASES, FORMATIONS, keyOf, letterOf, suits } from '../engine/tactics'
 import { stir } from './biz'
-import { bill, level, purse, wageRoom } from './books'
+import { bill, level, nameOf, purse, wageRoom } from './books'
 import { fairWage, value } from './ratings'
 import { eff, money, pickXI, rosters, canTrade } from './season'
 import { type Bid, type Club, type Player, type World } from './types'
@@ -26,10 +26,11 @@ export function askPrice(w: World, p: Player, buyer: Club, S?: Player[]): number
 }
 /** would he come? returns 0..1 plus his reason if not */
 export function interest(w: World, p: Player, to: Club): { v: number; why: string } {
-  const from = p.club >= 0 ? w.C[p.club] : null, lv = 50 + (to.rep - 4) / 2.45, fitL = lv + 6 - p.ovr
-  let v = 0.55 + clamp(-fitL * -0.04, -0.6, 0.2) + (from ? clamp((to.rep - from.rep) * 0.013, -0.55, 0.4) : 0.35)
-  if (p.want === 'leave') v += 0.3; if (p.pers === 1) v += (to.rep - (from?.rep ?? 40)) * 0.004; if (p.pers === 2 && from) v -= 0.18; if (from && from.rival === to.id) v -= 0.25; if (to.id === w.user) v += clamp((w.me.rep - 50) * 0.003, -0.12, 0.15); if (p.home === to.id && from) v += 0.25; if (p.age > 31) v += 0.1
-  const why = fitL < -6 ? `${p.l} wants to play at a higher level.` : from && to.rep < from.rep - 12 ? `${p.l} sees it as a step down from ${from.name}.` : `${p.l} is settled where he is.`
+  // your club is judged by its team too: a side that has outgrown its small name can sign men of its own level
+  const from = p.club >= 0 ? w.C[p.club] : null, rep = to.id === w.user ? Math.max(to.rep, nameOf(to.str) - 4) : to.rep, lv = 50 + (rep - 4) / 2.45, fitL = lv + 6 - p.ovr
+  let v = 0.55 + clamp(-fitL * -0.04, -0.6, 0.2) + (from ? clamp((rep - from.rep) * 0.013, -0.55, 0.4) : 0.35)
+  if (p.want === 'leave') v += 0.3; if (p.pers === 1) v += (rep - (from?.rep ?? 40)) * 0.004; if (p.pers === 2 && from) v -= 0.18; if (from && from.rival === to.id) v -= 0.25; if (to.id === w.user) v += clamp((w.me.rep - 50) * 0.003, -0.12, 0.15); if (p.home === to.id && from) v += 0.25; if (p.age > 31) v += 0.1
+  const why = fitL < -6 ? `${p.l} wants to play at a higher level.` : from && rep < from.rep - 12 ? `${p.l} sees it as a step down from ${from.name}.` : `${p.l} is settled where he is.`
   return { v: clamp(v, 0, 1), why }
 }
 /** how he came to be good: raised here, found young and made here, or bought as a finished player */

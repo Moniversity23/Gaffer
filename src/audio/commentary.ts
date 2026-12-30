@@ -76,22 +76,33 @@ export class Commentator {
 
 // ── the written feed ──
 const side = (z: number, d: number) => (Math.abs(z) < 11 ? 'through the middle' : z * d > 0 ? 'down the right' : 'down the left')
-export function describe(e: MEvent, n: (p: number) => string, club: (t: number) => string, dir: number): { t: string; big: 0 | 1 | 2 } | null {
-  const a = e.p >= 0 ? n(e.p) : '', b = e.p2 >= 0 ? n(e.p2) : '', V = (x: string[]) => x[Math.abs(Math.floor(e.t * 7 + e.x * 13)) % x.length], X = e.x * dir
+const flank = (z: number, d: number) => (z * d > 0 ? 'on the right' : 'on the left')
+/** `fill` marks the small talk between two moments: it only gets a line when the last one has been up for a while */
+export function describe(e: MEvent, n: (p: number) => string, club: (t: number) => string, dir: number): { t: string; big: 0 | 1 | 2; fill?: boolean } | null {
+  const a = e.p >= 0 ? n(e.p) : '', b = e.p2 >= 0 ? n(e.p2) : '', V = (x: string[]) => x[Math.abs(Math.floor(e.t * 7 + e.x * 13)) % x.length], X = e.x * dir, wide = Math.abs(e.z) > 18, fl = flank(e.z, dir)
   switch (e.k) {
-    case 'pass': return X > 8 && b ? { t: V([`${a} finds ${b} ${side(e.z, dir)}`, `${a} plays it into ${b}`, `${a} to ${b}`, `${b} takes it from ${a} ${side(e.z, dir)}`]), big: 0 } : null
-    case 'through': return { t: V([`${a} slips a pass in behind for ${b}`, `${a} threads it through to ${b}`, `Clever from ${a}. ${b} is on the move`]), big: 0 }
-    case 'long': return b && X > -10 ? { t: `${a} goes long towards ${b}`, big: 0 } : null
-    case 'cross': return { t: V([`${a} whips it into the box`, `Cross from ${a}${b ? `, looking for ${b}` : ''}`, `${a} swings one in ${side(e.z, dir)}`]), big: 0 }
-    case 'shot': return { t: V([`${a} shoots!`, `${a} goes for goal!`, `${a} has a go!`]), big: 1 }
-    case 'save': return { t: `${a} saves from ${b}`, big: 1 }; case 'miss': return { t: V([`${a} puts it wide`, `${a} misses the target`, `Off target from ${a}`]), big: 1 }
+    case 'pass':
+      if (!b) return null
+      if (X <= 8) return { t: V(X < -22 ? [`${a} plays it out to ${b}`, `${club(e.team)} build from the back`, `${a} keeps it simple. ${b} has it`, `${b} has time on the ball`, `${a} and ${b} take their time`] : [`${a} moves it on to ${b}`, `${club(e.team)} keep the ball`, `${b} looks up ${wide ? fl : 'in midfield'}`, `${a} knocks it to ${b}`, `${b} turns with it${wide ? ' ' + fl : ''}`, `${a} picks out ${b}`]), big: 0, fill: true }
+      return { t: V(X > 34 ? [`${a} finds ${b} near the box`, `${a} lays it off to ${b}`, `${b} gets it on the edge of the area`, `${a} squares it to ${b}`, `${club(e.team)} knock on the door`] : [`${a} finds ${b} ${side(e.z, dir)}`, `${a} plays it into ${b}`, `${a} to ${b}`, `${b} takes it from ${a} ${side(e.z, dir)}`, `${a} feeds ${b}${wide ? ' ' + fl : ''}`, `${club(e.team)} come forward through ${b}`, `${b} wants it and gets it from ${a}`]), big: 0 }
+    case 'through': return { t: V([`${a} slips a pass in behind for ${b}`, `${a} threads it through to ${b}`, `Clever from ${a}. ${b} is on the move`, `${b} runs on to a ball from ${a}`, `${a} plays ${b} in ${side(e.z, dir)}`, `Lovely weight on that from ${a}`, `${a} spots the run of ${b}`, `${b} chases a pass over the grass from ${a}`, `${a} opens them up for ${b}`]), big: 0 }
+    case 'long': return b && X > -10 ? { t: V([`${a} goes long towards ${b}`, `${a} sends a long one up to ${b}`, `Big ball from ${a}, ${b} is under it`]), big: 0 } : null
+    case 'cross': return { t: V([`${a} whips it into the box`, `Cross from ${a}${b ? `, looking for ${b}` : ''}`, `${a} swings one in ${side(e.z, dir)}`, `${a} hangs one up in the middle`, `In it comes from ${a}`]), big: 0 }
+    case 'clear': return { t: V(X < -30 ? [`${a} gets it away`, `${a} clears the danger`, `Out it goes from ${a}`] : [`${a} hooks it clear`, `${a} puts his foot through it`, `${a} takes no chances`]), big: 0 }
+    case 'intercept': return { t: V([`${a} reads it and steps in`, `${a} cuts it out`, `${a} gets there first`, `Loose pass, and ${a} has it`, `${a} picks it off${wide ? ' ' + fl : ''}`]), big: 0, fill: true }
+    case 'gather': return { t: V([`${a} gathers`, `Safe hands from ${a}`, `${a} claims it`]), big: 0 }; case 'spill': return { t: `${a} can't hold it!`, big: 1 }
+    case 'heavy': return X > 0 ? { t: V([`${a} lets it run away from him`, `Heavy touch from ${a}`]), big: 0, fill: true } : null
+    case 'throw': return { t: V([`Throw-in to ${club(e.team)}`, `Out for a throw, ${club(e.team)}'s ball`]), big: 0, fill: true }; case 'goalkick': return { t: `Goal kick to ${club(e.team)}`, big: 0 }
+    case 'restart': return e.v === 2 ? { t: V([`${a} swings the corner in`, `${a} takes the corner`]), big: 0 } : e.v === 4 && X > 12 ? { t: `${a} stands over the free kick`, big: 0 } : null
+    case 'shot': return { t: V([`${a} shoots!`, `${a} goes for goal!`, `${a} has a go!`, `${a} lets fly!`]), big: 1 }
+    case 'save': return { t: V([`${a} saves from ${b}`, `${a} keeps out ${b}`, `Good stop by ${a} from ${b}`]), big: 1 }; case 'miss': return { t: V([`${a} puts it wide`, `${a} misses the target`, `Off target from ${a}`, `${a} can't keep it down`]), big: 1 }
     case 'post': return { t: `${a} hits the woodwork!`, big: 1 }; case 'block': return { t: `${a} throws himself in front of ${b}'s shot`, big: 1 }
     case 'goal': return { t: e.v ? `Own goal by ${a}! ${club(e.team)} benefit` : `GOAL! ${a} scores for ${club(e.team)}${b ? `, set up by ${b}` : ''}`, big: 2 }; case 'goal?': return { t: `${a} has it in the net! But wait…`, big: 2 }
     case 'var': return { t: `VAR is checking for offside`, big: 1 }; case 'varno': return { t: `No goal. ${a} was ${Math.max(1, Math.round(e.v * 100))} cm offside`, big: 2 }; case 'varyes': return { t: `The goal stands`, big: 2 }
     case 'foul': return { t: `${a} brings down ${b}`, big: 0 }; case 'yellow': return { t: `${a} is booked`, big: 1 }; case 'red': return { t: `${a} is sent off${e.v ? ' for a second yellow' : ''}!`, big: 2 }
     case 'penalty': return { t: `Penalty to ${club(e.team)}! ${b} fouled ${a}`, big: 2 }; case 'offside': return { t: `${a} is flagged offside`, big: 0 }; case 'corner': return { t: `Corner to ${club(e.team)}`, big: 0 }
     case 'tackle': return X > -20 ? { t: V([`${a} wins it from ${b}`, `Good challenge by ${a}`, `${a} takes it off ${b}`]), big: 0 } : { t: `${a} with a vital tackle on ${b}`, big: 0 }
-    case 'dribble': return { t: `${a} goes past ${b}`, big: 0 }; case 'injury': return { t: `${a} is down injured`, big: 1 }; case 'added': return { t: `${e.v} minute${e.v > 1 ? 's' : ''} added`, big: 1 }
+    case 'dribble': return { t: V([`${a} goes past ${b}`, `${a} leaves ${b} behind`, `${b} can't stay with ${a}`]), big: 0 }; case 'injury': return { t: `${a} is down injured`, big: 1 }; case 'added': return { t: `${e.v} minute${e.v > 1 ? 's' : ''} added`, big: 1 }
     case 'ht': return { t: 'Half-time', big: 1 }; case 'ft': return { t: 'Full-time', big: 2 }; case 'half': return { t: e.v === 2 ? (e.t > 2760 ? 'They kick off again' : 'Second half under way') : e.v === 5 ? 'It goes to penalties' : 'Extra time', big: 1 }
     case 'tactic': return { t: `${club(e.team)} change their approach`, big: 1 }; case 'sogoal': return { t: `${a} scores for ${club(e.team)}`, big: 1 }; case 'somiss': return { t: e.v === 1 ? `${a} has his penalty saved` : e.v === 2 ? `${a}'s penalty comes back off the frame` : `${a} misses the target`, big: 1 }
   }

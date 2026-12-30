@@ -46,17 +46,17 @@ export function place(t: Tactics, i: number, ball: boolean, X: number, Z: number
 export interface Lever { k: keyof Tactics; n: string; o: [number, string, string][] }
 export const LEVERS: [string, string, Lever[]][] = [
   ['How brave you are', 'ball', [
-    { k: 'mentality', n: 'Mentality', o: [[-2, 'Park the bus', 'Everybody behind the ball. You give up the attack to save the result.'], [-1, 'Defensive', 'Few men go forward, so you are hard to surprise.'], [0, 'Balanced', 'You attack and defend with the same care.'], [1, 'Attacking', 'More men go forward, and there is more space behind them.'], [2, 'Ultra attacking', 'Nearly everybody attacks. Expect goals at both ends.']] },
+    { k: 'mentality', n: 'Mentality', o: [[-2, 'Park the bus', 'Everybody behind the ball. You give up the attack to save the result.'], [-1, 'Defensive', 'Few men go forward, so you are hard to surprise.'], [0, 'Balanced', 'You attack and defend with the same care.'], [1, 'Attacking', 'More men go forward, and they leave space behind them.'], [2, 'Ultra attacking', 'Nearly everybody attacks. Expect goals at both ends.']] },
     { k: 'tempo', n: 'Tempo', o: [[0, 'Slow', 'You wait for the right moment, and it saves energy.'], [1, 'Normal', 'Quick when it is on, calm when it is not.'], [2, 'Fast', 'You move the ball at once. More chances, more mistakes, tired legs.']] },
   ]],
   ['With the ball', 'up', [
-    { k: 'passing', n: 'Passing', o: [[0, 'Short', 'Safe balls to the nearest man. Hard to take off you.'], [1, 'Mixed', 'Whatever the moment asks for.'], [2, 'Direct', 'Early balls forward. Good against a team that presses.']] },
+    { k: 'passing', n: 'Passing', o: [[0, 'Short', 'Safe balls to the nearest man. Hard to take off you.'], [1, 'Mixed', 'Whatever the moment asks for.'], [2, 'Direct', 'Early balls forward. Good against a hard press, but you lose the ball more.']] },
     { k: 'width', n: 'Width', o: [[0, 'Narrow', 'Close together: easy to combine, easy to crowd.'], [1, 'Normal', 'Wide enough to find room, close enough to help.'], [2, 'Wide', 'You use the whole pitch and pull them apart.']] },
     { k: 'focus', n: 'Attack through', o: [[-1, 'Middle', 'Straight through the centre.'], [0, 'Mixed', 'Wherever there is room.'], [1, 'Wings', 'Round the outside, then a cross.']] },
-    { k: 'counter', n: 'When you win the ball', o: [[0, 'Keep it', 'You get your shape back first.'], [1, 'Counter fast', 'You run at once, before they are ready.']] },
+    { k: 'counter', n: 'When you win the ball', o: [[0, 'Keep it', 'You get your shape back first.'], [1, 'Counter fast', 'You run at once, before they are ready. Best against a high line.']] },
   ]],
   ['Without the ball', 'off', [
-    { k: 'press', n: 'Pressing', o: [[0, 'Stand off', 'You drop back and keep your shape. It saves energy.'], [1, 'Balanced', 'You go after the ball around the halfway line.'], [2, 'Press hard', 'You hunt the ball near their goal. It tires the team.']] },
+    { k: 'press', n: 'Pressing', o: [[0, 'Stand off', 'You drop back and keep your shape. It saves energy.'], [1, 'Balanced', 'You go after the ball around the halfway line.'], [2, 'Press hard', 'You hunt the ball near their goal. It tires the team, and a long ball flies over it.']] },
     { k: 'line', n: 'Defensive line', o: [[0, 'Deep', 'Little space behind you, but they come closer.'], [1, 'Normal', 'A safe distance from your goal.'], [2, 'High', 'You squeeze them in, and a fast striker can run behind you.']] },
     { k: 'tackling', n: 'Tackling', o: [[0, 'Stay on feet', 'Fewer fouls and cards, fewer balls won.'], [1, 'Normal', 'A tackle when it can be won.'], [2, 'Get stuck in', 'You win more balls and risk more cards.']] },
   ]],

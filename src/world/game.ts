@@ -17,7 +17,7 @@ import { CROWN, crownNight, line, LISTED, merit, NIGHT, seenNight, shortlist, sk
 import { review } from './review'
 import { older, yearLetter } from './age'
 import { loadOf, mend, ok, sick } from './heal'
-import { BOTTOM, type OwnClub, ownClub } from './own'
+import { BOTTOM, growth, type OwnClub, ownClub } from './own'
 import { type Club, type Comp, COUNTRY, type Fixture, NATS, type Player, type World } from './types'
 
 export interface NewCareer { name: string; nat: string; grp: string; look: number; club: number; diff: number; style: string; seed: number; age?: number; shape?: string; own?: OwnClub }
@@ -218,6 +218,7 @@ export function endSeason(w: World) {
   if (u.board < 14) { const lost = u.name; m.sacked++; w.over = 1; mail(w, 'board', 'You have been dismissed', `Finishing ${pos}${ord(pos)} cost you the job at ${lost}.`, { from: 'Chairman' }) }
   // reputations drift towards what clubs actually achieve
   for (const c of w.C) { const l = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id))!, p = order[c.nat + c.tier].indexOf(c.id) + 1; void l; c.rep = clamp(c.rep + (c.aim - p) * 0.28 + clamp((nameOf(c.str) - c.rep) * 0.09, -1.5, 3.5) + (up.includes(c.id) ? 4 : dn.includes(c.id) ? -5 : 0), 5, 99); if (up.includes(c.id)) c.tier = 1; if (dn.includes(c.id)) c.tier = 2; c.board = c.id === w.user ? c.board : 60; if (c.id !== w.user && c.mgr.rep < 95) c.mgr.rep += (c.aim - p) * 0.4 }
+  const fund = growth(u); if (fund) { money(w, u, 'Growth fund', fund); mail(w, 'board', 'Help from the league', `Every summer the ${NATS[u.nat].l2} helps its newest clubs to catch up. ${u.name} get ${eur(fund)}, for players, wages or the ground. The help ends when you go up, or when you can stand on your own feet.`, { from: 'Chairman' }) }
   if (u.tier !== prev) mail(w, 'board', u.tier === 1 ? 'Promoted!' : 'Relegated', u.tier === 1 ? `${u.name} are going up. The town has not slept.` : `${u.name} go down. The board expects an immediate return.`, { from: 'Chairman' })
   for (const n in w.coef) w.coef[n] = w.coef[n] * 0.8 + (w.coef[n] > 70 ? 14 : 9)
   // new year

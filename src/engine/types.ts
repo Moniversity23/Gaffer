@@ -89,6 +89,7 @@ export interface MatchState {
   lastTeam: number
   prevPass: number; passTo: number; passT: number; assist: number
   shot: null | { p: number; xg: number; t: number; onT: number; tx: number; ty: number; resolved: number; kind: number }
+  hit?: null | { p: number; t: number; on: number; c: number } // the last shot (on: it was going in, c: it counts as one on target), until somebody has the ball under control again: whose goal it is when it goes in off a man
   loose: number // time since anybody controlled the ball
   dead: Dead | null
   kickTeam: 0 | 1
