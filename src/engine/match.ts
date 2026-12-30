@@ -777,7 +777,7 @@ export class Match {
   private saveIt(p: PState, sp: number, off: number) {
     const s = this.s, a = this.A[p.i], b = s.ball, sh = s.shot!
     const D = s.tm[p.team].dir
-    p.st.sav++; s.tm[p.team].st.sav++
+    if (sh.onT) { p.st.sav++; s.tm[p.team].st.sav++ } // picking up one that was blocked or going wide is no save
     sh.resolved = 1
     const clean = sp < 13 + 13 * a.han - off * 3.2
     this.emit('save', p.team, p.i, sh.p, sh.xg)

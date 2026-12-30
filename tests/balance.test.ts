@@ -26,6 +26,9 @@ describe('the balance of a match', () => {
   it('says what a mark is made of, and the parts add up to it', () => {
     const m = play(731); for (const p of m.s.p) { const st = p.st as PStats, pos = p.slot ? 'CB' : 'GK', L = Match.marks(st, pos, 1), r = Match.rating(st, pos, 1, 90); expect(Math.abs(Math.max(3, Math.min(10, 6.35 + L.reduce((s, x) => s + x[2], 0))) - r)).toBeLessThan(1e-9) }
   }, 60000)
+  it('a goalkeeper never has more saves than the other side had shots on target', () => {
+    for (let i = 0; i < 6; i++) { const m = play(750 + i); for (const t of [0, 1]) expect(m.s.tm[t].st.sav).toBeLessThanOrEqual(m.s.tm[1 - t].st.sot) }
+  }, 60000)
 })
 describe('a small club can grow', () => {
   it('the league helps a club you made yourself while it is small, and nobody else', () => {

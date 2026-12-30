@@ -46,4 +46,5 @@ describe('changes from the touchline', () => {
 
 describe('the full-time page', () => {
   it('knows every goal, however long the commentary ran', () => { for (const seed of [40, 41, 42, 43]) { const { s } = play('instant', seed), T = s.m.s.tm, L = s.feed.filter(x => x.big && /^(GOAL!|Own goal)/.test(x.t)); expect(L.length, `seed ${seed}`).toBe(T[0].score + T[1].score); expect(s.feed.length).toBeLessThan(300) } })
+  it('never prints the same small line twice in a row', () => { for (const seed of [40, 41]) { const { s } = play('instant', seed); for (let i = 1; i < s.feed.length; i++) if (!s.feed[i].big) expect(s.feed[i].t).not.toBe(s.feed[i - 1].t) } })
 })
