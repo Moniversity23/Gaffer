@@ -199,9 +199,10 @@ export class Match {
   /** leave a break: called by whoever is presenting the match */
   resume() {
     const s = this.s; if (s.phase !== 'break') return
-    this.applySubs()
+    if (!s.jump) this.applySubs()
     s.half++
-    s.clock = s.jump ?? 0; s.added = 0; s.stop = 0; delete s.jump
+    s.clock = s.jump ?? 0; if (s.jump) this.applySubs() // a rescue starts later than the 46th minute, and so do its changes
+    s.added = 0; s.stop = 0; delete s.jump
     for (const p of s.p) { p.en = Math.min(1, p.en + (s.half === 2 ? 0.035 : 0.015)); p.burst = 1 }
     if (s.half === 5) { s.so = { turn: chance(s.rng, 0.5) ? 0 : 1, g: [0, 0], n: [0, 0], t: 0, res: 0 }; s.tm[0].dir = 1; s.tm[1].dir = -1; this.emit('half', -1, -1, -1, 5); this.nextKick(); return }
     s.tm[0].dir = (s.tm[0].dir * -1) as 1 | -1; s.tm[1].dir = (s.tm[1].dir * -1) as 1 | -1
