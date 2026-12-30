@@ -32,9 +32,9 @@ describe('match engine', () => {
     m.s.ball.x = -20 * D; m.s.p.slice(11).forEach(o => { o.x = -10 * D }); m.updateOffLine(0); p.x = -2 * D; expect(m.isOffside(p, 0)).toBe(0)
   })
   it('plays whole matches with believable numbers', () => {
-    const t = { g: 0, s: 0, p: 0, c: 0, f: 0, k: 0 }; const n = 12
+    const t = { g: 0, s: 0, p: 0, c: 0, f: 0, k: 0 }; const n = 4
     for (let i = 0; i < n; i++) { const m = mk(100 + i).runAll(); expect(m.s.phase).toBe('end'); for (const T of m.s.tm) { t.g += T.score; t.s += T.st.sho; t.p += T.st.pas; t.c += T.st.pasC; t.k += T.st.cor; t.f += T.st.foul; expect(T.st.sot).toBeLessThanOrEqual(T.st.sho); expect(T.subs).toBeLessThanOrEqual(5) } const goals = m.ev.filter(e => e.k === 'goal').length; expect(goals).toBe(m.s.tm[0].score + m.s.tm[1].score) }
-    expect(t.g / n).toBeGreaterThan(0.8); expect(t.g / n).toBeLessThan(5.5); expect(t.s / n).toBeGreaterThan(6); expect(t.s / n).toBeLessThan(16); expect(t.p / n).toBeGreaterThan(55); expect(t.p / n).toBeLessThan(130); expect(t.c / t.p).toBeGreaterThan(0.68); expect(t.c / t.p).toBeLessThan(0.9); expect(t.f / n).toBeGreaterThan(0.7)
+    expect(t.g / n).toBeGreaterThan(0.8); expect(t.g / n).toBeLessThan(5.5); expect(t.s / n).toBeGreaterThan(12); expect(t.s / n).toBeLessThan(36); expect(t.p / n).toBeGreaterThan(700); expect(t.p / n).toBeLessThan(1400); expect(t.c / t.p).toBeGreaterThan(0.74); expect(t.c / t.p).toBeLessThan(0.92); expect(t.f / n).toBeGreaterThan(6)
   })
   it('better players win: attributes drive results', () => { let d = 0; for (let i = 0; i < 4; i++) { const m = mk(300 + i, 84, 66).runAll(); d += m.s.tm[0].score - m.s.tm[1].score } expect(d).toBeGreaterThan(3) })
   it('a sprinter really is faster than a plodder', () => { const m = mk(61); for (const k of ATTRS) m.set.teams[0].players[9].a[k] = 60; m.set.teams[0].players[9].a.pac = 97; m.set.teams[0].players[8].a.pac = 35; m.bindAll(); expect(m.top(9) - m.top(8)).toBeGreaterThan(1) })

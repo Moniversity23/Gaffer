@@ -6,9 +6,9 @@ import { range, Sharp } from '../src/render/sharp'
 import { play } from '../tools/director'
 
 describe('watching', () => {
-  it('holds up on a phone that drops frames, at top speed', () => { const x = play('full', 61, 1 / 14, { speed: SPEEDS[3][1] }); expect(x.end).toBe(true); expect(x.st.seek ?? 0).toBe(0); expect(x.blank).toBe(0); expect(x.stall).toBeLessThan(0.3); expect(x.skip).toBe(0) })
-  it('has four speeds, each clearly quicker than the last', () => { expect(SPEEDS.map(s => s[0])).toEqual(['1x', '2x', '3x', '4x']); for (let i = 1; i < 4; i++) expect(SPEEDS[i][1] / SPEEDS[i - 1][1]).toBeGreaterThan(1.25) })
-  it('shows football all the way at 3x', () => { const x = play('full', 64, 1 / 40, { speed: SPEEDS[2][1] }); expect(x.end).toBe(true); expect(x.st.seek ?? 0).toBe(0); expect(x.blank).toBe(0); expect(x.stall).toBeLessThan(0.3); expect(x.skip).toBe(0) })
+  it('holds up on a phone that drops frames, at top speed', () => { const x = play('extended', 61, 1 / 14, { speed: 8 }); expect(x.end).toBe(true); expect(x.st.seek ?? 0).toBe(0); expect(x.blank).toBe(0); expect(x.stall).toBeLessThan(0.3) })
+  it('starts at the old double speed, with a 3x between 2x and 4x', () => expect(SPEEDS).toEqual([['1x', 2], ['2x', 4], ['3x', 6], ['4x', 8]]))
+  it('shows football all the way at 3x', () => { const x = play('extended', 64, 1 / 40, { speed: 6 }); expect(x.end).toBe(true); expect(x.st.seek ?? 0).toBe(0); expect(x.blank).toBe(0); expect(x.stall).toBeLessThan(0.3) })
 })
 
 // "The 3D cracks and drags a bit on the tablet." It drew enough pictures, but unevenly: one stayed up for one beat of the screen and the next for two

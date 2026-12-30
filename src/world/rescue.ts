@@ -58,11 +58,17 @@ export function scene(n: number, me?: { name: string; seed: number; grp: string;
   return { n, w, f, me: home ? 0 : 1, kind }
 }
 const kindNat = (n: number) => { const L = Object.keys(NATS) as (keyof typeof NATS)[], at = (b: number) => hash(b, 13) % L.length; return L[(at(Math.floor(n / L.length)) + (n % L.length) * 3) % L.length] }
-/** the first half is really played, so the figures and the tired legs are true. Then the goals, the red card and the minute of the story are put in. */
+/** what the first two thirds left behind: as many passes and shots again, twice over, and legs as tired as they would be */
+function full(m: Match, legs: number[]) {
+  const up = (o: object) => { const q = o as Record<string, number>; for (const k in q) if (!['g', 'as', 'yel', 'red', 'conc', 'on', 'off'].includes(k)) q[k] *= THIRDS }
+  for (const T of m.s.tm) { T.poss *= THIRDS; up(T.st) } m.s.p.forEach((p, i) => { up(p.st); p.en = clamp(p.en - (THIRDS - 1) * Math.max(0, legs[i] - p.en), 0.2, 1) })
+}
+/** the last third of the first half is really played, quickly enough for a slow tablet, and the first two went the same way. Then the goals, the red card and the minute of the story are put in. */
+const FROM = 30 * 60, THIRDS = 3
 export function open(x: Scene, go = 1): { set: MatchSetup; st: MatchState; ev: MEvent[] } {
   const { kind, me, n } = x, them = 1 - me; let m!: Match, set!: MatchSetup; x.w.rng = makeRng(hash(SEED, n))
   for (let i = 0; i < 6; i++) { // a story of its own: no first half that already lost a man
-    set = setupMatch(x.w, x.f); set.seed = hash(SEED, n, go, i); m = new Match(set); while (m.s.phase !== 'break' && m.s.phase !== 'end') m.step(); if (m.s.p.every(p => p.on && !p.inj) && !m.s.out.length) break
+    set = setupMatch(x.w, x.f); set.seed = hash(SEED, n, go, i); m = new Match(set); m.s.clock = FROM; const legs = m.s.p.map(p => p.en); while (m.s.phase !== 'break' && m.s.phase !== 'end') m.step(); full(m, legs); if (m.s.p.every(p => p.on && !p.inj) && !m.s.out.length) break
   }
   const s = m.s, r = makeRng(hash(n, go, 5)), at = kind.min * 60, sc: [number, number] = me ? [kind.sc[1], kind.sc[0]] : [...kind.sc]
   m.ev = m.ev.filter(e => !['goal', 'goal?', 'varno', 'var'].includes(e.k)); for (const p of s.p) { p.st.g = 0; p.st.as = 0; p.act = ''; p.at = 0 }

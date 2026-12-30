@@ -65,7 +65,7 @@ export class Commentator {
     this.quiet += dt; this.t += dt; if (this.quiet < 5 || sound.speaking) return; const s = this.m.s, min = this.m.time() / 60, [A, B] = s.tm, tot = A.poss + B.poss, once = (k: string, f: () => void) => { if (this.said.has(k)) return false; this.said.add(k); f(); return true }
     const key = Math.floor(min / 12)
     if (min > 80 && min < 84 && once('late', () => this.say(3, 3, 'lines:late_0'))) return; if (min > 88 && Math.abs(A.score - B.score) <= 1 && once('late2', () => this.say(3, 3, this.pick('late')))) return
-    if (tot > 60 && Math.max(A.poss, B.poss) / tot > 0.62 && once('dom' + key, () => this.say(2, 3, this.pick('stats_dom', 'C')))) return
+    if (tot > 700 && Math.max(A.poss, B.poss) / tot > 0.62 && once('dom' + key, () => this.say(2, 3, this.pick('stats_dom', 'C')))) return
     if (min > 20 && Math.abs(A.st.xg - B.st.xg) < 0.3 && A.score === B.score && once('even' + key, () => this.say(2, 3, this.pick('stats_even', 'C')))) return
     if (s.tm.some(t => t.tac.press === 2) && min > 10 && once('press' + key, () => this.say(2, 3, this.pick('tac_press', 'C')))) return
     if (min > 66 && s.p.filter(p => p.on && p.slot).reduce((a, p) => a + p.en, 0) / 20 < 0.62 && once('tired', () => this.say(2, 3, this.pick('tired', 'C')))) return
