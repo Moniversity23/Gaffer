@@ -19,6 +19,7 @@ import { NEED, settle, starsFor } from '../world/rescue'
 import { gate } from '../world/life'
 import { eur } from '../world/market'
 import { atBreak, change, forDay, mate, surprise } from '../world/help'
+import { ahead } from '../world/orders'
 import { BIG, bigMatch } from '../world/press'
 import { odds, sides, tip } from '../world/progress'
 import { compLabel, dateStr, eff, fit, sortTable, squad } from '../world/season'
@@ -59,7 +60,7 @@ export function Pre({ f, early }: { f: Fixture; early?: boolean }) {
       {how === 'pos' ? <Lines /> :
       <div className="pitch view" onClick={() => setTab('squad', 'tac')}><PitchLines />{F.map((s, i) => { const q = w.P[c.xi[i]], p = q && see(q), [x, y] = slots(c.tac.formation)[i]; return <Man key={i} p={p} q={p ? eff(p, s.pos) : 0} pos={s.pos} tabIndex={-1} style={{ left: x + '%', top: y + '%' }} /> })}</div>}
     </div><div>
-      {mate(w) && <div className="pn asb"><h3>{mate(w)!.name}, your assistant</h3><Tips n={3} only={k => /^(xi|swap|plan|read|load)/.test(k)} empty={early && w.help?.team ? 'I pick the strongest eleven for you on the day. You can still change it then.' : 'The team looks right to me. Nothing I would change.'} />{surprise(w) && <p className="mu sm" style={{ margin: '10px 0 0' }}>You are set up differently from your last games, so {opp.mgr.name} has prepared for the wrong team.</p>}{w.once && <p className="mu sm" style={{ margin: '8px 0 0' }}>This plan is for today only. Your usual tactics come back after the match.</p>}</div>}
+      {mate(w) && <div className="pn asb"><h3>{mate(w)!.name}, your assistant</h3><Tips n={3} only={k => /^(xi|swap|plan|read|load)/.test(k)} empty={early && w.help?.team ? 'I pick the strongest eleven for you on the day. You can still change it then.' : 'The team looks right to me. Nothing I would change.'} />{ahead(w) && <p className="sm" style={{ margin: '8px 0 0' }}>{ahead(w)}</p>}{surprise(w) && <p className="mu sm" style={{ margin: '10px 0 0' }}>You are set up differently from your last games, so {opp.mgr.name} has prepared for the wrong team.</p>}{w.once && <p className="mu sm" style={{ margin: '8px 0 0' }}>This plan is for today only. Your usual tactics come back after the match.</p>}</div>}
       {!early && <><div className="bh hd"><h3>How do you want to watch?</h3></div><div className="watch" role="radiogroup" aria-label="How do you want to watch?">{VIEWS.map(v => <button key={v.k} role="radio" aria-checked={mode === v.k} className={mode === v.k ? 'on' : ''} onClick={() => sM(v.k)}><Ic n={WATCH[v.k]} s={22} /><span className="g"><b>{v.name}</b><small>{v.note}</small></span></button>)}</div></>}
       <div className="pn"><div className="row sb"><h3 className="hd" style={{ margin: 0 }}>{opp.name}</h3><span className="chip">{opp.tac.formation}</span></div><div className="mu sm" style={{ margin: '6px 0 12px' }}>{opp.mgr.name} usually goes {MENTALITY[opp.tac.mentality + 2].toLowerCase()}{opp.tac.press === 2 ? ', presses high' : ''}{opp.tac.line === 2 ? ', holds a high line' : opp.tac.line === 0 ? ', sits deep' : ''}{opp.tac.passing === 2 ? ', goes direct' : opp.tac.passing === 0 ? ', plays short' : ''}.</div><Duel a={lv(me)} b={lv(1 - me)} /><Odds f={f} o={opp} /><h3 className="hd">Danger men</h3><div className="rail">{os.slice(0, 5).map(p => <Mini key={p.id} p={p} />)}</div></div>
     </div></div>

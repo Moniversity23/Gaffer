@@ -90,6 +90,13 @@ export function carryOut(w: World): string[] {
   const was = new Set(c.bench); c.bench = sit(w, c.xi, c.bench, day); for (const id of c.bench) if (!was.has(id)) out.push(`${w.P[id].l} is on the bench`)
   return out
 }
+/** before the match: what your orders will mean for it, in one line. Nothing is changed here. */
+export function ahead(w: World): string {
+  const c = w.C[w.user], xi = c.xi, b = c.bench, N = next(w), L = live(w); if (!L.length || !N) return ''
+  const did = N.n > 0 ? carryOut(w) : [], out = did.filter(s => s.includes('for the cup')), day = inThen(w)
+  for (const o of L) { const p = w.P[o.pid]; if (!o.pid || !p || o.k === 'out') continue; const on = c.xi.includes(p.id), sub = c.bench.includes(p.id); if (o.k === 'easy') { if (on) out.push(`${p.l} should come off after an hour`) } else if (!fit(day(p))) out.push(`${p.l} cannot play in this one`); else if (on) { if (N.n > 0) out.push(`${p.l} starts`) } else if (o.k === 'min' && sub) out.push(N.n > 0 ? `${p.l} is on the bench and should come on after an hour` : `${p.l} should come on after an hour`) }
+  c.xi = xi; c.bench = b; const say = out.slice(0, 3).join(', '); return say ? `${N.n > 0 ? 'As you asked' : 'Do not forget'}: ${say}.` : ''
+}
 /** what he will do during the match */
 export function wishes(w: World, T: MatchTeam): MatchTeam['wish'] {
   const L = live(w); if (!L.length) return undefined; const on: [number, number][] = [], off: number[] = [], ix = (id: number) => T.players.findIndex(p => p.id === id)

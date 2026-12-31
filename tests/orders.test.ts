@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixXI, nextFx, setupMatch, today } from '../src/world/game'
-import { mate, order, orderOn, since, TEAM, wishes, word } from '../src/world/orders'
+import { swaps } from '../src/world/help'
+import { ahead, mate, order, orderOn, since, TEAM, wishes, word } from '../src/world/orders'
 import { squad } from '../src/world/season'
 import type { Player, World } from '../src/world/types'
 import { career, until, win } from '../tools/season'
@@ -17,6 +18,10 @@ describe('instructions for the assistant', () => {
   }, 90000)
   it('sits a man on the bench and brings him on when you ask for that', () => {
     const w = start(), p = spare(w); order(w, 'min', p.id, 'sub'); match(w); expect(w.C[0].bench).toContain(p.id); const T = setupMatch(w, today(w)!).teams.find(t => t.players.some(x => x.id === p.id))!; expect(wishes(w, T)!.on.some(x => x[0] === p.id)).toBe(true)
+  }, 60000)
+  it('says before a match what your orders will mean, changes nothing by saying so, and never advises against them', () => {
+    const w = start(), p = spare(w); expect(ahead(w)).toBe(''); order(w, 'min', p.id, 'sub'); const c = w.C[0], was = JSON.stringify([c.xi, c.bench, w.rng]); expect(ahead(w)).toMatch(new RegExp(`${p.l} .*come on after an hour`)); expect(JSON.stringify([c.xi, c.bench, w.rng])).toBe(was)
+    order(w, 'key', p.id, ''); match(w); expect(c.xi).toContain(p.id); expect(swaps(w, 99).some(s => s.off?.id === p.id)).toBe(false); const q = w.P[c.bench[1]]; order(w, 'out', q.id, ''); expect(swaps(w, 99).some(s => s.why !== 'out' && s.on.id === q.id)).toBe(false)
   }, 60000)
   it('tells you how it goes, in plain words and right numbers', () => { const w = start(), p = spare(w); order(w, 'min', p.id, 'start'); until(w, x => x.day > 110, win); const o = orderOn(w, 'min', p.id)!, s = since(w, o); expect(s.g).toBeGreaterThan(5); expect(s.min).toBeGreaterThan(0); const t = word(w, o); expect(t).toContain(p.l); expect(t).toContain(`${Math.round(s.min)} minutes`); expect(t).not.toMatch(/undefined|NaN/); expect(w.msg.some(m => m.k === 'coach' && m.body.includes(p.l) && m.body.includes('minutes'))).toBe(true) }, 60000)
   it('does nothing without an assistant, and forgets men who leave', () => { const w = start(), p = spare(w); order(w, 'key', p.id, ''); w.staff = w.staff.filter(s => s.kind !== 'assistant'); expect(starts(w, p, 3)).toBeLessThan(1); const v = start(), q = spare(v); order(v, 'key', q.id, ''); q.club = 5; expect(() => { match(v); fixXI(v) }).not.toThrow(); expect(nextFx(v)).toBeTruthy() }, 60000)

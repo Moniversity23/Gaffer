@@ -45,10 +45,10 @@ export function takers(w: World, i: number, see = forDay(w)): { p: Player; v: nu
   const c = w.C[w.user], s = FORMATIONS[c.tac.formation][i]; if (!s) return []
   return squad(w, c.id).map(see).filter(p => !c.xi.includes(p.id) && fit(p) && (p.sq !== 2 || p.ovr > 58 || c.bench.includes(p.id)) && (p.pos === 'GK') === (s.pos === 'GK')).map(p => ({ p, v: eff(p, s.pos), bench: c.bench.includes(p.id) })).sort((a, b) => b.v - a.v)
 }
-/** changes that would make the team for the next match stronger, the biggest gain first, nobody twice. A better assistant sees smaller differences. */
+/** changes that would make the team for the next match stronger, the biggest gain first, nobody twice, and never against what you asked for. A better assistant sees smaller differences. */
 export function swaps(w: World, skill = mate(w)?.skill ?? 0): Swap[] {
   const c = w.C[w.user], F = FORMATIONS[c.tac.formation], gap = 6.5 - skill * 0.05, see = forDay(w), all: Swap[] = [], out: Swap[] = []
-  F.forEach((s, i) => { const q = w.P[c.xi[i]], p = q ? see(q) : null, ok = !!p && p.club === c.id && fit(p), was = ok ? eff(p, s.pos) : 0; for (const b of takers(w, i, see).slice(0, 12)) if (b.v - was > (ok ? gap : -1)) all.push({ i, off: p, on: b.p, was, now: b.v, why: !ok ? 'out' : p.cond < 74 && b.v - was < (88 - p.cond) * 0.4 ? 'tired' : 'better' }) })
+  F.forEach((s, i) => { const q = w.P[c.xi[i]], p = q ? see(q) : null, ok = !!p && p.club === c.id && fit(p), was = ok ? eff(p, s.pos) : 0; if (ok && (orderOn(w, 'min', p.id) || orderOn(w, 'key', p.id))) return; for (const b of takers(w, i, see).slice(0, 12)) if (!(ok && orderOn(w, 'out', b.p.id)) && b.v - was > (ok ? gap : -1)) all.push({ i, off: p, on: b.p, was, now: b.v, why: !ok ? 'out' : p.cond < 74 && b.v - was < (88 - p.cond) * 0.4 ? 'tired' : 'better' }) })
   for (const x of all.sort((a, b) => b.now - b.was - (a.now - a.was))) if (!out.some(o => o.i === x.i || o.on.id === x.on.id)) out.push(x)
   return out
 }
