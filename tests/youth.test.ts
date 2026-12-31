@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { migrate } from '../src/state/db'
 import { gains, inExtra, places, promise, startExtra, stopExtra, extraWhy, WEEKS } from '../src/world/extra'
+import { develop } from '../src/world/life'
+import { makeRng } from '../src/core/rng'
+import { rate } from '../src/world/ratings'
 import { squad } from '../src/world/season'
 import type { World } from '../src/world/types'
 import { avg, eleven, FINAL, lads, nextYouth, pairs, ready, roundDay, ROUNDS, schooling, TOP_AGE, youth, youthCoach, youthPos } from '../src/world/youth'
@@ -25,6 +28,11 @@ describe('the youth team', () => {
     const L = squad(w, w.user).filter(p => p.age <= TOP_AGE && p.sq === 2), hi = L.filter(p => (y.st[p.id]?.ap ?? 0) > 9), lo = L.filter(p => (y.st[p.id]?.ap ?? 0) < 4); const m = (l: typeof L) => l.reduce((s, p) => s + schooling(w, p), 0) / Math.max(1, l.length); if (hi.length && lo.length) expect(m(hi)).toBeGreaterThan(m(lo))
     const yr = w.yr; until(w, () => false, win); expect(w.yr).toBe(yr + 1); expect(youth(w)!.yr).toBe(w.yr); expect(youth(w)!.rd).toBe(0); expect(w.yts!.length).toBe(1); expect(squad(w, w.user).some(p => p.lad && p.age > TOP_AGE && p.sq === 2)).toBe(false)
   }, 90000)
+  it('makes a boy who always plays, and plays well, grow about one and a half times as fast as one who only trains, as the page says', () => {
+    const w = career(0, 11); until(w, x => x.day > 120, win); const y = youth(w)!, L = squad(w, 0).filter(p => p.sq === 2 && p.pot > p.ovr + 5 && p.inj <= 0)
+    const up = (plays: boolean) => L.reduce((s, p) => { const q = { ...p, a: [...p.a] }; y.st[p.id] = { ap: 9, g: 0, as: 0, rt: 65, min: 810, mom: 0, cs: 0, form: [7.3, 7.1, 7.4, 7.2], last: plays ? [90, 90, 90, 90] : [0, 0, 0, 0] }; const v = { ...w, rng: makeRng(p.id) }; for (let i = 0; i < 8; i++) develop(v, q, w.C[0]); return s + rate(q.a, q.pos) - rate(p.a, p.pos) }, 0)
+    const k = up(true) / up(false); expect(L.length).toBeGreaterThan(5); expect(k).toBeGreaterThan(1.35); expect(k).toBeLessThan(1.65)
+  }, 60000)
   it('starts in the middle of a season in a career from the old version, with the rounds so far', () => {
     const w = career(0); until(w, x => x.day > 100, win); for (const k of ['yt', 'yts', 'xt', 'xr', 'ord', 'did']) delete (w as any)[k]; for (const p of w.P) if (p?.lad) p.club = -1
     const v = copy(w), y = youth(v)!; expect(y.rd).toBe([...Array(ROUNDS)].filter((_, r) => roundDay(r) < v.day).length); expect(y.table.every(r => r.p === y.rd)).toBe(true); until(v, x => x.day > 140, win); expect(youth(v)!.rd).toBeGreaterThan(y.rd - 1); expect(youthCoach(v) ?? true).toBeTruthy()

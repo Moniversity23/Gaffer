@@ -29,7 +29,7 @@ export function YouthTeam() {
     <H r={`${Y.length} boys`}>The boys</H><Seg v={by} set={v => sBy(v as 'form')} o={[['form', 'How they play'], ['far', 'How far they can go']]} />
     <div className="pn t">{L.map(row)}{!Y.length && <p className="mu sm" style={{ padding: 14, margin: 0 }}>No boys yet. The next intake comes in March.</p>}</div>
     {guests.length > 0 && <><H r={`${guests.length} ${guests.length > 1 ? 'men' : 'man'}`}>Lent by the first team</H><div className="pn t">{guests.sort((a, b) => avg(S(b)) - avg(S(a))).map(row)}</div></>}
-    <p className="mu sm yn">A boy who plays every youth game, and plays well, grows about twice as fast as one who only trains. {best ? `${best.f} ${best.l}${best.sq === 2 ? '' : ', lent by the first team,'} is the best of them so far, ${lately(S(best)).toFixed(1)} on average in his last games.` : ''}</p></>
+    <p className="mu sm yn">A boy who plays every youth game, and plays well, grows about one and a half times as fast as one who only trains. {best ? `${best.f} ${best.l}${best.sq === 2 ? '' : ', lent by the first team,'} is the best of them so far, ${lately(S(best)).toFixed(1)} on average in his last games.` : ''}</p></>
 }
 export function YouthLeague() {
   useGame(); const w = W(), y = youth(w), [all, sA] = useState(false); if (!y) return null
