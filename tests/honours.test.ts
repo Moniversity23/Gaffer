@@ -6,8 +6,8 @@ import { S } from '../src/state/store'
 import { count, fame, myAwards, myTrophies, spots, winners } from '../src/world/honours'
 import { CROWN } from '../src/world/press'
 import { NATS } from '../src/world/types'
-import { squad } from '../src/world/season'
-import { career } from '../tools/season'
+import { seasonName, squad } from '../src/world/season'
+import { career, until, win } from '../tools/season'
 
 // one place for each trophy and award, how often it was won under it, and the years behind it
 const G = globalThis as any; for (const [k, v] of Object.entries({ matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, removeEventListener() {} })) G[k] ??= v
@@ -37,10 +37,10 @@ describe('trophies and awards', () => {
   it('say when nothing was won yet', () => { const w = career(3); S.w = w; S.sub = { club: 'car' } as any; expect(show(P.Club)).toContain('Empty for now'); S.sub = { world: 'past' } as any; S.w = null; S.sub = {} })
   it('count awards for the coach and his players, and only while they were his', () => {
     const { w, a, b } = decorated(), p = squad(w, a)[0]; w.me.career = [{ yr: 2029, club: b, lg: 'x', pos: 1, tr: [] }, { yr: 2030, club: a, lg: 'x', pos: 1, tr: [] }, { yr: 2031, club: a, lg: 'x', pos: 1, tr: [] }] as any
-    w.awards = [[2031, a], [2030, a], [2029, a]].map(([yr, club]) => ({ yr, club, t: CROWN, pid: p.id, x: '30 goals' })) as any; w.hof = [2031, 2030, 2029].map(yr => ({ n: `${p.f} ${p.l}`, t: CROWN, yr, pid: p.id })) as any
-    w.me.cos = 3; w.me.coy = [{ yr: 2031, club: a }]; const A = myAwards(w); expect(A.map(s => [s.n, count(s)])).toEqual([['Coach of the Season', 3], [CROWN, 2]]); expect(fame(w)).toHaveLength(1); expect(fame(w)[0].yrs).toEqual([2031, 2030, 2029])
+    w.awards = [[2031, a], [2030, a], [2029, a]].map(([yr, club]) => ({ yr, club, t: CROWN, pid: p.id, x: '30 goals' })) as any; w.hof = [...[2031, 2030, 2029].map(yr => ({ n: `${p.f} ${p.l}`, t: `${CROWN} ${seasonName(yr)}`, yr, pid: p.id })), { n: 'Old Hero', t: '610 apps, 240 goals, 88 caps', yr: 2030, pid: 999999 }]
+    w.me.cos = 3; w.me.coy = [{ yr: 2031, club: a }]; const A = myAwards(w); expect(A.map(s => [s.n, count(s)])).toEqual([['Coach of the Season', 3], [CROWN, 2]]); expect(fame(w).map(x => [x.yrs, x.end])).toEqual([[[2031, 2030, 2029], undefined], [[], '610 apps, 240 goals, 88 caps']])
     S.w = w; S.stack = []; const y = show(P.Years, { s: A[0] }); expect(y).toContain('Won 3 times'); expect(y).toContain('And twice before that'); expect(y).toContain('2031/32')
-    S.sub = { club: 'car' } as any; const c = show(P.Club); expect(c).toContain('Coach of the Season ×3'); expect(c).toContain(`${CROWN} ×2`); expect(times(c.slice(c.indexOf('Hall of Fame')), p.l)).toBe(1); expect(c).toContain('2031/32, 2030/31, 2029/30 ×3')
+    S.sub = { club: 'car' } as any; const c = show(P.Club); expect(c).toContain('Coach of the Season ×3'); expect(c).toContain(`${CROWN} ×2`); expect(times(c.slice(c.indexOf('Hall of Fame')), p.l)).toBe(1); expect(c).toContain(`${CROWN} 2031/32, 2030/31, 2029/30 ×3`); expect(c).toContain('Old Hero Retired. 610 apps, 240 goals, 88 caps')
     const pl = show(P.Player, { id: p.id }); expect(pl).toBeTruthy(); S.w = null; S.sub = {}
   })
   it('give every prize of the world one line, and a list of who won it', () => {
@@ -54,6 +54,13 @@ describe('trophies and awards', () => {
     const v = migrate(w); expect(v.me.coy).toEqual([{ yr: 2028, club: v.user }]); expect(count(myAwards(v)[0])).toBe(2)
     const o: any = JSON.parse(JSON.stringify(career(0))); expect(migrate(o).me.coy).toBeUndefined()
   })
+})
+describe('the Hall of Fame', () => {
+  it('takes a man in once when he stops, and mends an older career where he came back every summer', () => {
+    const w = career(0, 8), old = w.P.filter(p => p && p.club >= 0 && p.club !== w.user).slice(0, 40); for (const p of old) { p.age = 40; p.ovr = 85; p.caps = 90 }
+    for (let i = 0; i < 2; i++) until(w, () => false, win); const L = w.hof.filter(h => /^\d/.test(h.t)), one = new Set(L.map(h => h.pid)); expect(L.length).toBeGreaterThan(20); expect(L.length).toBe(one.size)
+    const o: any = JSON.parse(JSON.stringify(w)); o.hof = [...L.map(h => ({ ...h, yr: h.yr + 1, t: '1 apps, 1 goals, 1 caps' })), ...w.hof]; const v = migrate(o); expect(v.hof).toEqual(w.hof)
+  }, 60000)
 })
 describe('the academies page', () => {
   it('lists the youths you have now with their ratings, the best first', () => {

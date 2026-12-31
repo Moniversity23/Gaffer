@@ -29,6 +29,10 @@ export function myAwards(w: World): Spot[] {
 }
 export const awards = (w: World, pid?: number) => spots(w.awards.filter(a => (pid === undefined ? !!w.P[a.pid] : a.pid === pid)).map(a => ({ n: a.t, yr: a.yr, club: a.club, pid: a.pid, x: a.x })))
 export const champions = (w: World) => spots(w.past.map(x => ({ n: x.c, yr: x.yr, club: x.w })))
-/** the Hall of Fame, one line for each man */
-export function fame(w: World): { n: string; pid: number; yrs: number[] }[] { const M = new Map<string, { n: string; pid: number; yrs: number[] }>(); for (const h of w.hof) { const k = h.pid + h.n, o = M.get(k); if (o) { if (!o.yrs.includes(h.yr)) o.yrs.push(h.yr) } else M.set(k, { n: h.n, pid: h.pid, yrs: [h.yr] }) } return [...M.values()].map(x => ({ ...x, yrs: x.yrs.sort((a, b) => b - a) })) }
+export interface Great { n: string; pid: number; /** the years of his Golden Crowns */ yrs: number[]; /** what he left behind when he stopped */ end?: string }
+/** the Hall of Fame, one line for each man: the crowns he won, and his numbers once he has stopped */
+export function fame(w: World): Great[] {
+  const M = new Map<string, Great>(); for (const h of w.hof) { const k = h.pid + h.n, o = M.get(k) ?? { n: h.n, pid: h.pid, yrs: [] }; M.set(k, o); if (h.t.startsWith(CROWN)) { if (!o.yrs.includes(h.yr)) o.yrs.push(h.yr) } else o.end = h.t }
+  for (const o of M.values()) o.yrs.sort((a, b) => b - a); return [...M.values()]
+}
 export const holder = (w: World, x: { club?: number; pid?: number }) => (x.pid !== undefined ? (w.P[x.pid] ? nm(w.P[x.pid]) : 'A player of old') : (w.C[x.club ?? -1]?.name ?? 'A club of old'))
