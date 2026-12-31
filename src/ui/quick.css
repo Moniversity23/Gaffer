@@ -1,4 +1,5 @@
 /* press and hold: the phone's own menu and text selection keep out of the way */
+.blt{display:inline-block;vertical-align:-2px;margin-right:2px}.blt svg{display:block}
 body{-webkit-touch-callout:none}.li,.card,.mc,.pl,.tabs button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.li img,.card img,.mc img,.pl img{pointer-events:none}
 .more{flex:none;width:34px;height:44px;margin-right:-8px;display:grid;place-items:center;color:var(--mu);border-radius:10px}.more:active{background:rgba(120,160,230,.18)}
 .htip{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:6px 6px 6px 12px;border-radius:12px;background:color-mix(in srgb,var(--at) 15%,rgba(10,18,34,.9));border:1px solid color-mix(in srgb,var(--at) 38%,transparent)}.htip svg{flex:none;color:var(--at)}.htip .ib svg{color:var(--mu)}.htip p{flex:1;margin:0;font-size:13px;line-height:1.35}

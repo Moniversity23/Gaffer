@@ -14,7 +14,7 @@ import type { Order, Player, World } from './types'
  * About the team: 'cup', 'lead', 'tired', 'kid', 'card', 'extra'.
  */
 export const MAN: { k: string; n: string; d: string; v?: [string, string][] }[] = [
-  { k: 'min', n: 'Give him more minutes', d: 'For his development, or to find his form. He gets about half the minutes, more if the others are weak.', v: [['any', 'As he sees fit'], ['start', 'From the start'], ['sub', 'Off the bench']] },
+  { k: 'min', n: 'Give him more minutes', d: 'For his development, or to find his form. He gets a third to a half of the minutes, more if the others are weak.', v: [['any', 'As he sees fit'], ['start', 'From the start'], ['sub', 'Off the bench']] },
   { k: 'key', n: 'Always in the team', d: 'He starts every match he is fit for.' },
   { k: 'easy', n: 'Go easy on him', d: 'He starts only when he is fresh, and comes off after an hour.' },
   { k: 'out', n: 'Leave him out', d: 'He is not picked at all, unless there is nobody else. For a man you want to sell, or who needs to think.' },

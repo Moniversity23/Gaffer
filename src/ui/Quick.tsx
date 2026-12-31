@@ -1,13 +1,13 @@
 import { type ReactNode, useState } from 'react'
 import { FORMATIONS } from '../engine/tactics'
 import { commit, go, S, toast, useGame, W } from '../state/store'
-import { daysLeft, extraWhy, inExtra, promise, startExtra, stopExtra, WEEKS } from '../world/extra'
+import { daysLeft, extraWhy, inExtra, promise, startExtra, stopExtra } from '../world/extra'
 import { trade } from '../world/help'
 import { hope, known } from '../world/life'
 import { endLoan, eur, nm, worth } from '../world/market'
 import { MAN, mate, order, orderOn, word } from '../world/orders'
 import { buyers, list, loanClubs, payOff, place, release, seat, sellTo, sendOn, spot, type Taker } from '../world/quick'
-import { canTrade, eff, fit } from '../world/season'
+import { canTrade, dateStr, eff, fit } from '../world/season'
 import type { Player } from '../world/types'
 import { avg, TOP_AGE } from '../world/youth'
 import { ask, cap, Crest, flag, Ic, Ovr, PFace, PosTag, setQuick, Sheet, sheet } from './bits'
@@ -26,7 +26,7 @@ function Deal({ p, kind, back }: { p: Player; kind: 'loan' | 'sell'; back: () =>
   useGame(); const w = W(), open = canTrade(w), [L] = useState<Taker[]>(() => (kind === 'loan' ? loanClubs(w, p) : buyers(w, p))), v = kind === 'loan' ? 2 : 1, on = p.list === v
   const yes = (x: Taker) => { const f = () => done(kind === 'loan' ? sendOn(w, p, x) : sellTo(w, p, x)); if (kind === 'loan') f(); else ask(`Sell ${nm(p)} to ${x.c.name} for ${eur(x.fee)}?`, 'Sell him', f, true) }
   return <><Head p={p} back={back} /><h2>{kind === 'loan' ? 'Send him on loan' : 'Sell him'}</h2>
-    <p className="mu sm">{!open ? 'The window is closed. Put him on the list now, and clubs will call as soon as it opens.' : !L.length ? 'No club would take him today. Put him on the list, and wait for a call.' : kind === 'loan' ? 'These clubs take him today, until the summer. They pay his wages.' : `He is worth about ${eur(worth(w, p))}. These clubs pay today. Clubs that call you usually pay more.`}</p>
+    <p className="mu sm">{!open ? `The window opens ${w.day < 147 ? `on ${dateStr(147, w.yr)}` : 'in the summer'}. Put him on the list now, and clubs will call as soon as it does.` : !L.length ? 'No club would take him today. Put him on the list, and wait for a call.' : kind === 'loan' ? 'These clubs take him today, until the summer. They pay his wages.' : `He is worth about ${eur(worth(w, p))}. These clubs pay today. Clubs that call you usually pay more.`}</p>
     <div className="qd">{L.map(x => <button key={x.c.id} className="li" onClick={() => yes(x)}><Crest c={x.c} s={34} /><span className="g"><b className="el">{x.c.name}</b><small className={kind === 'loan' ? ['good', 'warn', 'bad'][x.rank] : 'mu'}>{kind === 'loan' ? x.say : `Will pay ${eur(x.fee)}`}</small></span><span className="r">{kind === 'loan' && <small className="mu">{x.fee ? `Fee ${eur(x.fee)}` : 'No fee'}</small>}<i className="gox">{kind === 'loan' ? 'Send' : 'Sell'}</i></span></button>)}</div>
     <button className={'btn full' + (on ? '' : ' p')} onClick={() => done(list(w, p, on ? 0 : v))}>{on ? `Take him off the ${kind === 'loan' ? 'loan' : 'transfer'} list` : `Put him on the ${kind === 'loan' ? 'loan' : 'transfer'} list`}</button></>
 }
@@ -38,8 +38,8 @@ export function Asks({ p, back }: { p: Player; back?: () => void }) {
 }
 function Extra({ p, back }: { p: Player; back: () => void }) {
   useGame(); const w = W(), on = inExtra(w, p), why = extraWhy(w, p), [f] = useState(() => (on ? null : promise(w, p))), left = w.xt?.find(x => x.pid === p.id)?.left ?? 0
-  return <><Head p={p} back={back} /><h2>Intense training</h2><p className="mu sm">{on ? `He is in it for ${left} more week${left === 1 ? '' : 's'}.` : `${WEEKS} weeks alone with a coach, on top of the normal work. Best for players who seldom play.`}</p>
-    {f && <div className="qf"><span><small>With it</small><b className="good">{f.on >= 0 ? '+' : ''}{f.on.toFixed(1)}</b></span><span><small>Without it</small><b>{f.off >= 0 ? '+' : ''}{f.off.toFixed(1)}</b></span><p>on his rating in {WEEKS} weeks, as your coaches see it. He gets tired, may get hurt, and rests four weeks afterwards.</p></div>}
+  return <><Head p={p} back={back} /><h2>Intense training</h2><p className="mu sm">{on ? `He is in it for ${left} more week${left === 1 ? '' : 's'}.` : `Six weeks alone with a coach, on top of the normal work. Best for players who seldom play.`}</p>
+    {f && <div className="qf"><span><small>With it</small><b className="good">{f.on >= 0 ? '+' : ''}{f.on.toFixed(1)}</b></span><span><small>Without it</small><b>{f.off >= 0 ? '+' : ''}{f.off.toFixed(1)}</b></span><p>on his rating in six weeks, as your coaches see it. He gets tired, may get hurt, and rests four weeks afterwards.</p></div>}
     {on ? <button className="btn full" onClick={() => { stopExtra(w, p.id); done(`${p.l} is back in normal training`) }}>Stop it now</button> : <button className="btn p full" disabled={!!why} onClick={() => { const e = startExtra(w, p); done(e || `${p.l} starts intense training`, e ? 'bad' : '') }}>{why || 'Start it'}</button>}</>
 }
 

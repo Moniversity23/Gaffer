@@ -25,10 +25,12 @@ export function askPrice(w: World, p: Player, buyer: Club, S?: Player[]): number
   return nice(p.val * k)
 }
 /** would he come? returns 0..1 plus his reason if not */
+/** a man of yours with no way into the team, or one you have put up for sale, would rather play for a smaller club than wait */
+const spare = (w: World, p: Player) => p.club === w.user && (p.sq === 2 || p.list > 0 || p.ovr < w.C[p.club].str - 8)
 export function interest(w: World, p: Player, to: Club): { v: number; why: string } {
   // your club is judged by its team too: a side that has outgrown its small name can sign men of its own level
   const from = p.club >= 0 ? w.C[p.club] : null, rep = to.id === w.user ? Math.max(to.rep, nameOf(to.str) - 4) : to.rep, lv = 50 + (rep - 4) / 2.45, fitL = lv + 6 - p.ovr
-  let v = 0.55 + clamp(-fitL * -0.04, -0.6, 0.2) + (from ? clamp((rep - from.rep) * 0.013, -0.55, 0.4) : 0.35)
+  let v = 0.55 + clamp(-fitL * -0.04, -0.6, 0.2) + (from ? clamp((rep - from.rep) * 0.013, spare(w, p) ? -0.1 : -0.55, 0.4) : 0.35)
   if (p.want === 'leave') v += 0.3; if (p.pers === 1) v += (rep - (from?.rep ?? 40)) * 0.004; if (p.pers === 2 && from) v -= 0.18; if (from && from.rival === to.id) v -= 0.25; if (to.id === w.user) v += clamp((w.me.rep - 50) * 0.003, -0.12, 0.15); if (p.home === to.id && from) v += 0.25; if (p.age > 31) v += 0.1
   const why = fitL < -6 ? `${p.l} wants to play at a higher level.` : from && rep < from.rep - 12 ? `${p.l} sees it as a step down from ${from.name}.` : `${p.l} is settled where he is.`
   return { v: clamp(v, 0, 1), why }
@@ -190,9 +192,9 @@ const TWO: Partial<Record<Pos, number>> = { CB: 2, CM: 2 }
 export function standing(w: World, p: Player, c: Club): 0 | 1 | 2 { const n = w.P.filter(q => q && q.club === c.id && q.sq !== 2 && q.id !== p.id && plays(q, p.pos) && q.ovr >= p.ovr).length, k = TWO[p.pos] ?? 1; return n < k ? 0 : n < k * 2 ? 1 : 2 }
 export const STAND = ['He would play most weeks', 'He would be in and out of the team', 'He would mostly sit on the bench']
 /** no club stands below this, so boys rated lower still find one that wants them */
-export const boyFloor = (w: World) => Math.min(...w.C.map(c => level(c.rep)))
+export const boyFloor = (w: World) => Math.min(...w.C.filter(c => c.id !== w.user).map(c => level(c.rep)))
 /** clubs that suit a man of his level for a loan; the smallest clubs also take boys who are not quite there yet */
-export const loanFit = (w: World, p: Player) => { const top = Math.max(p.ovr + 6, boyFloor(w) + 3); return (c: Club) => c.id !== w.user && level(c.rep) > p.ovr - 5 && level(c.rep) < top }
+export const loanFit = (w: World, p: Player) => { const small = w.C.filter(c => c.id !== w.user).map(c => level(c.rep)).sort((a, b) => a - b)[11] ?? 0, top = Math.max(p.ovr + 6, boyFloor(w) + 3, small + 0.01); return (c: Club) => c.id !== w.user && level(c.rep) > p.ovr - 5 && level(c.rep) < top }
 function incoming(w: World, R: Player[][]) {
   const r = w.rng, me = w.C[w.user]; if (!me) return; const low = boyFloor(w)
   for (const p of R[w.user]) {

@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { migrate } from '../src/state/db'
 import { buildWeeks, startBuild, YEAR } from '../src/world/life'
-import { does, gain, moreSeats } from '../src/world/build'
+import { deckRows, does, gain, moreSeats } from '../src/world/build'
 import { takings } from '../src/world/books'
 import { injure } from '../src/world/season'
 import { develop, prospect } from '../src/world/life'
 import { makeRng } from '../src/core/rng'
-import { smallRows } from '../src/render/stadium'
 import { career, until } from '../tools/season'
 
 const copy = (w: any) => migrate(JSON.parse(JSON.stringify({ ...w, P: w.P.filter(Boolean) })))
@@ -32,7 +31,7 @@ describe('building', () => {
     const w = career(0), c = w.C[0]; for (const cap of [1500, 1680, 1900, 2000, 3400, 5000, 8100, 12000, 21000, 40000, 75000]) { c.cap = cap; const next = moreSeats(c); expect(Math.abs((next / cap - 1) * 100 - 12)).toBeLessThan(0.34); expect(Math.round((next / cap - 1) * 100)).toBe(12) }
     c.cap = 1500; c.cash = 1e9; expect(startBuild(w, 'cap')).toBe(''); const said = moreSeats(c); until(w, () => !c.build); expect(c.cap).toBe(1680); expect(c.cap).toBe(said); const m = w.msg.find(x => x.title.includes('now holds'))!; expect(m.title).toContain('1,680'); expect(m.body).toContain('180 new seats'); expect(m.body).toContain('1,500 before')
   }, 60000)
-  it('never makes a ground look smaller, and shows more rows as it grows', () => { let cap = 1500, rows = smallRows(cap), up = 0; while (cap < 21000) { expect(rows).toBeGreaterThanOrEqual(Math.min(22, Math.max(9, Math.round(cap / 900)))); cap = Math.round(cap * 11.2) * 0.1; const n = smallRows(cap); expect(n).toBeGreaterThanOrEqual(rows); if (n > rows) up++; rows = n } expect(up).toBeGreaterThan(9); expect(rows).toBe(22) })
+  it('never makes a ground look smaller, and shows new rows after most extensions and never twice none, at any size', () => { const sum = (n: number) => deckRows(n).reduce((a, b) => a + b, 0); let cap = 1500, rows = sum(cap), up = 0, all = 0, idle = 0; while (cap < 100000) { cap = Math.round(cap * 0.112) * 10; const n = sum(cap); expect(n).toBeGreaterThanOrEqual(rows); all++; if (n > rows) { up++; idle = 0 } else expect(++idle).toBeLessThan(2); rows = n } expect(up / all).toBeGreaterThan(0.7); expect(deckRows(21000)).toEqual([24]); expect(sum(300000)).toBe(64) })
   it('gives every level of a building the effect that the page names', () => {
     const w = career(0), c = w.C[0], num = (t: string) => +t.match(/(\d+)%/)![1]
     c.fac.stad = 4; const a = takings(c, 1000, false), t = num(gain(c, 'stad')); c.fac.stad = 5; expect(Math.round((takings(c, 1000, false) / a - 1) * 100)).toBe(t)

@@ -50,7 +50,7 @@ const none = (): YStat => ({ ap: 0, g: 0, as: 0, rt: 0, min: 0, mom: 0, cs: 0, f
 /** a new season, a new job or a career from before there was a youth league */
 function begin(w: World): Youth {
   const c = w.C[w.user], r = makeRng(hash(w.seed, w.yr, c.id, 620)), t = shuffle(r, [c, ...rivals(w)]), was = w.yt, boys = enough(w)
-  if (boys.length) mail(w, 'youth', was ? `${boys.length} new boy${boys.length > 1 ? 's' : ''} in the youth team` : 'Your youth team plays in a league now', `${was ? '' : `It has its own coach, and meets the under-20s of seven other clubs, about every two weeks. `}${boys.length} local boy${boys.length > 1 ? 's' : ''} fill${boys.length > 1 ? '' : 's'} the places that were free, for ${eur(youthWage(c))} a week each. ${was ? '' : 'Whoever plays well there grows faster. Look at Squad, then Youth team, and pick from it whenever you like.'}`.trim(), { from: youthCoach(w)?.name })
+  if (boys.length) mail(w, 'youth', was ? `${boys.length} new boy${boys.length > 1 ? 's' : ''} in the youth team` : 'Your youth team plays in a league now', `${was ? '' : `It has its own coach, and meets the under-20s of seven other clubs, about every two weeks. `}${boys.length} local boy${boys.length > 1 ? 's' : ''} fill${boys.length > 1 ? '' : 's'} the places that were free, for ${eur(youthWage(c))} a week each. ${was ? '' : 'Whoever plays well there grows faster. You find them under Squad, then Youth, and can pick from them whenever you like.'}`.trim(), { from: youthCoach(w)?.name })
   return { club: c.id, yr: w.yr, t: t.map(x => x.id), lv: t.map(x => Math.round((level(w, x) + gauss(r) * 1.5) * 10) / 10), table: t.map(x => ({ t: x.id, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 })), rd: 0, g: [], st: {}, way: was?.way ?? 'best' }
 }
 /** the youth team's season, up to date. In the middle of a season the rounds that have gone by are played at once. */
@@ -64,7 +64,9 @@ export function lads(w: World) { const c = w.C[w.user], f = nextFx(w), busy = ne
 const SHAPES = ['4-3-3', '4-4-2', '4-2-3-1']
 /** the eleven he sends out, his bench, and how many boys on trial are needed */
 export function eleven(w: World, y: Youth) {
-  const n = y.rd || 1, pull = (p: Player) => { const s = y.st[p.id]; return y.way === 'win' ? 0 : y.way === 'best' ? (p.pot - p.ovr) * 0.4 : 4 - (s ? (s.min / (n * 90)) * 14 : 0) }
+  const n = y.rd || 1, idle = (p: Player) => { const m = y.st[p.id]?.last ?? []; return m.length > 2 && m.slice(-3).every(x => !x) ? (p.pos === 'GK' ? 9 : 4) : 0 }
+  // even with talent first, a boy who has sat out three games in a row gets his turn
+  const pull = (p: Player) => { const s = y.st[p.id]; return y.way === 'win' ? 0 : y.way === 'best' ? (p.pot - p.ovr) * 0.4 + idle(p) : 4 - (s ? (s.min / (n * 90)) * 14 : 0) }
   const L = lads(w).filter(p => fit(p) && p.cond > 52).map(p => ({ ...p, sq: 0 as const, ovr: p.ovr + pull(p) })), real = (id: number) => w.P[id]
   let best: { f: string; xi: number[]; bench: number[]; v: number } | null = null
   for (const f of SHAPES) { const s = pickXI(L, f), F = FORMATIONS[f], v = s.xi.reduce((n, id, i) => n + (id && eff(real(id), F[i].pos) > eff(real(id), real(id).pos) * 0.72 ? eff(L.find(p => p.id === id)!, F[i].pos) : 0), 0); if (!best || v > best.v) best = { f, ...s, v } }
@@ -86,7 +88,7 @@ function game(w: World, y: Youth, h: number, a: number, live: boolean): YGame {
   if (!T) return G
   const gf = h === me ? G.hg : G.ag, ga = h === me ? G.ag : G.hg, them = h === me ? sa : sh, on: { id: number; pos: Pos; from: number; to: number; g: number; as: number }[] = T.xi.map((id, k) => ({ id, pos: F[k].pos, from: 0, to: 90, g: 0, as: 0 }))
   // changes after the hour: everyone who is good enough gets a run
-  const wants = y.way === 'all' ? 5 : 3, B = T.bench.filter(id => w.P[id].pos !== 'GK').slice(0, wants); for (const id of B) { const out = on.filter(x => x.id && x.to === 90 && x.from === 0 && x.pos !== 'GK').sort((p, q) => eff(w.P[id], q.pos) - eff(w.P[id], p.pos) + (w.P[p.id].cond - w.P[q.id].cond) * 0.05)[0]; if (!out) break; const t = 46 + Math.floor(rnd(r) * 30); out.to = t; on.push({ id, pos: out.pos, from: t, to: 90, g: 0, as: 0 }) }
+  const wants = y.way === 'win' ? 3 : y.way === 'best' ? 4 : 5, had = (id: number) => (y.way === 'win' ? 0 : (y.st[id]?.min ?? 0)), B = T.bench.filter(id => w.P[id].pos !== 'GK').sort((a, b) => had(a) - had(b)).slice(0, wants); for (const id of B) { const out = on.filter(x => x.id && x.to === 90 && x.from === 0 && x.pos !== 'GK').sort((p, q) => eff(w.P[id], q.pos) - eff(w.P[id], p.pos) + (w.P[p.id].cond - w.P[q.id].cond) * 0.05)[0]; if (!out) break; const t = 46 + Math.floor(rnd(r) * 30); out.to = t; on.push({ id, pos: out.pos, from: t, to: 90, g: 0, as: 0 }) }
   for (let k = 0; k < gf; k++) { const m = 1 + Math.floor(rnd(r) * 90), now = on.filter(x => m > x.from && m <= x.to), sc = weighted(r, now, x => AIM[x.pos] * (x.id ? (at(w.P[x.id], 'fin') + 20) / 65 : 0.8)); sc.g++; if (chance(r, 0.72)) weighted(r, now.filter(x => x !== sc), x => GIVE[x.pos] * (x.id ? (at(w.P[x.id], 'pas') + 20) / 65 : 0.8)).as++ }
   const res = gf > ga ? 0.3 : gf < ga ? -0.3 : 0; let top = 0; G.pl = []; G.fill = T.fill
   for (const x of on) {
