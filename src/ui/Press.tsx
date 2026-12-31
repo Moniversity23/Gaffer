@@ -38,25 +38,7 @@ export function PressRoom({ id }: { id: number }) {
     {a && <Foot><button className="btn go wide" onClick={next}>{last ? 'Finish' : 'Next question'}<Ic n="arr" s={20} /></button></Foot>}</div>
 }
 
-const Gold = Array.from({ length: 26 }, (_, i) => ({ left: `${(i * 37 + 11) % 100}%`, animationDelay: `${((i * 53) % 24) / 10}s`, animationDuration: `${2.6 + ((i * 29) % 17) / 10}s`, background: ['#ffd75e', '#fff3c4', '#ffb811', '#f2f5fb'][i % 4] }) as CSSProperties)
 export const Crown = ({ s = 60 }: { s?: number }) => <svg width={s} height={s * 0.78} viewBox="0 0 100 78" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff1b0" /><stop offset=".45" stopColor="#ffc62e" /><stop offset="1" stopColor="#c47f0a" /></linearGradient></defs><path d="M8 22 29 40 50 10 71 40 92 22 84 60H16z" fill="url(#cg)" stroke="#8f5c05" strokeWidth="1.500" strokeLinejoin="round" /><rect x="15" y="62" width="70" height="11" rx="3" fill="url(#cg)" stroke="#8f5c05" strokeWidth="1.500" /><g fill="#fff6d2" stroke="#8f5c05"><circle cx="8" cy="19" r="5" /><circle cx="50" cy="7" r="5.500" /><circle cx="92" cy="19" r="5" /></g><g><circle cx="50" cy="67.500" r="3.200" fill="#e2434f" /><circle cx="32" cy="67.500" r="2.600" fill="#2b86ff" /><circle cx="68" cy="67.500" r="2.600" fill="#2b86ff" /></g></svg>
-/** the night of the award: fifth to second, a held breath, and the winner */
-export function CrownNight({ id }: { id: number }) {
-  useGame(); const w = W(), g = w.gala, [n, set] = useState(g?.out ? 5 : 0)
-  useEffect(() => { if (!g?.win) return; if (!g.out) music.ready('roll', 'fan'); const p = w.P[g.win]; if (p) pose(p) }, [])
-  useEffect(() => { if (!g?.win || g.out) return; const t = setTimeout(() => set(n + 1), n === 0 ? 1300 : n < 4 ? 1500 : 2700); if (n === 4) music.sting('roll'); return () => clearTimeout(t) }, [n])
-  useEffect(() => { if (n >= 5 && g?.win && !g.out) { music.sting('fan'); skip(w, id); seenNight(w); commit() } }, [n])
-  if (!g?.win || g.L.some(x => !w.P[x.id])) return <div className="emp"><Ic n="crown" s={40} /><b>The hall is dark</b><p>The ceremony is on {dateStr(NIGHT, w.yr, true)}.</p><button className="btn full" style={{ marginTop: 14 }} onClick={() => setTab('home')}>Back</button></div>
-  const on = n >= 5, p = w.P[g.win], c = w.C[g.L[0].club], own = c.id === w.user
-  return <div className="nite"><section className={'gal' + (on ? ' on' : '')} style={vars(c.kit.a, c.kit.b)}><i className="bm a" /><i className="bm b" /><i className="bm c" />{on && Gold.map((s, i) => <i key={i} className="cnf" style={s} />)}
-    <header><small>{seasonName(g.yr)}</small><h1>{CROWN}</h1></header>
-    {on ? <div className="win"><HeroShot p={p} cls="big" /><div className="wn"><Crown s={74} /><small>The best player in the world</small><h2>{nm(p)}</h2><p><Crest c={c} s={24} />{c.name}</p><p>{line(p)}</p><b className="chip gold">{g.L[0].pts.toLocaleString()} points</b></div></div> : <div className="env" key={n >= 4 ? 'w' : 'n'}><Crown s={n >= 4 ? 118 : 92} /><b>{n === 0 ? 'Good evening, and welcome' : n < 4 ? 'The votes of 256 coaches' : 'And the winner is…'}</b></div>}</section>
-    {on && own && <div className="pn row"><span className="ict"><Ic n="coin" s={24} /></span><span className="g">Your man is the best in the world. The sponsors pay the club</span><b className="good num" style={{ fontSize: 22 }}>{eur(bonus(c))}</b></div>}
-    <div className="rnk">{g.L.map((x, i) => ({ x, i })).slice(1).map(({ x, i }) => { const q: Player = w.P[x.id], up = n >= 5 - i; return <div key={i} className={up ? 'up' : ''}><b className="no">{i + 1}</b>{up ? <><PFace p={q} /><span className="g"><b className="el">{nm(q)}</b><small className="el">{w.C[x.club]?.name}{g.vote === x.id ? ' · your vote' : ''}</small></span><b className="pt">{x.pts.toLocaleString()}</b></> : <span className="g hid" />}</div> })}</div>
-    {on && g.vote === g.win && <p className="ct mu sm">You voted for the winner.</p>}
-    <Foot>{on ? <><button className="btn" onClick={() => setTab('home')}><Ic n="home" s={20} />Home</button>{!g.said && <button className="btn go" onClick={() => go('room', 0)}><Ic n="mic" s={22} />Meet the press</button>}</> : <button className="btn" onClick={() => set(5)}><Ic n="next" s={20} />Skip to the winner</button>}</Foot></div>
-}
-
 const gap = (r: Review) => r.aim - r.pos
 /** the season on one page, the moment it is over */
 export function SeasonReview({ fresh }: { fresh?: boolean }) {

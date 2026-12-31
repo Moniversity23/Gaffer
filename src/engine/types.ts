@@ -29,7 +29,9 @@ export interface Tactics {
 export const DEFAULT_TACTICS: Tactics = { formation: '4-3-3', mentality: 0, press: 1, tempo: 1, line: 1, width: 1, passing: 1, focus: 0, counter: 0, tackling: 1, corners: 1, freekicks: 1, timewaste: 0 }
 
 export interface MatchPlayer { id: number; name: string; num: number; pos: Pos; a: Attrs; foot: 0 | 1; height: number; weight: number; cond: number; sharp: number; morale: number; pen?: number }
-export interface MatchTeam { name: string; players: MatchPlayer[]; tactics: Tactics; ai: number /* 0 = human-controlled, 1..5 coach quality */; home: boolean; captain?: number; penTaker?: number; fkTaker?: number; cornerTaker?: number }
+export interface MatchTeam { name: string; players: MatchPlayer[]; tactics: Tactics; ai: number /* 0 = human-controlled, 1..5 coach quality */; home: boolean; captain?: number; penTaker?: number; fkTaker?: number; cornerTaker?: number
+  /** what the coach on the bench was asked to do: men to bring on and from when, men to take off after an hour, young ones for the end of a won game, and whether a yellow card is enough. By player id. */
+  wish?: { on: [number, number][]; off: number[]; kids: number[]; card: boolean } }
 export interface MatchSetup { seed: number; teams: [MatchTeam, MatchTeam]; wet: number; extraTime: boolean; neutral?: boolean; strict?: number }
 
 export type ActKind = '' | 'pass' | 'long' | 'shot' | 'header' | 'touch' | 'tackle' | 'slide' | 'fall' | 'throw' | 'dive' | 'catch' | 'gkthrow' | 'celebrate' | 'despair' | 'jump' | 'injured' | 'block' | 'hold'

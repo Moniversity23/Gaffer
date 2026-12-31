@@ -5,7 +5,8 @@ import { today } from '../world/game'
 import { eur } from '../world/market'
 import { dateStr, tradeDays, canTrade } from '../world/season'
 import { DAILY_XP, dailyView, level } from '../world/progress'
-import { Crest, Ic, Sheet, sheet } from './bits'
+import { Crest, Held, Ic, Sheet, sheet } from './bits'
+import { SUBS } from './subs'
 
 const lgName = () => { const w = W(); return w.comps.find(x => x.k === 'league' && x.teams.includes(w.user))?.name ?? '' }
 /** letters nobody has opened, and the ones that wait for a yes or no */
@@ -44,7 +45,12 @@ export function Dock({ onPlay, resume }: { onPlay: () => void; resume?: () => vo
   return <footer className="cont dockb"><div className="tiles"><Tiles onPlay={onPlay} /></div>{resume ? <button className="btn go" onClick={resume}><Ic n="play" s={24} />Resume the match<Ic n="arr" s={20} /></button> : <button className="btn go" disabled={!!s.busy} onClick={onPlay}><Ic n="world" s={26} />{s.busy ? dateStr(w.day, w.yr) : onNow(w) ? `Deadline day, ${hh(w.dd!.h)}` : f ? 'To the match' : 'Continue Career'}<Ic n="arr" s={20} /></button>}</footer>
 }
 /** the one bar at the bottom of a phone or tablet: the five main pages, and the gold button that moves time on */
+/** hold a button of the bottom bar: its pages, one tap away */
+function Jump({ k }: { k: 'home' | keyof typeof SUBS }) {
+  const to = (f: () => void) => () => { sheet(null); f() }, L: [string, () => void][] = k === 'home' ? [['Letters', () => go('inbox')], ['Fixtures', () => go('fx')], ['News', () => go('news')], ['Settings', () => go('set')]] : SUBS[k].map(([s, n]) => [n, () => setTab(k, s)])
+  return <Sheet close={() => sheet(null)}><h2>Go straight to</h2><div className="jmp">{L.map(([n, f]) => <button key={n} className="btn" onClick={to(f)}>{n}</button>)}</div></Sheet>
+}
 export function Tabs({ onPlay, half }: { onPlay: () => void; half: boolean }) {
   const s = useGame(), w = W(), top = s.stack.length > 0, f = today(w), un = w.msg.filter(m => !m.read || (m.act && !m.act.done)).length, [i, n, a] = s.busy ? ['cal', dateStr(w.day, w.yr), 'Time is passing'] : half ? ['play', 'Resume', 'Resume the match'] : onNow(w) ? ['cal', hh(w.dd!.h), 'Back to deadline day'] : f ? ['ball', 'Match', 'To the match'] : ['next', 'Continue', 'Continue career']
-  return <nav className="tabs" aria-label="Main menu">{([['home', 'Home'], ['squad', 'Squad'], ['market', 'Transfers'], ['world', 'World'], ['club', 'Club']] as const).map(([k, n]) => { const on = s.tab === k && !top; return <button key={k} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => setTab(k)}><Ic n={k} s={23} /><span>{n}</span>{k === 'home' && un > 0 && <i className="dot">{un > 9 ? '9+' : un}</i>}</button> })}<button className="gob" disabled={!!s.busy} aria-label={a} onClick={onPlay}><Ic n={i} s={25} /><span>{n}</span></button></nav>
+  return <nav className="tabs" aria-label="Main menu">{([['home', 'Home'], ['squad', 'Squad'], ['market', 'Transfers'], ['world', 'World'], ['club', 'Club']] as const).map(([k, n]) => { const on = s.tab === k && !top; return <Held key={k} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} f={() => sheet(<Jump k={k} />)} onClick={() => setTab(k)}><Ic n={k} s={23} /><span>{n}</span>{k === 'home' && un > 0 && <i className="dot">{un > 9 ? '9+' : un}</i>}</Held> })}<button className="gob" disabled={!!s.busy} aria-label={a} onClick={onPlay}><Ic n={i} s={25} /><span>{n}</span></button></nav>
 }

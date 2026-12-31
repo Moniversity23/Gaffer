@@ -7,7 +7,7 @@ import { fixXI } from './game'
 import { mate, targets, weakSpot } from './help'
 import { lapse } from './life'
 import { news } from './mail'
-import { agentFee, askPrice, eur, importance, interest, loanOut, movePlayer, nice, nm, plays, shopping, wantWage, worth } from './market'
+import { agentFee, askPrice, eur, importance, interest, loanFit, loanOut, movePlayer, nice, nm, plays, shopping, wantWage, worth } from './market'
 import { money, rosters, squad } from './season'
 import type { Pos } from '../engine/types'
 import type { Club, Dead, Player, World } from './types'
@@ -55,7 +55,7 @@ function calls(w: World, R: Player[][]) {
   for (const p of R[w.user]) {
     if (p.loan || (p.sq === 2 && !p.list) || openBids(w).some(b => b.pid === p.id) || openBids(w).length >= 4) continue; const past = D.bids.filter(b => b.pid === p.id).length; if (past > 2) continue
     if (!chance(r, p.list ? 0.17 + late * 0.1 : (0.004 + Math.max(0, p.ovr - me.str) * 0.0016 + (p.want === 'leave' ? 0.09 : 0)) * (1 + late))) continue
-    const v = worth(w, p), L = w.C.filter(k => k.id !== w.user && Math.abs(level(k.rep) - p.ovr) < 7 && k.cash > v * 1.1 && (p.list === 2 || (interest(w, p, k).v > 0.36 && purse(w, k, R[k.id]) > v * 0.9))); if (!L.length) continue
+    const v = worth(w, p), fitting = loanFit(w, p), L = w.C.filter(k => k.id !== w.user && (p.list === 2 ? fitting(k) : Math.abs(level(k.rep) - p.ovr) < 7) && k.cash > v * 1.1 && (p.list === 2 || (interest(w, p, k).v > 0.36 && purse(w, k, R[k.id]) > v * 0.9))); if (!L.length) continue
     const F = w.foe && w.foe.heat >= 35 ? L.find(k => k.id === w.foe!.club) : null, t = F && chance(r, 0.5) ? F : pick(r, L)
     ring(w, p, t, p.list === 2 ? 'loan' : 'buy', p.list === 2 ? nice(v * range(r, 0.03, 0.08)) : nice(v * range(r, p.list ? 0.84 : 0.98, p.list ? 1.06 : 1.22) * (1 + late * 0.12)))
   }

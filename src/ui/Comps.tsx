@@ -6,6 +6,7 @@ import { COUNTRY, type Comp, type Fixture, NATS, type Player, type Row } from '.
 import { ord } from '../world/life'
 import { Crest, flag, H, Ic, Pick, PRow, Seg, Sheet, sheet } from './bits'
 import { Cup } from './Player'
+import { SUBS } from './subs'
 
 export const Table = ({ T, me, hi = 0, lo = 0 }: { T: Row[]; me: number; hi?: number; lo?: number }) => { const w = W(); return <table><thead><tr><th /><th /><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>{T.map((r, i) => <tr key={r.t} className={r.t === me ? 'me' : ''} onClick={() => go('club', r.t)}><td style={{ boxShadow: i < hi ? 'inset 3px 0 var(--info)' : lo && i >= T.length - lo ? 'inset 3px 0 var(--bad)' : undefined }}>{i + 1}</td><td style={{ maxWidth: 118 }}><button className="row" style={{ gap: 7 }}><Crest c={w.C[r.t]} s={21} /><span className="el">{w.C[r.t].name}</span></button></td><td>{r.p}</td><td>{r.w}</td><td>{r.d}</td><td>{r.l}</td><td>{r.gf - r.ga > 0 ? '+' : ''}{r.gf - r.ga}</td><td className="num">{r.pts}</td></tr>)}</tbody></table> }
 export const FxRow = ({ f, label }: { f: Fixture; label?: string }) => { const w = W(), u = f.h === w.user || f.a === w.user, r = !f.done || !u ? '' : (f.hs - f.as) * (f.h === w.user ? 1 : -1); return <button className="li" style={{ minHeight: 50 }} onClick={() => (S.report?.f.id === f.id ? go('report') : go('club', f.h === w.user ? f.a : f.h))}><span className="dm xs nw" style={{ width: 44 }}>{dateStr(f.day, w.yr)}</span><div className="g"><div className="row" style={{ gap: 6 }}><span className={'g r el ' + (f.h === w.user ? 'b' : '')}>{w.C[f.h].name}</span><Crest c={w.C[f.h]} s={20} /><span className={'num ct ' + (r === '' ? '' : r > 0 ? 'good' : r < 0 ? 'bad' : 'warn')} style={{ minWidth: 38, fontSize: 17 }}>{f.done ? `${f.hs}-${f.as}` : 'v'}</span><Crest c={w.C[f.a]} s={20} /><span className={'g el ' + (f.a === w.user ? 'b' : '')}>{w.C[f.a].name}</span></div>{label && <div className="dm xs ct el">{label}{f.ph || f.pa ? ` (${f.ph}-${f.pa} on penalties)` : ''}</div>}</div></button> }
@@ -35,6 +36,6 @@ function Choose({ id, set, mine, rest }: { id: number; set: (n: number) => void;
 let last: { w: unknown; id: number } | null = null
 export function Comps() {
   useGame(); const w = W(), mine = w.comps.filter(c => c.k !== 'friendly' && c.teams.includes(w.user)), rest = w.comps.filter(c => c.k !== 'friendly' && !mine.includes(c)), [id, set] = useState(last?.w === w ? last.id : mine[0]?.id ?? 0), sId = (n: number) => { last = { w, id: n }; set(n) }, c = w.comps[id], [t, T] = useSub('world', 'c')
-  return <><Seg v={t} set={T} o={[['c', 'Tables'], ['fx', 'My games'], ['rank', 'Rankings'], ['past', 'Winners']]} />
+  return <><Seg v={t} set={T} o={SUBS.world} />
     {t === 'fx' ? <MyFixtures /> : t === 'rank' ? <Rankings /> : t === 'past' ? <Past /> : c && <><Pick ic={badge(c)} n={c.name} t={stand(c)} onClick={() => sheet(<Sheet close={() => sheet(null)}><Choose id={id} set={sId} mine={mine} rest={rest} /></Sheet>)} /><CompView key={id} c={c} /></>}</>
 }

@@ -2,12 +2,14 @@
 import { clamp } from '../core/math'
 import { FORMATIONS } from '../engine/tactics'
 import { Match } from '../engine/match'
-import { bestSub } from '../engine/coach'
+import { asked, bestSub } from '../engine/coach'
 import type { Tactics } from '../engine/types'
 import { CAMPS, campBar, campCost, campFit } from './biz'
 import { outlook, WEEKS } from './books'
 import { act, autoXI, inDays, nextFx } from './game'
 import { answer } from './life'
+import { WORK } from './extra'
+import { carryOut } from './orders'
 import { loadOf } from './heal'
 import { mail } from './mail'
 import { agentFee, askPrice, eur, going, interest, nm, offerTerms, plays, roots, wantWage, worth } from './market'
@@ -147,9 +149,12 @@ export function view(w: World, m: Msg): { t: string; e: string } | null {
 }
 
 // ───────── the jobs you handed over ─────────
-const WORK: Record<string, string> = { GK: 'keeper', CB: 'defend', LB: 'defend', RB: 'defend', DM: 'tactical', CM: 'possession', AM: 'attack', LM: 'attack', RM: 'attack', LW: 'attack', RW: 'attack', ST: 'attack' }
 /** before a match, if picking the team is his job */
-export function helpTeam(w: World) { if (w.help?.team && mate(w)) autoXI(w) }
+export function helpTeam(w: World) {
+  const c = w.C[w.user], D = w.did; w.did = undefined; if (!mate(w)) return; if (w.help?.team) { autoXI(w); return }
+  if (D && D.now.join() === c.xi.join()) c.xi = [...D.was] // his changes were for one match: your own eleven comes back first
+  const was = [...c.xi], t = carryOut(w); if (t.length) w.did = { d: w.day, t, was, now: [...c.xi] }
+}
 /** every day, after the post has come */
 export function helpDay(w: World) {
   const h = mate(w), J = w.help, c = w.C[w.user]; if (!h || !J || !c) return; const from = h.name
@@ -167,6 +172,7 @@ export function helpDay(w: World) {
 /** the change he would make now: who is spent, hurt or lost, and who does it better */
 export function change(m: Match, t: 0 | 1, skill = 50): { out: number; inn: number; why: string } | null {
   const s = m.s, T = m.set.teams[t], min = m.time() / 60; if (s.so || s.tm[t].subs + s.subQ.filter(q => q.team === t).length >= 5) return null
+  const A = min > 50 ? asked(m, t, s.tm[t].score - s.tm[1 - t].score, min) : null; if (A) { const n = T.players.find(p => p.id === A.id)?.name ?? ''; return { out: A.out, inn: A.inn, why: A.k === 'on' ? `You asked for minutes for ${n}` : A.k === 'off' ? `You asked me to go easy on ${n}` : A.k === 'kid' ? `We lead by two, a good moment for ${n}` : `${n} has a yellow card, and you asked me to take no risk` } }
   const name = (r: number) => T.players[r].name, L = s.p.filter(p => p.team === t && p.on && !s.subQ.some(q => q.out === p.i)).map(p => { const r = Match.rating(p.st, T.players[p.ref].pos, s.tm[1 - t].score, min - p.st.on); return { p, r, w: (p.inj ? 9 : 0) + (0.74 - p.en) * 2.4 + (p.yel && min > 40 ? 0.14 : 0) + (min > 35 && r < 6 ? (6 - r) * 0.22 : 0) - (p.st.g ? 0.2 : 0) - (T.players[p.ref].pos === 'GK' && !p.inj ? 5 : 0) } }).sort((a, b) => b.w - a.w)
   for (const { p, r, w } of L.slice(0, 4)) { if (w < 0.62 - skill * 0.003 - Math.max(0, min - 60) * 0.006) break; const inn = bestSub(m, t, p.slot); if (inn < 0) continue; return { out: p.i, inn, why: p.inj ? `${name(p.ref)} is hurt` : p.en < 0.62 ? `${name(p.ref)} has little left, ${Math.round(p.en * 100)}% energy` : p.yel ? `${name(p.ref)} is one foul from a red card` : r < 6 ? `${name(p.ref)} is having a poor game` : `${name(p.ref)} is getting tired, ${Math.round(p.en * 100)}% energy` } } return null
 }

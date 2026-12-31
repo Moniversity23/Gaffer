@@ -16,6 +16,7 @@ export interface Actor {
   foot: 0 | 1
   tired: number; gk: boolean; time: number; mood: number // 1 = running to celebrate
   stand?: 1 | 3 // posing for a picture: hands on hips, relaxed
+  gala?: { sit: number; clap: number; hold: number; lift: number; talk: number } // the award night, each from 0 to 1
 }
 const NB = 22
 const Q = new Float32Array(NB * 4), H = new Float32Array(3), A = new Float32Array(NB * 4), AH = new Float32Array(3)
@@ -256,6 +257,14 @@ export class Animator {
     if (a.tired > 0.45 && !a.act && v < 1.2) { const k = smooth(0.45, 0.7, a.tired) * (1 - smooth(0.6, 1.2, v)) * (a.id % 2 ? 1 : 0.4); pit += 0.42 * k; this.arms(J, [0.28, -0.8, 0.5], [-0.12, -0.92, 0.3], k); headUp += 0.2 * k }
     if (a.stand === 1) this.arms(J, [0.62, -0.76, -0.2], [-0.5, -0.62, 0.36], 1)
     else if (a.stand === 3) this.arms(J, [0.2, -0.97, 0.02], [0.04, -0.96, 0.24], 0.85)
+    if (a.gala) { // on a chair, clapping, with the crown in his hands, over his head, behind the microphone
+      const g = a.gala, T = a.time + a.id * 1.7
+      if (g.sit > 0) { hy = lerp(hy, 0.575, g.sit); hz = lerp(hz, -0.1, g.sit); hx = lerp(hx, 0, g.sit); pit += 0.36 * Math.sin(Math.PI * g.sit) - 0.05 * g.sit; const o = 0.13 + (a.id % 4) * 0.035; this.legs(J, 1, [o, -0.1, 0.98], [0.02, -0.99, 0.05 + (a.id % 3) * 0.06], g.sit); this.legs(J, -1, [-o, -0.1, 0.98], [-0.02, -0.99, 0.1 - (a.id % 3) * 0.03], g.sit); headUp += 0.16 * g.sit; this.arms(J, [0.2, -0.86, 0.36], [-0.14, -0.4, 0.9], g.sit) }
+      if (g.clap > 0) { const c = 0.5 + 0.5 * Math.sin(T * (12.5 + (a.id % 5) * 0.8)); this.arms(J, [0.24, -0.86, 0.42], [-0.44 + 0.2 * c, 0.34, 0.82], g.clap); headUp += 0.05 * Math.sin(T * 1.3) * g.clap }
+      if (g.talk > 0) { const s = Math.sin(T * 1.15) * 0.5 + Math.sin(T * 2.3 + 1) * 0.3, u = smooth(-0.1, 0.6, s); this.arms(J, [0.3, -0.93, 0.05], [-0.28, -0.12, 0.95], g.talk, 1); this.arms(J, [0.26, -0.88, 0.36 + 0.06 * u], [-0.1 + 0.2 * u, -0.02 + 0.5 * u, 0.95], g.talk, -1); headUp += (0.05 * Math.sin(T * 1.9) + 0.1) * g.talk; look += 0.16 * Math.sin(T * 0.55) * g.talk }
+      if (g.hold > 0) this.arms(J, [0.2, -0.9, 0.38], [-0.24, 0.08, 0.96], g.hold)
+      if (g.lift > 0) { this.arms(J, [0.36, 0.88, 0.3], [-0.26, 0.96, 0.12], g.lift); headUp += 0.22 * g.lift; pit -= 0.05 * g.lift }
+    }
     // ── forward kinematics ──
     const par = this.pk.h.par
     for (let b = 0; b < NB; b++) {

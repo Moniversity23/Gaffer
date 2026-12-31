@@ -13,6 +13,10 @@ import { at, attrs, fairWage, value } from './ratings'
 import { advanceComp, book, callups, compLabel, dateStr, eff, END_DAY, fit, fxAdd, initRanks, injure, intlBreak, intlWeek, money, nationsCup, natOrder, newSeasonComps, pickXI, played, qualify, quick, rosters, SAT, seasonName, sortTable, squad, strength, trophy, usual, windowOpen, winner } from './season'
 import { bizNew, bizSeason, signDeal, startBiz, winBonus, youthPay } from './biz'
 import { nameOf, outlook } from './books'
+import { does } from './build'
+import { inExtra, TIRED } from './extra'
+import { ordersSeason, ordersWeek, pickFor, wishes } from './orders'
+import { leavers, youth, youthDay } from './youth'
 import { CROWN, crownNight, line, LISTED, merit, NIGHT, seenNight, shortlist, skip } from './press'
 import { review } from './review'
 import { older, yearLetter } from './age'
@@ -34,7 +38,7 @@ export function newCareer(o: NewCareer, pre?: World): World {
   const ST: Record<string, Partial<Tactics>> = { possession: { passing: 0, tempo: 0, width: 2, press: 1, counter: 0 }, press: { press: 2, line: 2, tempo: 2, mentality: 1 }, counter: { counter: 1, line: 0, passing: 2, tempo: 2, press: 0 }, direct: { passing: 2, tempo: 2, focus: 1, width: 2 } }; c.tac = { ...c.tac, mentality: 0, press: 1, tempo: 1, line: 1, passing: 1, width: 1, focus: 0, counter: 0, ...ST[o.style] }
   // start in the shape that suits both your idea and the squad you inherit
   const FS: Record<string, string[]> = { possession: ['4-3-3', '4-2-3-1', '3-4-3'], press: ['4-3-3', '4-2-3-1', '3-4-3'], counter: ['4-4-2', '4-4-1-1', '4-2-3-1', '5-3-2'], direct: ['4-4-2', '3-5-2', '4-4-1-1'] }, sq = squad(w, c.id), sc = (f: string) => { const s = strength(w, pickXI(sq, f).xi, f); return s.att + s.def }; c.tac.formation = (FS[o.style] ?? ['4-3-3', '4-2-3-1', '4-4-2', '4-1-4-1', '3-5-2']).sort((a, b) => sc(b) - sc(a))[0]; if (o.shape && FORMATIONS[o.shape]) c.tac.formation = o.shape
-  joinClub(w, c, true); return w
+  joinClub(w, c, true); youth(w); return w
 }
 export const clubStr = (w: World, c: Club) => { const l = squad(w, c.id, 0).sort((a, b) => b.ovr - a.ovr).slice(0, 14); return l.reduce((s, p) => s + p.ovr, 0) / Math.max(1, l.length) }
 function joinClub(w: World, c: Club, first: boolean) {
@@ -76,18 +80,18 @@ export function playDay(w: World) {
 const heal = (w: World) => 1 + (Math.max(20, ...w.staff.filter(s => s.kind === 'physio').map(s => s.skill)) / 40 - 1) * 0.12
 /** the energy a man gets back in one night */
 const rest = (w: World, p: Player, med: number) => med * (0.75 + at(p, 'nat') / 220) * (p.club === w.user ? [1.18, 1, 0.8][loadOf(w)] : 1) + (p.club === w.user && w.training.focus === 'recovery' ? 2.2 : 0)
-const beds = (c?: Club) => (c ? 4.6 + c.fac.med * 0.32 : 5)
+const beds = (c?: Club) => (c ? does.med(c.fac.med) : 5)
 /** the player as he will be in `n` days, if he does nothing but train until then */
 export function inDays(w: World, p: Player, n: number): Player {
-  if (n <= 0) return p; let { inj, cond } = p, d = n; if (inj > 0) { const h = Math.ceil(inj / (p.club === w.user ? heal(w) : 1)); if (h > n) return p; inj = 0; cond = 74; d = n - h }
-  return { ...p, inj, cond: Math.min(100, cond + d * rest(w, p, beds(w.C[p.club]))) }
+  if (n <= 0) return p; const top = inExtra(w, p) ? TIRED : 100; let { inj, cond } = p, d = n; if (inj > 0) { const h = Math.ceil(inj / (p.club === w.user ? heal(w) : 1)); if (h > n) return p; inj = 0; cond = 74; d = n - h }
+  return { ...p, inj, cond: cond > top ? Math.max(top, cond - d * 3) : Math.min(top, cond + d * rest(w, p, beds(w.C[p.club]))) }
 }
 function daily(w: World) {
   const med = w.C.map(beds), hl = heal(w)
   w.P.forEach(p => {
     if (!p) return; const u = p.club === w.user
     if (p.inj > 0) { p.inj -= u ? hl : 1; if (p.inj <= 0) { p.inj = 0; p.cond = 74; p.sharp = Math.min(p.sharp, 48); if (u) mail(w, 'medical', `${p.l} is fit again`, `${nm(p)} has recovered from his ${p.injN.toLowerCase()}. He needs minutes to get sharp.`, { who: p.id }); p.injN = '' } }
-    else p.cond = Math.min(100, p.cond + rest(w, p, p.club >= 0 ? med[p.club] : 5))
+    else { const top = u && inExtra(w, p) ? TIRED : 100; p.cond = p.cond > top ? Math.max(top, p.cond - 3) : Math.min(top, p.cond + rest(w, p, p.club >= 0 ? med[p.club] : 5)) }
     if (p.loan && w.day >= p.loan.until) endLoan(w, p)
   })
   if (w.day % 7 === 0) { weekly(w); if (w.day % 28 === 0) for (const c of w.C) c.str = clubStr(w, c) }
@@ -99,7 +103,7 @@ function daily(w: World) {
   if (w.room && w.room.m <= 0) w.room = null // a room you walked out of is empty the next day
   if (w.day === LISTED) shortlist(w); if (w.day === NIGHT) crownNight(w)
   if (w.day === 150) { const ex = squad(w, w.user).filter(p => p.until <= w.yr + 1 && !p.loan && p.until - w.yr <= 1).slice(0, 8); if (ex.length) mail(w, 'contract', `${ex.length} contracts running down`, `${ex.map(p => p.l).join(', ')} can leave for nothing when their deals end. Open their profiles to talk terms.`, {}) }
-  foeDay(w); helpDay(w)
+  foeDay(w); youthDay(w); if (w.day % 7 === 0) ordersWeek(w); helpDay(w)
   w.bids = w.bids.filter(b => b.st === 'open' || (w.day >= b.day && w.day - b.day < 20))
 }
 export function skipTo(w: World, max = 60): Stop { let s: Stop = 'day', n = 0; while (s === 'day' && n++ < max) s = advance(w); return s }
@@ -107,7 +111,7 @@ export function skipTo(w: World, max = 60): Stop { let s: Stop = 'day', n = 0; w
 // ───────── your match ─────────
 /** one of your men on the day of your next match */
 const onDay = (w: World) => { const f = nextFx(w), n = f ? f.day - w.day : 0; return (p: Player) => inDays(w, p, n) }
-export function autoXI(w: World) { const c = w.C[w.user], s = pickXI(squad(w, c.id).map(onDay(w)), c.tac.formation); c.xi = s.xi; c.bench = s.bench }
+export function autoXI(w: World) { const c = w.C[w.user], s = pickFor(w); c.xi = s.xi; c.bench = s.bench }
 /** fewer than eleven men who can play: the youth coach sends lads, so a match can always start */
 function callUp(w: World) {
   const c = w.C[w.user], F = squad(w, c.id).map(onDay(w)).filter(fit), got: Player[] = []
@@ -119,8 +123,8 @@ export function fixXI(w: World): string[] {
   callUp(w); const c = w.C[w.user], S = squad(w, c.id).map(onDay(w)), ok = new Set(S.filter(fit).map(p => p.id)), ch: string[] = []
   if (c.xi.length !== 11) { autoXI(w); return [] }
   const used = new Set<number>(), F = FORM(c.tac.formation), keep = c.xi.map(id => { if (!ok.has(id) || used.has(id)) return 0; used.add(id); return id })
-  c.xi = keep.map((id, i) => { if (id) return id; const s = F[i].pos, b = S.filter(p => ok.has(p.id) && !used.has(p.id)).sort((x, y) => eff(y, s) - eff(x, s))[0]; if (!b) return 0; used.add(b.id); if (w.P[c.xi[i]] && !ok.has(c.xi[i])) ch.push(`${b.l} for ${w.P[c.xi[i]].l}`); return b.id })
-  c.bench = c.bench.filter(id => ok.has(id) && !used.has(id)); for (const p of S.filter(p => ok.has(p.id) && !used.has(p.id) && !c.bench.includes(p.id)).sort((a, b) => (b.pos === 'GK' && !c.bench.some(i => w.P[i].pos === 'GK') ? 99 : b.ovr) - (a.pos === 'GK' && !c.bench.some(i => w.P[i].pos === 'GK') ? 99 : a.ovr))) { if (c.bench.length >= 9) break; if (p.pos === 'GK' && c.bench.some(i => w.P[i].pos === 'GK')) continue; c.bench.push(p.id) }
+  c.xi = keep.map((id, i) => { if (id) return id; const s = F[i].pos, b = S.filter(p => ok.has(p.id) && !used.has(p.id)).sort((x, y) => (x.sq === 2 ? 1 : 0) - (y.sq === 2 ? 1 : 0) || eff(y, s) - eff(x, s))[0]; if (!b) return 0; used.add(b.id); if (w.P[c.xi[i]] && !ok.has(c.xi[i])) ch.push(`${b.l} for ${w.P[c.xi[i]].l}`); return b.id })
+  c.bench = c.bench.filter(id => ok.has(id) && !used.has(id)); for (const p of S.filter(p => ok.has(p.id) && !used.has(p.id) && !c.bench.includes(p.id)).sort((a, b) => (b.pos === 'GK' && !c.bench.some(i => w.P[i].pos === 'GK') ? 99 : b.ovr - (b.sq === 2 ? 50 : 0)) - (a.pos === 'GK' && !c.bench.some(i => w.P[i].pos === 'GK') ? 99 : a.ovr - (a.sq === 2 ? 50 : 0)))) { if (c.bench.length >= 9) break; if (p.pos === 'GK' && c.bench.some(i => w.P[i].pos === 'GK')) continue; c.bench.push(p.id) }
   return ch
 }
 import { baseOf, FORMATIONS, keyOf, letterOf } from '../engine/tactics'
@@ -136,7 +140,7 @@ export function setupMatch(w: World, f: Fixture): MatchSetup {
     const up = keen(w, id), L = me ? 0 : Math.min(5, c.mgr.lvl + (up ? 1 : 0)); if (!me && (L >= 3 || up)) tac = prepare(w, c, tac, id === f.h, up ? 5 : L)
     const pl = [...s.xi, ...s.bench].map(i => w.P[i]).filter(Boolean), cap = pl.slice(0, 11).reduce((b, p, i) => (at(p, 'lea') + p.age > at(pl[b], 'lea') + pl[b].age ? i : b), 0)
     const ix = (id: number | undefined) => { const i = id ? pl.findIndex(p => p.id === id) : -1; return i >= 0 && i < 11 ? i : undefined }, tk = me ? c.tk : undefined
-    return { name: c.name, players: pl.map(p => mp(p, N.get(p.id) ?? 99)), tactics: tac, ai: L, home, captain: ix(tk?.cap) ?? cap, penTaker: ix(tk?.pen), fkTaker: ix(tk?.fk), cornerTaker: ix(tk?.cor) }
+    const T: MatchTeam = { name: c.name, players: pl.map(p => mp(p, N.get(p.id) ?? 99)), tactics: tac, ai: L, home, captain: ix(tk?.cap) ?? cap, penTaker: ix(tk?.pen), fkTaker: ix(tk?.fk), cornerTaker: ix(tk?.cor) }; if (me && w.ord?.length) T.wish = wishes(w, T); return T
   }
   return { seed: hash(w.seed, w.yr, f.id, w.me.w + w.me.d + w.me.l), teams: [mk(f.h, true), mk(f.a, false)], wet: chance(w.rng, 0.28) ? 0.3 + rnd(w.rng) * 0.6 : 0.1, extraTime: !!f.ko, neutral: !!f.n, strict: rnd(w.rng) }
 }
@@ -222,10 +226,10 @@ export function endSeason(w: World) {
   if (u.tier !== prev) mail(w, 'board', u.tier === 1 ? 'Promoted!' : 'Relegated', u.tier === 1 ? `${u.name} are going up. The town has not slept.` : `${u.name} go down. The board expects an immediate return.`, { from: 'Chairman' })
   for (const n in w.coef) w.coef[n] = w.coef[n] * 0.8 + (w.coef[n] > 70 ? 14 : 9)
   // new year
-  w.yr++; w.day = 0; older(w); contracts(w); retire(w); w.P.forEach(p => { if (p) { p.cond = 100; p.susp = 0; p.sharp = Math.min(p.sharp, 58); p.form = []; if (p.sq === 2 && p.age > 19) p.sq = p.club === w.user ? 1 : 0 } })
+  w.yr++; w.day = 0; older(w); contracts(w); retire(w); w.P.forEach(p => { if (p) { p.cond = 100; p.susp = 0; p.sharp = Math.min(p.sharp, 58); p.form = []; if (p.sq === 2 && p.age > 19) p.sq = p.club === w.user ? 1 : 0 } }); leavers(w)
   for (const c of w.C) { c.str = clubStr(w, c); if (c.id !== w.user) c.ticket = usual(c) }
   const q = qualify(w, fin); newSeasonComps(w, q); carryBuild(w); pool(w); foeSummer(w); w.summer = 1; achieve(w); if (!w.over) fixXI(w)
-  yearLetter(w); bizNew(w); const lk = outlook(w, u)
+  ordersSeason(w); yearLetter(w); bizNew(w); const lk = outlook(w, u)
   mail(w, 'board', `Targets for ${seasonName(w.yr)}`, `Finish around ${u.aim}${ord(u.aim)}. There is ${eur(u.cash)} in the bank. With the squad as it is, the season would end with about ${eur(lk.end + lk.prize)}.${q.cc.includes(u.id) ? ' We are in the World Champions Cup.' : q.sh.includes(u.id) ? ' We are in the Continental Shield.' : ''}`, { from: 'Chairman' })
   void r; void windowOpen; void callups
 }

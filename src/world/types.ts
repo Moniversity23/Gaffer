@@ -17,6 +17,7 @@ export interface Player {
   list: 0 | 1 | 2 // transfer-listed, loan-listed
   tr: string; want: string; role: number; joined: number; paid: number; home: number // home-grown club
   ac?: 1 // came through your academy
+  lad?: 1 // a local boy who fills the youth team. He leaves at 20 unless you want him
   buy?: Buy // how he came to your club, kept while he is there
   trait: number[]; log: number[] // overall at each season's end and month
 }
@@ -60,7 +61,7 @@ export interface Ask { by: string; of: string; q: string; who: number; vote?: 1;
 /** a press conference: the letter that called it (or -1), the question you are at, and the answers so far */
 export interface Room { m: number; t: string; i: number; L: Ask[]; got: number[] }
 /** the race for the world's best player: five names, their votes, yours, and the winner once the night has come */
-export interface Gala { yr: number; L: { id: number; pts: number; club: number }[]; vote: number; push: number; win: number; out?: 1; said?: 1 }
+export interface Gala { yr: number; L: { id: number; pts: number; club: number }[]; vote: number; push: number; win: number; out?: 1; said?: 1; say?: string[]; x?: string }
 /** a season on one page, written the day it ends */
 export interface Review { yr: number; club: number; tier: number; pos: number; aim: number; was: number; w: number; d: number; l: number; gf: number; ga: number; tro: string[]; move: '' | 'up' | 'down'; goals: [number, number]; best: [number, number]; win: string; cash: [number, number]; coach: string; coachClub: number; mine: 0 | 1; crown: number }
 export interface Bid { id: number; pid: number; from: number; to: number; fee: number; kind: 'buy' | 'loan'; opt: number; sellOn: number; day: number; st: 'open' | 'agreed' | 'rejected' | 'lost' | 'done'; round: number; rivals: number[] }
@@ -85,6 +86,16 @@ export interface Foe {
 export interface Manager { name: string; nat: string; grp: string; seed: number; age: number; rep: number; xp: number; style: string; career: { yr: number; club: number; pos: number; w: number; d: number; l: number; tr: string[] }[]; tro: { yr: number; c: string; club: number }[]; w: number; d: number; l: number; gf: number; ga: number; ach: string[]; diff: number; sacked: number; start: number; streak: number; best: number; cos?: number }
 /** your rescue book. n: the day of the last try, last: the last day one was played to the end, run: days in a row, top: the longest row, all: every star */
 export interface Rescue { n: number; tries: number; best: number; last: number; run: number; top: number; all: number; days: number; log: { n: number; s: number }[] }
+/** what a lad has done in the youth team this season. last: his minutes in the last four games */
+export interface YStat { ap: number; g: number; as: number; rt: number; min: number; mom: number; cs: number; form: number[]; last: number[] }
+/** one game of the under-20 league. pl: who played for us, with minutes, rating, goals and assists; fill: boys on trial who made up the numbers */
+export interface YGame { rd: number; day: number; h: number; a: number; hg: number; ag: number; pl?: [number, number, number, number, number][]; mom?: number; fill?: number }
+/** the youth team's season. rd: rounds played; way: whom the coach picks; win: the champions */
+export interface Youth { club: number; yr: number; t: number[]; lv: number[]; table: Row[]; rd: number; g: YGame[]; st: Record<number, YStat>; way: 'win' | 'all' | 'best'; win?: number }
+/** a man in intense training. left: weeks to go, from: his skills when he began, r: his exact rating then */
+export interface Extra { pid: number; left: number; from: number[]; r: number }
+/** something you have asked of your assistant. pid: about one man, 0 for the team; v: how, or how much; the rest is where things stood when you asked: games played, his games, minutes and rating */
+export interface Order { k: string; pid: number; v: string; yr: number; day: number; g: number; ap: number; min: number; ovr: number }
 export interface World {
   v: number; seed: number; rng: RngState; day: number; yr: number; pid: number; mid: number; fid: number
   P: Player[]; C: Club[]; comps: Comp[]; fx: Fixture[]; msg: Msg[]; news: { day: number; yr: number; t: string; k: string; c: number; p: number }[]
@@ -92,12 +103,15 @@ export interface World {
   acad: Record<string, number>; training: { focus: string; load: number }; lastXI: number[]
   rec: Record<string, { v: number; t: string }>; hof: { n: string; t: string; yr: number; pid: number }[]; awards: { yr: number; t: string; pid: number; club: number; x: string }[]
   intl: { yr: number; name: string; win: string; run: string }[]; ntr: Record<string, number>; coef: Record<string, number>; offers: { club: number; day: number }[]; summer: 0 | 1; over: 0 | 1; rel: Record<string, number>
-  prefs: { quality: string; view: string; vol: number; com: number; crowd: number; len: number; lines?: 0 | 1 }; past: { yr: number; c: string; w: number; r: number; top: string }[]
+  prefs: { quality: string; view: string; vol: number; com: number; crowd: number; len: number; lines?: 0 | 1; hold?: 1 }; past: { yr: number; c: string; w: number; r: number; top: string }[]
   sold: { pid: number; from: number; to: number; pct: number }[]; tseen: Record<string, number>
   daily?: { d: string; k: string; at: number; done: 0 | 1 } // today's challenge
   help?: Partial<Record<'team' | 'train' | 'renew' | 'deals' | 'mail', 1>> // jobs you handed to your assistant
   habit?: Tactics[]; once?: { was: Partial<Tactics>; now: Partial<Tactics> } // how you set up in your last games, and a plan meant for one match only
   dd?: Dead | null; foe?: Foe | null; foes?: { name: string; h: [number, number, number]; yr: number; how: string }[] // a transfer window's last day, your enemy, and the old ones
+  yt?: Youth; yts?: { yr: number; club: number; pos: number; win: 0 | 1 }[] // your youth team's season, and how the earlier ones ended
+  xt?: Extra[]; xr?: Record<number, number> // intense training: who is in it, and the day from which a man may go again
+  ord?: Order[]; did?: { d: number; t: string[]; was: number[]; now: number[] } // what you asked your assistant to do, and what he changed for the match of day d (the eleven before and after)
   shapes?: 1 // the other coaches know the versions of a shape
   ages?: 1 // everybody gets older on the first day of a season, and missed birthdays have been made up
   res?: Rescue // the rescue of the day

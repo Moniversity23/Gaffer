@@ -6,6 +6,7 @@ import * as db from '../src/state/db'
 import { advance, finishMatch, fixXI, newCareer, setupMatch, today } from '../src/world/game'
 import { broken, mend, sick } from '../src/world/heal'
 import { counsel, follow } from '../src/world/help'
+import { order } from '../src/world/orders'
 import { odds } from '../src/world/progress'
 import { squad } from '../src/world/season'
 import type { World } from '../src/world/types'
@@ -46,9 +47,9 @@ describe('a damaged career', () => {
     const w = own(35), id = w.user, c = w.C[id]; for (let i = 0; i < 60; i++) { const f = today(w); if (f) { fixXI(w); const m = new Match(setupMatch(w, f)); m.finish(); m.s.tm[0].score = 2; m.s.tm[1].score = 1; finishMatch(w, f, m) } advance(w) }
     const lg = w.comps.find(x => x.k === 'league' && x.teams.includes(id))!, was = JSON.stringify(lg.table), S = squad(w, id), done = w.fx.find(f => f.done && f.c === w.comps.find(x => x.k === 'cup')!.id) ?? w.fx.find(f => f.done)!
     S.forEach((p, i) => { p.cond = p.sharp = p.mor = NaN; if (i % 2) { p.a[3] = p.a[17] = NaN; p.ovr = NaN; p.val = NaN; p.wage = NaN } p.form.push(NaN); p.st.rt = NaN }); lg.table[3].pts = NaN; lg.table[5].gf = Infinity; done.hs = NaN
-    c.cash = c.str = c.fans = c.board = NaN; c.fin.season['Wages'] = NaN; c.fin.wk.push([NaN, 1]); c.tac.press = NaN; c.biz!.pull = NaN; w.me.rep = NaN; w.C[9].cash = NaN; w.know[5] = NaN; w.staff[0].skill = NaN; w.mid = NaN
+    c.cash = c.str = c.fans = c.board = NaN; c.fin.season['Wages'] = NaN; c.fin.wk.push([NaN, 1]); c.tac.press = NaN; c.biz!.pull = NaN; w.me.rep = NaN; w.C[9].cash = NaN; w.know[5] = NaN; w.staff[0].skill = NaN; w.mid = NaN; const lads = w.yt!.t.length; w.yt!.table[0].pts = NaN; w.xt = [{ pid: S[3].id, left: NaN, from: [], r: 60 }]; order(w, 'min', S[4].id, 'start'); w.ord![0].min = NaN
     expect(sick(w)).toBe(true); expect(mend(w)).toBeGreaterThan(80); expect(broken(w)).toEqual([]); expect(sick(w)).toBe(false); if (done.c !== lg.id) expect(JSON.stringify(lg.table)).toBe(was)
-    expect(S.every(p => p.ovr > 30 && p.ovr < 99 && p.val >= 10000 && p.wage >= 100)).toBe(true); expect(c.cash).toBeGreaterThan(0); expect(mend(w)).toBe(0); for (let i = 0; i < 30; i++) { const f = today(w); if (f) { fixXI(w); const m = new Match(setupMatch(w, f)); m.finish(); finishMatch(w, f, m) } advance(w) } expect(broken(w)).toEqual([])
+    expect(w.yt?.t.length ?? lads).toBe(lads); expect(w.xt).toEqual([]); expect(w.ord).toEqual([]); expect(S.every(p => p.ovr > 30 && p.ovr < 99 && p.val >= 10000 && p.wage >= (p.lad ? 30 : 100))).toBe(true); expect(c.cash).toBeGreaterThan(0); expect(mend(w)).toBe(0); for (let i = 0; i < 30; i++) { const f = today(w); if (f) { fixXI(w); const m = new Match(setupMatch(w, f)); m.finish(); finishMatch(w, f, m) } advance(w) } expect(broken(w)).toEqual([])
   })
   it('is never made worse on its way to the device', async () => { const w = hurt(36); await db.save('auto', w, null); const raw = await db.get<any>('saves', 'auto'); expect(broken(raw)).toEqual([]) })
   it('a healthy one is left exactly as it is', () => { const w = own(37), a = newCareer({ name: 'A B', nat: 'NGA', grp: 'nga', look: 1, club: 9, diff: 3, style: 'balanced', seed: 5 }); for (const x of [w, a]) { const t = JSON.stringify(x); expect(mend(x)).toBe(0); expect(JSON.stringify(x)).toBe(t) } })

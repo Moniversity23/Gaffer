@@ -141,6 +141,8 @@ float dH=distance(position,uHit.xyz);float amp=uHit.w*exp(-uT*2.4)*(1.-exp(-uT*2
 
 // ───────────────────────── stands, crowd, lights ─────────────────────────
 const ADS = ['GAFFER', 'NORTHSTAR AIR', 'PALMWAY', 'KORA BANK', 'ZENRI TYRES', 'VOLTA ENERGY', 'ISLE COLA', 'HARMATTAN TV']
+/** rows of seats in a ground with one deck: 9 at the smallest, 22 at 20,000 seats, growing fastest where the ground is small */
+export const smallRows = (cap: number) => Math.round(9 + 13 * Math.pow(clamp((cap - 1000) / 19000, 0, 1), 0.62))
 export class Stadium {
   group = new THREE.Group(); goals: [Goal, Goal]; pitch: THREE.Mesh; private soft: THREE.Object3D[] = []
   private crowdU = { uT: { value: 0 }, uEx: { value: new THREE.Vector2(0.08, 0.08) }, uMap: { value: null as THREE.Texture | null }, uDim: { value: 0.62 } }
@@ -156,8 +158,8 @@ export class Stadium {
     this.goals = [new Goal(-1), new Goal(1)]; G.add(this.goals[0].group, this.goals[1].group)
     // surround
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 360).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#15181c' })); ground.position.y = -0.06; G.add(ground)
-    // seating
-    const rows = tiers === 1 ? [Math.round(clamp(spec.cap / 900, 9, 22))] : tiers === 2 ? [18, Math.round(clamp((spec.cap - 21000) / 1500, 12, 24))] : [18, 14, 26]
+    // seating: a small ground gets its next rows after every one or two extensions, so the building work can be seen from the pitch
+    const rows = tiers === 1 ? [smallRows(spec.cap)] : tiers === 2 ? [18, Math.round(clamp((spec.cap - 21000) / 1500, 12, 24))] : [18, 14, 26]
     const corner = (x: number, z: number, o: number) => !bowl && Math.abs(x) > HL + o * 0.42 && Math.abs(z) > HW + o * 0.42
     // the wall round the pitch wears the club's colour and name
     const wall = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(1024, 128, g => { const h = new THREE.Color(spec.home), sh = (k: number) => '#' + h.clone().multiplyScalar(k).getHexString(), lum = h.r * 0.2 + h.g * 0.7 + h.b * 0.1, a = g.createLinearGradient(0, 0, 0, 128); a.addColorStop(0, sh(0.5)); a.addColorStop(1, sh(0.2)); g.fillStyle = a; g.fillRect(0, 0, 1024, 128); g.fillStyle = lum > 0.4 ? 'rgba(16,20,30,.8)' : 'rgba(255,255,255,.62)'; g.fillRect(0, 8, 1024, 5); g.font = 'italic 800 74px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 0.5; g.translate(1024, 0); g.scale(-1, 1); g.fillText(spec.name.toUpperCase(), 512, 74, 900) }, true) })

@@ -41,6 +41,12 @@ export class Music {
   private async get(k: string, ch: number): Promise<AudioBuffer | null> { try { const d = await (await fetch(base() + k + '.mp3')).arrayBuffer(), O = window.OfflineAudioContext; let c: BaseAudioContext = this.c!; try { if (O) c = new O(ch, 1, 32000) } catch { /* this phone wants its own rate */ } return await c.decodeAudioData(d) } catch { return null } }
   /** have the award-night sounds waiting, so they start on time */
   ready(...k: string[]) { if (this.c && this.on) for (const x of k) this.small[x] ??= this.get(x, 2) }
+  /** applause, made on the spot: hundreds of small bursts of noise, thick at first and thinning out */
+  clap(sec: number, v = 0.7) {
+    const c = this.c; if (!c || !this.want || c.state !== 'running') return; const r = 22050, n = Math.round(r * (sec + 1.2)), b = c.createBuffer(2, n, r)
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let k = 0, N = Math.round(sec * 95); k < N; k++) { const u = Math.pow(Math.random(), 1.15), at = Math.round(u * sec * r + Math.random() * 1800), len = 130 + Math.random() * 210, a = (0.25 + Math.random() * 0.75) * (u < 0.7 ? 1 : 1 - (u - 0.7) * 2.2); for (let i = 0; i < len && at + i < n; i++) d[at + i] += (Math.random() * 2 - 1) * a * Math.exp((-5 * i) / len) } }
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.6; s.buffer = b; g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(v * 0.55, c.currentTime + 0.25); g.gain.setTargetAtTime(0, c.currentTime + sec * 0.85, 0.45); s.connect(f); f.connect(g); g.connect(this.out); s.start(); s.onended = () => g.disconnect()
+  }
   /** a short piece over the top: the music steps aside for it and comes back afterwards */
   async sting(k: string, then = 4) {
     if (!this.c || !this.want) return; this.ready(k); const q = ++this.st, c = this.c, t0 = c.currentTime; this.bed.gain.cancelScheduledValues(t0); this.bed.gain.setTargetAtTime(0, t0, 0.18); const b = await this.small[k]; delete this.small[k]; if (q !== this.st || !this.want) return; if (!b) { this.bed.gain.setTargetAtTime(1, c.currentTime, 0.4); return }

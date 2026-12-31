@@ -5,6 +5,7 @@ import { fullName } from './gen'
 import { ord, position } from './life'
 import { mail, news } from './mail'
 import { eur, nm } from './market'
+import { speech } from './speech'
 import { dateStr, money, seasonName, squad } from './season'
 import { type Ask, type Club, type Fixture, type Fx, NATS, type Player, type Room, type World } from './types'
 
@@ -40,14 +41,14 @@ export function crownNight(w: World) {
 }
 /** the envelope is opened, once: the record books, and what winning brings the winner and his club */
 function open(w: World) {
-  const g = w.gala; if (!g?.win || g.out) return; g.out = 1; const x = g.L[0], p = w.P[g.win], c = w.C[x.club]
+  const g = w.gala; if (!g?.win || g.out) return; g.out = 1; const x = g.L[0], p = w.P[g.win], c = w.C[x.club]; g.say = speech(w); g.x = line(p)
   w.awards.unshift({ yr: g.yr, t: CROWN, pid: p.id, club: x.club, x: line(p) }); w.hof.unshift({ n: nm(p), t: `${CROWN} ${seasonName(g.yr)}`, yr: g.yr, pid: p.id }); news(w, `${nm(p)} wins the ${CROWN}`, 'award', x.club, p.id)
   p.mor = clamp(p.mor + 20, 0, 100); if (x.club !== w.user) return
   money(w, c, 'Prize money', bonus(c)); c.fans = clamp(c.fans + 6, 0, 100); c.board = clamp(c.board + 4, 0, 100); w.me.rep = clamp(w.me.rep + 2, 0, 100); w.me.xp += 200; if (!w.me.ach.includes('crown')) { w.me.ach.push('crown'); w.me.xp += 400 }
 }
 /** what the sponsors pay a club whose man is the best in the world */
 export const bonus = (c: Club) => Math.round((2e6 * Math.sqrt(NATS[c.nat].tv) * (c.tier === 1 ? 1 : 0.5)) / 1e5) * 1e5
-export const verdict = (w: World) => { const g = w.gala!, p = w.P[g.win]; return `${nm(p)} wins with ${g.L[0].pts} points.${g.L[0].club === w.user ? ` The sponsors pay the club ${eur(bonus(w.C[w.user]))}.` : ` ${w.P[g.L[1].id]?.l ?? 'The runner-up'} is second.`}` }
+export const verdict = (w: World) => { const g = w.gala!, p = w.P[g.win]; return `${nm(p)} wins with ${g.L[0].pts} points.${g.L[0].club === w.user ? ` The sponsors pay the club ${eur(bonus(w.C[w.user]))}.` : ` ${w.P[g.L[1].id]?.l ?? 'The runner-up'} is second.`}${g.say?.length ? ` He said: “${g.say[g.say.length - 1]}”` : ''}` }
 /** you stay away: the letter is answered and nothing else happens */
 export function skip(w: World, id: number): string { const m = w.msg.find(x => x.id === id); if (!m?.act || m.act.done) return ''; if (m.act.k === 'night') open(w); m.act.done = m.act.k === 'night' ? (w.gala?.yr === m.act.d.yr && w.gala?.win ? verdict(w) : 'The ceremony is over.') : 'Your assistant spoke for you. You did not vote.'; if (w.room?.m === id) w.room = null; m.read = 1; return m.act.done }
 /** the season ends: a ceremony you did not go to has still been held */

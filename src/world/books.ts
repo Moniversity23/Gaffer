@@ -1,3 +1,4 @@
+import { does } from './build'
 import { attendance, squad } from './season'
 import { type Club, type Deal, NATS, type Player, type World } from './types'
 
@@ -42,8 +43,8 @@ export const bill = (w: World, c: Club, S: Player[] = squad(w, c.id), out: Playe
 
 /** a home crowd in money: tickets sold on the day (season tickets were paid for in the summer), less stewards, police and cleaning */
 export const DAYCOST = 0.25
-export const takings = (c: Club, att: number, league: boolean) => Math.max(0, att - (league && c.biz?.pass ? c.biz.pass.n : 0)) * c.ticket * (1 + c.fac.stad * 0.03)
-export const gateNet = (c: Club, att: number, league: boolean) => takings(c, att, league) - DAYCOST * att * c.ticket * (1 + c.fac.stad * 0.03)
+export const takings = (c: Club, att: number, league: boolean) => Math.max(0, att - (league && c.biz?.pass ? c.biz.pass.n : 0)) * c.ticket * does.stad(c.fac.stad)
+export const gateNet = (c: Club, att: number, league: boolean) => takings(c, att, league) - DAYCOST * att * c.ticket * does.stad(c.fac.stad)
 /** what a home league game brings in, against the average visitor */
 export function gateGuess(w: World, c: Club) { let s = 0, n = 0; for (const a of w.C) if (a.nat === c.nat && a.tier === c.tier && a.id !== c.id) { s += attendance(w, c, a, 'league'); n++ } return gateNet(c, s / Math.max(1, n), true) }
 /** the crowd and the money of an ordinary home league game if a ticket cost this much */

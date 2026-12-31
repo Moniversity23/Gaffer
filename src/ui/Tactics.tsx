@@ -6,7 +6,7 @@ import { useSub } from '../state/store'
 import { BALL, LEVERS, order, orders, outlook, place, plain, PLANS, planOf, stand, told } from '../world/board'
 import { eff, fit } from '../world/season'
 import type { Player } from '../world/types'
-import { Ic, kitOf, onCol, PFace, Seg, Sld } from './bits'
+import { held as hold, HOLD, Ic, kitOf, onCol, PFace, Seg, Sld } from './bits'
 
 // The tactics page: who plays where, how each man moves, and how the team plays. The Squad page and the touchline use the same one.
 
@@ -37,17 +37,18 @@ export function Man({ p, q, pos, cls = '', alt, ...o }: { p?: Player; q: number;
 export interface Spot { id: number; s: number }
 export const same = (a: Spot | null, b: Spot) => !!a && a.s === b.s && a.id === b.id
 /** pick two men, or carry one onto the other: they change places */
-export function useSwap(swap: (a: Spot, b: Spot) => void) {
-  const f = useRef(swap); f.current = swap
+export function useSwap(swap: (a: Spot, b: Spot) => void, still?: (a: Spot) => void) {
+  const f = useRef(swap); f.current = swap; const h = useRef({ f: still, t: 0, at: 0 }); h.current.f = still
+  const open = (a: Spot) => { clearTimeout(h.current.t); h.current.at = performance.now(); d.current = null; h.current.f?.(a) }
   const d = useRef<{ a: Spot; x: number; y: number; on: boolean } | null>(null), quiet = useRef(0), ghost = useRef<HTMLDivElement>(null), [held, setHeld] = useState<Spot | null>(null), [over, setOver] = useState(-1)
   useEffect(() => {
     const spot = (x: number, y: number): Spot | null => { const e = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-s]'); return e ? { s: +e.dataset.s!, id: +e.dataset.id! } : null }
     const put = (x: number, y: number) => { if (ghost.current) ghost.current.style.transform = `translate(${x}px,${y}px)` }
-    const move = (e: PointerEvent) => { const g = d.current; if (!g) return; if (!g.on) { const dx = Math.abs(e.clientX - g.x), dy = Math.abs(e.clientY - g.y); if (Math.hypot(dx, dy) < 9 || (g.a.s > 99 && e.pointerType === 'touch' && dx > dy)) return; g.on = true; setHeld(g.a) } put(e.clientX, e.clientY); requestAnimationFrame(() => put(e.clientX, e.clientY)); const t = spot(e.clientX, e.clientY); setOver(t && !same(g.a, t) ? t.s * 1e5 + t.id : -1); const sc = document.querySelector('main.scroll'), r = sc?.getBoundingClientRect(); if (sc && r) { if (e.clientY > r.bottom - 54) sc.scrollBy(0, 9); else if (e.clientY < r.top + 40) sc.scrollBy(0, -9) } }
-    const drop = (e: PointerEvent) => { const g = d.current; d.current = null; if (!g?.on) return; quiet.current = performance.now(); setHeld(null); setOver(-1); const t = e.type === 'pointerup' ? spot(e.clientX, e.clientY) : null; if (t && !same(g.a, t)) f.current(g.a, t) }
-    addEventListener('pointermove', move); addEventListener('pointerup', drop); addEventListener('pointercancel', drop); return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', drop); removeEventListener('pointercancel', drop) }
+    const move = (e: PointerEvent) => { const g = d.current; if (!g) return; if (!g.on) { const dx = Math.abs(e.clientX - g.x), dy = Math.abs(e.clientY - g.y); if (Math.hypot(dx, dy) >= 9) clearTimeout(h.current.t); if (Math.hypot(dx, dy) < 9 || (g.a.s > 99 && e.pointerType === 'touch' && dx > dy)) return; g.on = true; setHeld(g.a) } put(e.clientX, e.clientY); requestAnimationFrame(() => put(e.clientX, e.clientY)); const t = spot(e.clientX, e.clientY); setOver(t && !same(g.a, t) ? t.s * 1e5 + t.id : -1); const sc = document.querySelector('main.scroll'), r = sc?.getBoundingClientRect(); if (sc && r) { if (e.clientY > r.bottom - 54) sc.scrollBy(0, 9); else if (e.clientY < r.top + 40) sc.scrollBy(0, -9) } }
+    const drop = (e: PointerEvent) => { clearTimeout(h.current.t); const g = d.current; d.current = null; if (!g?.on) return; quiet.current = performance.now(); setHeld(null); setOver(-1); const t = e.type === 'pointerup' ? spot(e.clientX, e.clientY) : null; if (t && !same(g.a, t)) f.current(g.a, t) }
+    addEventListener('pointermove', move); addEventListener('pointerup', drop); addEventListener('pointercancel', drop); return () => { clearTimeout(h.current.t); removeEventListener('pointermove', move); removeEventListener('pointerup', drop); removeEventListener('pointercancel', drop) }
   }, [])
-  return { held, ghost, isOver: (a: Spot) => over === a.s * 1e5 + a.id, moved: () => performance.now() - quiet.current < 350, grab: (a: Spot) => ({ 'data-s': a.s, 'data-id': a.id, onPointerDown: (e: React.PointerEvent) => { if (a.id && !e.button) d.current = { a, x: e.clientX, y: e.clientY, on: false } }, onContextMenu: (e: React.MouseEvent) => e.preventDefault() }) }
+  return { held, ghost, isOver: (a: Spot) => over === a.s * 1e5 + a.id, moved: () => performance.now() - quiet.current < 350, grab: (a: Spot) => ({ 'data-s': a.s, 'data-id': a.id, onPointerDown: (e: React.PointerEvent) => { if (!a.id || e.button) return; d.current = { a, x: e.clientX, y: e.clientY, on: false }; clearTimeout(h.current.t); if (h.current.f && e.pointerType !== 'mouse') h.current.t = window.setTimeout(() => hold(() => open(a)), HOLD) }, onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); if (a.id && h.current.f && performance.now() - h.current.at > 900) { if (d.current) hold(() => open(a)); else open(a) } } }) }
 }
 
 /** the line-up on the pitch. Once you have picked a man, every other place shows what he would be worth there. */

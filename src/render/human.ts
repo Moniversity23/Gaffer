@@ -4,7 +4,8 @@ import { mkCanvas, type Pack, tex } from './assets'
 import { tailor } from './tailor'
 import { CUTS, HAIRLINE, HASH, hairGeometry, type HairSpec, scalpOf, strandMaterial } from './hair'
 
-export interface Kit { a: string; b: string; c: string; pat: number; shorts: string; socks: string; num: string }
+/** `suit`: evening dress instead of a football kit. Then a is the cloth, b the tie, c the shirt and `socks` the shoes */
+export interface Kit { a: string; b: string; c: string; pat: number; shorts: string; socks: string; num: string; suit?: 1 }
 export const PATTERNS = ['Plain', 'Stripes', 'Hoops', 'Halves', 'Sash', 'Pinstripes', 'Band', 'Contrast sleeves']
 const col = (s: string) => new THREE.Color(s)
 
@@ -120,7 +121,36 @@ export function numberSheet(list: { num: number; name: string }[], color: string
   const t = new THREE.DataTexture(out, S, S, THREE.RGFormat); t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true
   return { tex: t, cols, rows, ink: color, edge: bare ? color : outline }
 }
-export interface BodyMatOpts { look: Look; kit: Kit; sheet: NumberSheet; cell: number; hi?: boolean; gk?: boolean; boots?: string; skinA: THREE.Texture; skinB: THREE.Texture; mask: THREE.Texture; capt?: boolean }
+/** evening dress: the shorts and socks fill out into trousers, the short sleeves run down to the wrist */
+const SUITCUT = `
+{float ax=abs(aRest.x),sg=aRest.x<0.?-1.:1.,ry=aRest.y;vec3 g=vec3(sg,1.,1.),p=transformed;bool sleeve=aPid>.5&&aPid<1.5&&ax>.22;
+if(ax<.4&&ry<.86&&(aPid<.5||aPid>1.5)&&aPid<3.5){
+  vec3 H=uJt[3]*g,K=uJt[4]*g,F=uJt[5]*g,a=p.y>K.y?mix(K,H,(p.y-K.y)/(H.y-K.y)):mix(F,K,(p.y-F.y)/(K.y-F.y));a.z-=.014*smoothstep(.62,.40,ry)*smoothstep(.12,.3,ry);
+  vec2 d=p.xz-a.xz;float l=max(length(d),.001),R=mix(.080,.098,smoothstep(.12,.66,ry));
+  transformed.xz+=d/l*((aPid>1.5?mix(R,l,smoothstep(.62,.80,ry))+(aPid<2.5?.0012:-.0012):R)-l);
+}else if(aPid<.5&&ry>.95&&ax>.2||sleeve){
+  vec3 S=uJt[0]*g,E=uJt[1]*g,W=uJt[2]*g,h=W-E,u=E-S;float t=dot(p-E,h)/dot(h,h),k=dot(p-S,u)/dot(u,u);
+  vec3 d=p-(t>0.?E+h*t:S+u*min(k,1.));float l=max(length(d),.001),R=mix(.060,.045,smoothstep(0.,.95,t));
+  if(t<.97)transformed+=d/l*((sleeve?mix(l,R+.0015,smoothstep(.1,.62,k)):max(l,R))-l);}}`
+const SUIT = `{float x=vRest.x,y=vRest.y,z=vRest.z,ax=abs(x);bool cloth=false;float fd=0.;
+  if(pid==0){float arm=dot(vec3(ax,y,z)-vec3(.35,1.27,.02),vec3(.15,-.14,.21))/.0862;
+    if(y>.95&&ax>.2){if(arm<.93){cloth=true;fd=vn(vec2(arm*9.,(y+z)*14.));}else if(arm<.985){c=uKc;gRough=.8;gBump=0.;gSss=vec3(0.);}}
+    else if(y<.95&&ax<.4){cloth=true;fd=vn(vec2(x*16.+z*9.,y*7.));}}
+  else if(pid==1){cloth=true;fd=vn(vec2(ax*7.+z*5.,y*9.));}
+  else if(pid==2||pid==3){cloth=true;fd=vn(vec2(x*16.+z*9.,y*7.));}
+  else{c=uSo*(y<.017?.5:1.);gRough=.3;gBump=0.;}
+  if(cloth){c=uKa*(.88+.2*fd);gRough=.82;gBump=(fd*.004+vn(vRest.xy*vec2(1500.,1100.))*.00006);gSss=vec3(0.);
+    if(pid!=1)ao=mix(ao,.92,y<.95?smoothstep(.8,.66,y):1.);else ao=mix(ao,.92,smoothstep(.24,.30,ax));if(pid!=1&&y<.95)c*=1.+.22*(1.-smoothstep(.0,.006,abs(ax-.165-(.6-y)*.11)))*step(0.,z);
+    if(pid==1){float cr=y>1.42?min(.0975-length(vec2(x,z-.012)),y-1.504+.041*smoothstep(-.03,.068,z)+.019):-1.;
+      if(z>0.){float o=.078*clamp((y-1.17)/.29,0.,1.)*(y>1.17?1.:0.),e=ax-o;float lp=.047*smoothstep(1.17,1.27,y);
+        if(e<0.){c=uKc*(.93+.07*fd);gBump=0.;float tw=y>1.435?mix(.019,.013,smoothstep(1.435,1.45,y)):mix(.030,.012,smoothstep(1.17,1.43,y));if(ax<tw)c=uKb*(.86+.2*vn(vec2(x*300.,y*300.)))*(1.-.35*smoothstep(tw-.004,tw,ax));}
+        else if(e<lp){c=uKa*1.35+.012;c*=1.-.55*smoothstep(lp-.005,lp,e)-.35*(1.-smoothstep(0.,.004,e));if(abs(y-1.395+e*.6)<.0022)c*=.45;}
+        if(y<1.17){c*=1.-.5*(1.-smoothstep(0.,.003,abs(x-.010)));float b=min(length(vec2(x+.006,y-1.125)),length(vec2(x+.006,y-1.03)));c=mix(c,uKa*.35,1.-smoothstep(.0065,.0085,b));}
+        vec2 pk=vec2(x-.105,y-1.31);if(abs(pk.x)<.026&&pk.y>0.&&pk.y<.012+.010*(1.-abs(pk.x)/.026))c=uKc*.95;}
+      if(cr>0.){c=uKc;gBump=0.;if(z>0.){if(ax<.016)c=uKb*.9;c*=1.-.35*(1.-smoothstep(.001,.004,abs(ax-.012-(1.50-y)*.9)));}}
+      else if(z<0.&&y>1.455&&ax<.12)c=uKa*1.25+.01;}
+  }}`
+export interface BodyMatOpts { look: Look; kit: Kit; sheet: NumberSheet; cell: number; hi?: boolean; gk?: boolean; boots?: string; skinA: THREE.Texture; skinB: THREE.Texture; mask: THREE.Texture; capt?: boolean; joints?: Float32Array }
 /** what a man is painted with. `far` is the same man for the wide shot: the same skin, shirt, number and folds, without the pores, eyebrows and threads nobody can see from the stand, and with simpler light */
 export function bodyMaterial(o: BodyMatOpts, far?: Record<string, { value: unknown }>): THREE.Material {
   const m = far ? new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, side: THREE.DoubleSide })
@@ -130,13 +160,14 @@ export function bodyMaterial(o: BodyMatOpts, far?: Record<string, { value: unkno
     uKa: { value: col(K.a) }, uKb: { value: col(K.b) }, uKc: { value: col(K.c) }, uPat: { value: K.pat }, uSh: { value: col(K.shorts) }, uSo: { value: col(K.socks) }, uBo: { value: col(o.boots ?? '#f4f4f4') }, uNu: { value: col(o.sheet.ink) }, uNe: { value: col(o.sheet.edge) },
     uCell: { value: new THREE.Vector4((o.cell % o.sheet.cols) / o.sheet.cols, 1 - (Math.floor(o.cell / o.sheet.cols) + 1) / o.sheet.rows, 1 / o.sheet.cols, 1 / o.sheet.rows) }, uWet: { value: 0.25 }, uCap: { value: o.capt ? 1 : 0 }, uRim: { value: 0 },
   }
-  m.userData.u = u
+  const J = o.joints; if (K.suit && J) u.uJt = { value: [7, 8, 9, 14, 15, 16].map(b => new THREE.Vector3(J[b * 3], J[b * 3 + 1], J[b * 3 + 2])) }
+  m.userData.u = u; const suit = !!u.uJt
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPid;attribute float aAo;attribute float aEdge;varying float vEdge;attribute vec3 aRest;varying float vPid;varying float vAo;varying vec3 vRest;varying vec2 vU;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPid=aPid;vAo=aAo;vEdge=aEdge;vRest=aRest;vU=uv;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPid;attribute float aAo;attribute float aEdge;varying float vEdge;attribute vec3 aRest;varying float vPid;varying float vAo;varying vec3 vRest;varying vec2 vU;' + (suit ? 'uniform vec3 uJt[6];' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPid=aPid;vAo=aAo;vEdge=aEdge;vRest=aRest;vU=uv;' + (suit ? SUITCUT : ''))
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-${far ? '#define FAR' : ''}
+${far ? '#define FAR' : ''}${suit ? '\n#define SUIT' : ''}
 uniform sampler2D tA,tB,tM,tN;uniform float uRim;uniform vec4 uCut;uniform float uRec;varying float vEdge;uniform float uMix,uPat,uWet,uCap;uniform vec3 uRa,uRb;uniform vec4 uSk,uLip,uBw;uniform vec3 uBc;uniform vec3 uTint,uHair,uBeard,uKa,uKb,uKc,uSh,uSo,uBo;uniform vec4 uCell;uniform vec3 uNu,uNe;
 varying float vPid;varying float vAo;varying vec3 vRest;varying vec2 vU;${NOISE}${HASH}${HAIRLINE}${CLOTH}
 float gRough;float gBump;vec3 gSss;
@@ -236,6 +267,9 @@ else{float y=vRest.y,z=vRest.z,ax=abs(vRest.x);float mid=ax-(.196+z*.045);
 #endif
   }
 float ao=mix(.42,1.,smoothstep(0.,.85,vAo));
+#ifdef SUIT
+${SUIT}
+#endif
 diffuseColor.rgb=c*mix(ao,1.,.15);
 `).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gRough,.2,1.);')
       .replace('#include <normal_fragment_maps>', far ? '' : `#include <normal_fragment_maps>
@@ -245,7 +279,7 @@ diffuseColor.rgb=c*mix(ao,1.,.15);
 // the lamps behind him draw a bright edge along his head, shoulders and arms, which lifts him off the grass
 if(uRim>0.){float up=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);reflectedLight.${far ? 'directDiffuse' : 'directSpecular'}+=(diffuseColor.rgb*1.5+.05)*vec3(.92,.97,1.1)*fr*smoothstep(-.35,.75,up)*uRim;}}`)
   }
-  m.customProgramCacheKey = () => 'body' + (far ? 'F' : o.hi ? 'H' : 'L')
+  m.customProgramCacheKey = () => 'body' + (far ? 'F' : o.hi ? 'H' : 'L') + (suit ? 'S' : '')
   return m
 }
 export function faceMaterial(t: THREE.Texture): THREE.MeshStandardMaterial {
@@ -299,6 +333,6 @@ export async function makeHuman(pk: Pack, look: Look, kit: Kit, sheet: NumberShe
   const q = opt.hi && !opt.small ? '2' : '1'
   const [a, b, mask, face] = await Promise.all([tex(look.skin[0] + q), tex(look.skin[1] + q), tex('mask', false, 'png'), tex('face')])
   const body = buildBody(pk, look), head = buildHead(pk, body)
-  const o = { look, kit, sheet, cell, skinA: a, skinB: b, mask, ...opt }, near = bodyMaterial(o)
+  const o = { look, kit, sheet, cell, skinA: a, skinB: b, mask, joints: body.joints, ...opt }, near = bodyMaterial(o)
   return new Human(pk, body, head, near, head.hair ? strandMaterial(hairSpec(look)) : null, faceMaterial(face), opt.hi, opt.stand ? bodyMaterial(o, near.userData.u) : null)
 }

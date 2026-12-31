@@ -81,6 +81,8 @@ export function mend(w: World): number {
   w.bids = drop(w.bids); w.sold = drop(w.sold ?? []); w.offers = drop(w.offers); w.news = drop(w.news); w.awards = drop(w.awards); w.hof = drop(w.hof); if (w.dd && broken(w.dd, 1).length) { w.dd = null; n++ } if (w.gala && broken(w.gala, 1).length) { delete w.gala; n++ } if (w.rev && broken(w.rev, 1).length) { delete w.rev; n++ } if (w.room && broken(w.room, 1).length) { w.room = null; n++ }
   for (const x of w.msg) { all(x, { day: w.day, yr: w.yr, who: -1, club: -1 }); if (x.act && broken(x.act, 1).length) { x.act = null; n++ } } // an offer with a broken price is not an offer
   if (w.foe) { all(w.foe, { heat: 40, yr: w.yr, day: w.day, lvl: 3, seed: 1 }); if (!w.foe.h?.every?.(ok)) { w.foe.h = [0, 0, 0]; n++ } w.foe.log = drop(w.foe.log); w.foe.said = drop(w.foe.said) }
+  if (w.yt && broken(w.yt, 1).length) { delete w.yt; n++ } if (w.did && broken(w.did, 1).length) { delete w.did; n++ } if (w.xr) rec(w, 'xr') // the youth coach draws up a new season, and the assistant looks at the team again
+  if (w.yts) w.yts = drop(w.yts); if (w.xt) w.xt = drop(w.xt); if (w.ord) w.ord = drop(w.ord)
   all(w.prefs, { vol: 0.8, com: 0.8, crowd: 0.8, len: 1 })
 
   // anything left that nobody thought of

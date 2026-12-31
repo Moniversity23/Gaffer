@@ -58,8 +58,21 @@ export function coachThink(m: Match, team: 0 | 1) {
   rest(m, team, diff, min)
 }
 /** tired legs come off in the last half hour */
+/** the change that was asked for and is due now, if there is one */
+export function asked(m: Match, team: 0 | 1, diff: number, min: number): { out: number; inn: number; id: number; k: 'on' | 'off' | 'kid' | 'card' } | null {
+  const s = m.s, T = s.tm[team], S = m.set.teams[team], W = S.wish; if (!W || T.subs + s.subQ.filter(q => q.team === team).length >= 5) return null
+  const id = (r: number) => S.players[r].id, F = layout(T.tac), on = s.p.filter(p => p.team === team && p.on && p.slot > 0 && !s.subQ.some(q => q.out === p.i)), free = (r: number) => r >= 11 && !T.used.includes(r) && !s.subQ.some(q => q.team === team && q.inn === r), came = new Set([...W.on.map(x => x[0]), ...W.kids])
+  // the man he comes on for: from a place he can play, tired rather than fresh, and never one who was asked for himself
+  const spot = (r: number) => { let b = -1, bv = 0.55; for (const p of on) { if (came.has(id(p.ref)) || p.st.on > 0) continue; const f = familiarity(S.players[r].pos, F[p.slot].pos); if (f < 0.8) continue; const v = f + (1 - p.en) * 0.6 - (p.st.g ? 0.1 : 0) + (p.yel ? 0.08 : 0); if (v > bv) { bv = v; b = p.i } } return b }
+  for (const [k, from] of W.on) { const r = S.players.findIndex(p => p.id === k); if (min < from + (diff < 0 ? 5 : 0) || !free(r)) continue; const o = spot(r); if (o >= 0) return { out: o, inn: r, id: k, k: 'on' } }
+  if (min >= 60) for (const p of on) if (W.off.includes(id(p.ref))) { const r = bestSub(m, team, p.slot); if (r >= 0) return { out: p.i, inn: r, id: id(p.ref), k: 'off' } }
+  if (diff >= 2 && min > 58) for (const k of W.kids) { const r = S.players.findIndex(p => p.id === k); if (!free(r)) continue; const o = spot(r); if (o >= 0) return { out: o, inn: r, id: k, k: 'kid' } }
+  if (W.card && diff >= 0 && min > 60) for (const p of on) if (p.yel) { const r = bestSub(m, team, p.slot); if (r >= 0) return { out: p.i, inn: r, id: id(p.ref), k: 'card' } }
+  return null
+}
 function rest(m: Match, team: 0 | 1, diff: number, min: number) {
   const s = m.s, T = s.tm[team]
+  if (min > 54) { const a = asked(m, team, diff, min); if (a && !m.requestSub(team, a.out, a.inn)) return }
   if (min > 54 && T.subs < 5) {
     const left = 5 - T.subs, eager = min > 85 ? 2 : min > 72 ? 2 : 1
     const list = s.p.filter(p => p.team === team && p.on && p.slot > 0 && !s.subQ.some(q => q.out === p.i)).map(p => ({ p, w: (0.72 - p.en) * 2.2 + (p.yel ? 0.12 : 0) + (diff < 0 && farUp(layout(T.tac)[p.slot]) < 0.35 && min > 70 ? 0.15 : 0) - (p.st.g ? 0.2 : 0) })).sort((a, b) => b.w - a.w)

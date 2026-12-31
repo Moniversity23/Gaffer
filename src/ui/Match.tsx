@@ -53,7 +53,7 @@ export function Pre({ f, early }: { f: Fixture; early?: boolean }) {
     {!early && w.spoke !== f.id && bigMatch(w, f) && <Pick to ic={<Ic n="mic" s={24} />} n={BIG[bigMatch(w, f)]} t="One question from the press, if you like" onClick={() => go('room', -1 - f.id)} />}
     {w.foe?.club === opp.id && <FoeNote />}
     <div className="md2"><div>
-      {sub.current.length > 0 && <div className="pn row note sm"><Ic n="swap" s={22} /><span className="g"><b>Forced changes: </b>{sub.current.join(', ')}</span></div>}{tired.length > 0 && <div className="pn row note sm"><Ic n="plus" s={22} /><span className="g"><b>Low on energy: </b>{tired.map(p => `${p.l} ${Math.round(p.cond)}%`).join(', ')}</span></div>}
+      {sub.current.length > 0 && <div className="pn row note sm"><Ic n="swap" s={22} /><span className="g"><b>Forced changes: </b>{sub.current.join(', ')}</span></div>}{!early && !!w.did?.t.length && w.did.d === w.day && <div className="pn row note sm"><Ic n="aide" s={22} /><span className="g"><b>As you asked: </b>{w.did.t.join(' ')}</span></div>}{tired.length > 0 && <div className="pn row note sm"><Ic n="plus" s={22} /><span className="g"><b>Low on energy: </b>{tired.map(p => `${p.l} ${Math.round(p.cond)}%`).join(', ')}</span></div>}
       <div className="bh hd"><h3>Your eleven <small>{c.tac.formation}</small></h3><button onClick={() => setTab('squad', 'tac')}>Tactics <Ic n="arr" s={15} /></button></div>
       <Seg v={how} set={x => { setHow(x); w.prefs.lines = x === 'pos' ? 1 : 0 }} o={[['pos', 'By position'], ['pitch', 'On the pitch']]} />
       {how === 'pos' ? <Lines /> :

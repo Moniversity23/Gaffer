@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { commit, go, toast, useGame, useSub, W } from '../state/store'
+import { gain, moreSeats } from '../world/build'
 import { ACH, DIFF } from '../world/game'
 import { buildWeeks, facCost, ord, position, startBuild } from '../world/life'
 import { eur } from '../world/market'
@@ -12,15 +13,16 @@ import { Jobs } from './Help'
 import { Business, Money } from './Money'
 import { Cup, Line } from './Player'
 import { myFx } from '../world/game'
+import { SUBS } from './subs'
 
-const FAC: [keyof C['fac'], string, string, string][] = [['train', 'Training ground', 'How fast first-team players improve', 'tac'], ['youth', 'Youth facilities', 'How good your academy players can become', 'acad'], ['med', 'Medical centre', 'Quicker recovery and shorter injuries', 'plus'], ['stad', 'Matchday facilities', 'More money from every supporter', 'stad'], ['scout', 'Recruitment centre', 'More accurate and faster scouting', 'scout']]
+const FAC: [keyof C['fac'], string, string, string][] = [['train', 'Training ground', 'How fast players of 20 and over improve', 'tac'], ['youth', 'Youth facilities', 'How fast the young improve and how good they can become', 'acad'], ['med', 'Medical centre', 'Quicker recovery and shorter injuries', 'plus'], ['stad', 'Matchday facilities', 'How much every supporter spends', 'stad'], ['scout', 'Recruitment centre', 'How much your scouts learn in a week', 'scout']]
 const KIND: Record<Staff['kind'], string> = { coach: 'Coach', scout: 'Scout', physio: 'Physio', analyst: 'Analyst', youth: 'Youth coach', assistant: 'Assistant' }
 function Build() {
   const w = W(), c = w.C[w.user]
   const left = c.build ? Math.max(1, Math.ceil((c.build.day - w.day) / 7)) : 0, all = c.build?.wk ?? 0
-  return <><div className="grd"><small>Your ground</small><h1>{c.ground}</h1><p><b className="num">{c.cap.toLocaleString()}</b> seats. 12% more take {buildWeeks(c, 'cap')} weeks to build.</p><button className="btn full" disabled={!!c.build || c.cash < facCost(c, 'cap')} onClick={() => { const e = startBuild(w, 'cap'); toast(e || 'The cranes are coming', e ? 'bad' : ''); commit() }}>Expand for {eur(facCost(c, 'cap'))}</button></div>
+  return <><div className="grd"><small>Your ground</small><h1>{c.ground}</h1><p><b className="num">{c.cap.toLocaleString()}</b> seats</p><div className="grw"><span><small>Now</small><b className="num">{c.cap.toLocaleString()}</b></span><Ic n="arr" s={20} /><span className="on"><small>After</small><b className="num">{moreSeats(c).toLocaleString()}</b></span><span><small>More</small><b className="num">+{(moreSeats(c) - c.cap).toLocaleString()}</b></span></div><p className="sm">12% more seats, ready in {buildWeeks(c, 'cap')} weeks. As the ground grows, the 3D match shows more rows of seats.</p><button className="btn full" disabled={!!c.build || c.cash < facCost(c, 'cap')} onClick={() => { const e = startBuild(w, 'cap'); toast(e || 'The cranes are coming', e ? 'bad' : ''); commit() }}>Expand for {eur(facCost(c, 'cap'))}</button></div>
     {c.build && <div className="pn row note"><Ic n="cal" s={24} /><span className="g"><b>Work in progress: {c.build.k === 'cap' ? 'stadium expansion' : FAC.find(f => f[0] === c.build!.k)?.[1].toLowerCase()}</b><span className="mu sm" style={{ display: 'block', margin: '2px 0 8px' }}>{left} week{left > 1 ? 's' : ''} left{all ? ` of ${all}` : ''}. The builders carry on through the summer and into the next season.</span>{all > 0 && <Bar v={((all - left) / all) * 100} c="var(--gd)" />}</span></div>}
-    <div className="two">{FAC.map(([k, n, t, ic]) => <div className="pn" key={k}><div className="row"><span className="ict"><Ic n={ic} s={24} /></span><div className="g"><b className="nm1">{n}</b><div className="mu sm">{t}</div></div><b className="num" style={{ fontSize: 26 }}>{c.fac[k]}</b></div><div className="pips" role="img" aria-label={`${c.fac[k]} of 10`}>{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < c.fac[k] ? 'on' : ''} />)}</div>{c.fac[k] < 10 && <p className="mu sm" style={{ margin: '0 0 9px' }}>Level {c.fac[k] + 1} takes {buildWeeks(c, k)} weeks.{c.build ? ' One job at a time.' : ''}</p>}{c.fac[k] < 10 && <button className="btn s full" disabled={!!c.build || c.cash < facCost(c, k)} onClick={() => { const e = startBuild(w, k); toast(e || 'Work has started', e ? 'bad' : ''); commit() }}>Upgrade for {eur(facCost(c, k))}</button>}</div>)}</div></>
+    <div className="two">{FAC.map(([k, n, t, ic]) => <div className="pn" key={k}><div className="row"><span className="ict"><Ic n={ic} s={24} /></span><div className="g"><b className="nm1">{n}</b><div className="mu sm">{t}</div></div><b className="num" style={{ fontSize: 26 }}>{c.fac[k]}</b></div><div className="pips" role="img" aria-label={`${c.fac[k]} of 10`}>{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < c.fac[k] ? 'on' : ''} />)}</div>{c.fac[k] < 10 && <p className="mu sm" style={{ margin: '0 0 9px' }}>Level {c.fac[k] + 1}: {gain(c, k)}. Takes {buildWeeks(c, k)} weeks.{c.build ? ' One job at a time.' : ''}</p>}{c.fac[k] < 10 && <button className="btn s full" disabled={!!c.build || c.cash < facCost(c, k)} onClick={() => { const e = startBuild(w, k); toast(e || 'Work has started', e ? 'bad' : ''); commit() }}>Upgrade for {eur(facCost(c, k))}</button>}</div>)}</div></>
 }
 function People() {
   const w = W(), c = w.C[w.user], R = ({ s, b }: { s: Staff; b: any }) => <div className="li"><span className="ict fl2">{flag(s.nat)}</span><div className="g"><b className="el" style={{ display: 'block' }}>{s.name}</b><div className="mu sm">{KIND[s.kind]} · {eur(s.wage)} a week</div><div className="skl"><Bar v={s.skill} c="var(--at)" /><b>{s.skill}</b>{s.kind === 'scout' && <><Bar v={s.pot} c="var(--info)" /><b>{s.pot}</b></>}</div></div>{b}</div>
@@ -39,7 +41,7 @@ export function Career() {
     {w.hof.length > 0 && <div className="pn"><h3>Hall of Fame</h3>{w.hof.slice(0, 30).map((h, i) => <button className="row" style={{ width: '100%', padding: '7px 0' }} key={i} onClick={() => w.P[h.pid] && go('player', h.pid)}><div className="g"><b>{h.n}</b><div className="mu sm">{h.t}</div></div></button>)}</div>}</>
 }
 export function Club() {
-  useGame(); const w = W(), c = w.C[w.user], [t, T] = useSub('club', 'car'); return <><Seg v={t} set={T} o={[['car', 'Career'], ['fin', 'Money'], ['biz', 'Business'], ['fac', 'Facilities'], ['staff', 'Staff'], ['info', 'Club']]} />{t === 'fin' ? <Money /> : t === 'biz' ? <Business /> : t === 'fac' ? <Build /> : t === 'staff' ? <People /> : t === 'car' ? <Career /> : <ClubPage id={c.id} />}</>
+  useGame(); const w = W(), c = w.C[w.user], [t, T] = useSub('club', 'car'); return <><Seg v={t} set={T} o={SUBS.club} />{t === 'fin' ? <Money /> : t === 'biz' ? <Business /> : t === 'fac' ? <Build /> : t === 'staff' ? <People /> : t === 'car' ? <Career /> : <ClubPage id={c.id} />}</>
 }
 export function ClubPage({ id }: { id: number }) {
   useGame(); const w = W(), c = w.C[id], S = squad(w, id).filter(p => p.sq !== 2).sort((a, b) => b.ovr - a.ovr), L = myFx(w, id), n = L.findIndex(f => !f.done), lg = NATS[c.nat]

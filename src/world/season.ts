@@ -3,6 +3,7 @@ import { chance, gauss, int, pick, rnd, shuffle, weighted } from '../core/rng'
 import { FORMATIONS, familiarity } from '../engine/tactics'
 import type { Pos } from '../engine/types'
 import { lift } from './biz'
+import { does } from './build'
 import { gateNet, takings } from './books'
 import { at } from './ratings'
 import { type Club, type Comp, COUNTRY, type Fixture, NATS, type Nat, newSeason, type Player, type Row, type World } from './types'
@@ -132,7 +133,7 @@ export function quick(w: World, f: Fixture, R: Player[][]): QuickOut {
 }
 export function played(w: World, p: Player, rt: number, g: number, a: number, min: number, cs: boolean) { const s = p.st; s.ap++; s.g += g; s.as += a; s.rt += rt; s.min += min; if (cs) s.cs++; p.form.push(Math.round(rt * 10) / 10); if (p.form.length > 6) p.form.shift(); p.cond = clamp(p.cond - (min / 90) * (34 - at(p, 'sta') * 0.2), 25, 100); p.sharp = clamp(p.sharp + (min / 90) * 11, 0, 100); p.mor = clamp(p.mor + (rt - 6.6) * 1.6, 0, 100); if (rt >= 9) s.mom++; void w }
 const INJ: [string, number, number, number][] = [['Bruised ribs', 4, 10, 20], ['Twisted ankle', 8, 24, 22], ['Hamstring strain', 14, 38, 20], ['Groin strain', 10, 28, 12], ['Calf strain', 10, 26, 12], ['Knee ligament damage', 45, 110, 6], ['Broken foot', 50, 95, 3], ['Concussion', 6, 12, 6], ['Cruciate ligament rupture', 170, 270, 1.6]]
-export function injure(w: World, p: Player) { const k = weighted(w.rng, INJ, x => x[3]), med = p.club >= 0 ? w.C[p.club].fac.med : 3; p.inj = Math.max(3, Math.round(int(w.rng, k[1], k[2]) * (1.18 - med * 0.035))); p.injN = k[0] }
+export function injure(w: World, p: Player) { const k = weighted(w.rng, INJ, x => x[3]), med = p.club >= 0 ? w.C[p.club].fac.med : 3; p.inj = Math.max(3, Math.round(int(w.rng, k[1], k[2]) * does.hurt(med))); p.injN = k[0] }
 
 /** result into tables, form, gate receipts */
 export function book(w: World, f: Fixture) {

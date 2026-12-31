@@ -184,13 +184,22 @@ export function bidLetter(w: World, p: Player, t: Club, fee: number, max: number
   mail(w, 'bid', `${t.name} bid ${eur(fee)} for ${p.l}`, `${x}Clubs would usually pay about ${eur(worth(w, p))} for ${nm(p)}. ${p.want === 'leave' ? 'He has already told you he wants to go. ' : ''}${importance(w, p) > 0.6 ? 'He is a key man and hard to replace.' : 'You have cover in his position.'}`, { who: p.id, club: t.id, act: { k: 'bid', d: { pid: p.id, to: t.id, fee, max, n: 0 }, done: '', opts: [{ t: `Accept ${eur(fee)}`, e: 'yes' }, { t: 'Ask for 20% more', e: 'more' }, { t: 'Reject', e: 'no' }] } })
 }
 function offload(w: World, c: Club, mine: Player[]) { const x = mine.filter(p => p.sq !== 2 && !p.loan).sort((a, b) => a.ovr + (a.pot - a.ovr) * 0.4 - b.ovr - (b.pot - b.ovr) * 0.4)[0]; if (!x) return; const to = w.C.filter(k => k.id !== c.id && k.id !== w.user && Math.abs(50 + (k.rep - 4) / 2.45 - x.ovr) < 4 && purse(w, k) > x.val * 0.6); if (to.length) movePlayer(w, x, pick(w.rng, to).id, nice(x.val * 0.7), x.wage, 2) }
+/** how many of a side play at each place */
+const TWO: Partial<Record<Pos, number>> = { CB: 2, CM: 2 }
+/** where he would stand among another club's men: 0 plays most weeks, 1 is in and out, 2 waits */
+export function standing(w: World, p: Player, c: Club): 0 | 1 | 2 { const n = w.P.filter(q => q && q.club === c.id && q.sq !== 2 && q.id !== p.id && plays(q, p.pos) && q.ovr >= p.ovr).length, k = TWO[p.pos] ?? 1; return n < k ? 0 : n < k * 2 ? 1 : 2 }
+export const STAND = ['He would play most weeks', 'He would be in and out of the team', 'He would mostly sit on the bench']
+/** no club stands below this, so boys rated lower still find one that wants them */
+export const boyFloor = (w: World) => Math.min(...w.C.map(c => level(c.rep)))
+/** clubs that suit a man of his level for a loan; the smallest clubs also take boys who are not quite there yet */
+export const loanFit = (w: World, p: Player) => { const top = Math.max(p.ovr + 6, boyFloor(w) + 3); return (c: Club) => c.id !== w.user && level(c.rep) > p.ovr - 5 && level(c.rep) < top }
 function incoming(w: World, R: Player[][]) {
-  const r = w.rng, me = w.C[w.user]; if (!me) return
+  const r = w.rng, me = w.C[w.user]; if (!me) return; const low = boyFloor(w)
   for (const p of R[w.user]) {
     if (p.loan || w.msg.some(m => m.act && !m.act.done && m.act.d?.pid === p.id && m.k === 'bid')) continue
     const pr = p.list === 1 ? 0.13 : p.list === 2 ? 0.12 : 0.0016 + Math.max(0, p.ovr - me.str - 2) * 0.0011 + (p.want === 'leave' ? 0.05 : 0) + (p.pot > 84 && p.age < 22 ? 0.004 : 0); if (!chance(r, pr)) continue
-    if (p.list === 2) { const c = w.C.filter(k => k.id !== w.user && 50 + (k.rep - 4) / 2.45 > p.ovr - 4 && 50 + (k.rep - 4) / 2.45 < p.ovr + 6); if (!c.length) continue; const t = pick(r, c), fee = nice(worth(w, p) * range(r, 0.02, 0.07)); mail(w, 'bid', `${t.name} want ${p.l} on loan`, `${t.name} offer ${eur(fee)} and will cover his wages until the end of the season. He would play regularly there.`, { who: p.id, club: t.id, act: { k: 'loanbid', d: { pid: p.id, to: t.id, fee }, done: '', opts: [{ t: 'Accept', e: 'yes' }, { t: 'Reject', e: 'no' }] } }); continue }
-    const v = worth(w, p), fresh = p.joined === w.yr, c = w.C.filter(k => k.id !== w.user && k.cash > v && interest(w, p, k).v > 0.4 && Math.abs(50 + (k.rep - 4) / 2.45 - p.ovr) < 7 && purse(w, k, R[k.id]) > v * 0.8); if (!c.length) continue
+    if (p.list === 2) { const c = w.C.filter(loanFit(w, p)); if (!c.length) continue; const two = [pick(r, c), pick(r, c)].map(k => ({ k, s: standing(w, p, k) })).sort((a, b) => a.s - b.s)[0], t = two.k, fee = nice(worth(w, p) * range(r, 0.02, 0.07)); mail(w, 'bid', `${t.name} want ${p.l} on loan`, `${t.name} offer ${eur(fee)} and will cover his wages until the end of the season. ${STAND[two.s]} there.`, { who: p.id, club: t.id, act: { k: 'loanbid', d: { pid: p.id, to: t.id, fee }, done: '', opts: [{ t: 'Accept', e: 'yes' }, { t: 'Reject', e: 'no' }] } }); continue }
+    const v = worth(w, p), fresh = p.joined === w.yr, c = w.C.filter(k => k.id !== w.user && k.cash > v && interest(w, p, k).v > 0.4 && Math.abs(level(k.rep) - Math.max(p.ovr, low)) < 7 && purse(w, k, R[k.id]) > v * 0.8); if (!c.length) continue
     const t = pick(r, c), hot = p.clause && p.clause <= v * 1.25 && purse(w, t, R[t.id]) > p.clause && chance(r, 0.35), fee = hot ? p.clause : nice(v * (p.list === 1 ? range(r, 0.72, 1.02) : range(r, 0.95, fresh ? 1.1 : 1.5)))
     if (hot) { mail(w, 'transfer', `${t.name} trigger ${p.l}'s release clause`, `${t.name} have paid ${eur(p.clause)}. The decision is out of your hands and ${nm(p)} has left the club.`, { who: p.id, club: t.id }); movePlayer(w, p, t.id, p.clause, wantWage(p, t), 4); continue }
     bidLetter(w, p, t, fee, nice(fee * range(r, 1.02, 1.32)))

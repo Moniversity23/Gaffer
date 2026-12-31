@@ -81,7 +81,7 @@ function Why({ p }: { p: P }) {
   if (o) { const ask = Math.max(p.wage, wantWage(p, w.C[w.user])); t.push(ask < f * 1.05 ? `${o === 'ours' ? 'You raised him' : 'You made him the player he is'}, so he asks for ${eur(ask)} a week. A stranger as good would want ${eur(f * 1.05)}.` : `He earns more than most men as good as he is, so he would ask for only a small raise: ${eur(ask)} a week.`) }
   return t.length ? <p className="mu sm" style={{ margin: '11px 0 0' }}>{t.join(' ')}</p> : null
 }
-function Terms({ p, fee, sellOn, renew }: { p: P; fee: number; sellOn: number; renew?: boolean }) {
+export function Terms({ p, fee, sellOn, renew }: { p: P; fee: number; sellOn: number; renew?: boolean }) {
   useGame(); const w = W(), me = w.C[w.user], ask = wantWage(p, me), [wage, sW] = useState(Math.round((renew ? Math.max(p.wage, ask * 0.95) : ask * 0.95) / 50) * 50), [yrs, sY] = useState(p.age > 31 ? 1 : p.age > 28 ? 3 : 4), [role, sR] = useState(renew ? p.role : 1), [cl, sC] = useState(0), [bon, sB] = useState(0), [msg, sM] = useState(''), [over, sO] = useState(false), d = Math.max(50, nice(ask * 0.05))
   const af = agentFee(p, wage, fee), bonus = Math.round(wage * bon), more = wage - (renew ? p.wage : 0), cost = fee + af + bonus, L = outlook(w, me), left = me.cash - cost, end = L.end - cost - more * L.left, poor = !renew && cost > me.cash, all = bill(w, me) + more, part = all / Math.max(1, turnover(w, me)), o = renew ? roots(p) : ''
   const sign = () => {
