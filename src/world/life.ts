@@ -14,7 +14,7 @@ import { extraWeek, inExtra, WORK } from './extra'
 import { ago, moment, momentDone, MOMENTS } from './moments'
 import { schooling } from './youth'
 import { acadWeek, bill, borrow, flows, loans, repay, scale, youthWage } from './books'
-import { type Club, GRP_NAME, NATS, type Player, type Staff, type World, SQUAD } from './types'
+import { type Club, COUNTRY, NATS, type Player, type Staff, type World, SQUAD } from './types'
 
 export const FOCUS: Record<string, { name: string; k: AttrKey[] }> = {
   balanced: { name: 'Balanced', k: [] }, attack: { name: 'Attacking play', k: ['fin', 'sho', 'dri', 'cro', 'lon', 'vis'] }, defend: { name: 'Defending', k: ['tac', 'pos', 'ant', 'hea', 'con'] }, possession: { name: 'Possession', k: ['pas', 'fir', 'ctl', 'vis', 'dec', 'com'] },
@@ -115,7 +115,7 @@ export function prospect(w: World, club: number, grp: string, pos: Pos, lvl: num
 }
 function academy(w: World) {
   const c = w.C[w.user], r = w.rng; if (!c) return; const ys = w.staff.filter(s => s.kind === 'youth').reduce((a, s) => Math.max(a, s.skill), 30)
-  for (const k in w.acad) { const l = w.acad[k]; if (!l) continue; money(w, c, 'Academies', -acadWeek(c, l)); if (!chance(r, 0.035 + l * 0.012 + ys * 0.0003)) continue; const A = ACADS[k], grp = k === 'home' ? NATS[c.nat].grps[0][0] : weighted(r, A.grps, x => x[1])[0], p = prospect(w, c.id, grp, pick(r, A.bias), l, int(r, 15, 17)); if (squad(w, c.id, 2).length > 22) { w.P[p.id].club = -1; continue } mail(w, 'youth', stars(w, p).startsWith('hard') ? `${A.name} sends ${nm(p)}` : `${A.name} recommends ${nm(p)}`, `A ${p.age}-year-old ${posName(p.pos)} from ${GRP_NAME[p.grp]}. ${hope(w, p)} He has joined your youth team.`, { who: p.id }) }
+  for (const k in w.acad) { const l = w.acad[k]; if (!l) continue; money(w, c, 'Academies', -acadWeek(c, l)); if (!chance(r, 0.035 + l * 0.012 + ys * 0.0003)) continue; const A = ACADS[k], grp = k === 'home' ? NATS[c.nat].grps[0][0] : weighted(r, A.grps, x => x[1])[0], p = prospect(w, c.id, grp, pick(r, A.bias), l, int(r, 15, 17)); if (squad(w, c.id, 2).length > 22) { w.P[p.id].club = -1; continue } mail(w, 'youth', stars(w, p).startsWith('hard') ? `${A.name} sends ${nm(p)}` : `${A.name} recommends ${nm(p)}`, `A ${p.age}-year-old ${posName(p.pos)} from ${p.nat === 'NED' ? 'the ' : ''}${COUNTRY[p.nat]?.[0] ?? 'abroad'}. ${hope(w, p)} He has joined your youth team.`, { who: p.id }) }
 }
 export const posName = (p: Pos) => ({ GK: 'goalkeeper', CB: 'centre-back', LB: 'left-back', RB: 'right-back', DM: 'defensive midfielder', CM: 'midfielder', AM: 'playmaker', LM: 'left midfielder', RM: 'right midfielder', LW: 'left winger', RW: 'right winger', ST: 'striker' })[p]
 export function stars(w: World, p: Player) { const e = (((p.id * 7919) % 97) / 97 - 0.5) * (p.age < 18 ? 7 : p.age < 21 ? 4 : 1.5), v = p.pot + e; void w; return v > 87 ? 'world class' : v > 81 ? 'the very top level' : v > 75 ? 'a strong first-division player' : v > 69 ? 'a solid professional' : v > 62 ? 'the lower leagues' : 'hard to see as a professional' }
