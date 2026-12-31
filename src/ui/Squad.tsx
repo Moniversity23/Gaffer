@@ -11,11 +11,12 @@ import { youthPay } from '../world/biz'
 import { at } from '../world/ratings'
 import { eff, fit, squad, strength } from '../world/season'
 import { bill, turnover } from '../world/books'
+import { TOP_AGE } from '../world/youth'
 import { ZONES } from './Lines'
 import { SUBS } from './subs'
 import type { Player } from '../world/types'
 import { Bar, cap, Card, flag, H, HoldTip, Ic, More, Ovr, PFace, PRow, quick, Seg, Sld, Stat, zone } from './bits'
-import { YouthLeague, YouthTeam } from './Youth'
+import { far, YouthLeague, YouthTeam } from './Youth'
 import { Desk, Eleven, Fits, Man, Outlook, Picked, same, type Spot, useSwap } from './Tactics'
 
 export function Board() {
@@ -69,6 +70,11 @@ function Training() {
     {g.length > 0 && <div className="pn t"><h3>Last six months</h3>{g.slice(0, 12).map(({ p, d }) => <PRow key={p.id} p={p} right={<span className={'num ' + (d > 0 ? 'good' : 'bad')} style={{ fontSize: 18 }}>{d > 0 ? '+' : ''}{d}</span>} />)}</div>}
     <div className="pn t"><h3>Individual work</h3>{S.filter(p => p.age < 24 || p.tr).sort((a, b) => b.pot - b.ovr - (a.pot - a.ovr)).slice(0, 16).map(p => <PRow key={p.id} p={p} ctl={<select value={p.tr} style={{ width: 132, flex: 'none' }} onChange={e => { p.tr = e.target.value; commit() }} aria-label={`Training for ${p.l}`}><option value="">With the team</option>{Object.entries(FOCUS).slice(1, 8).map(([k, f]) => <option key={k} value={k}>{f.name}</option>)}</select>} />)}</div></>
 }
+/** every youth you have today, the best first, with his rating */
+export function Boys() {
+  const w = W(), L = w.P.filter(p => p && ((p.club === w.user && p.sq === 2 && !p.loan) || (p.loan?.from === w.user && p.age <= TOP_AGE))).sort((a, b) => b.ovr - a.ovr || b.pot - a.pot)
+  return <><H r={L.length ? `${L.length} boy${L.length > 1 ? 's' : ''}, ${Math.round(L.reduce((n, p) => n + p.ovr, 0) / L.length)} on average` : undefined}>Your youths now</H><div className="pn t">{L.map(p => <PRow key={p.id} p={p} sub={<>{flag(p.nat)} {p.age} · {p.loan ? `at ${w.C[p.club].name}` : far(w, p)}</>} />)}{!L.length && <p className="mu sm" style={{ padding: 14, margin: 0 }}>No boys yet. The next intake comes in March.</p>}</div></>
+}
 /** the men this club made: what they were, what they are, and what that saves and earns */
 function Made() {
   const w = W(), c = w.C[w.user], M = squad(w, c.id).filter(p => p.sq !== 2 && roots(p)).map(p => ({ p, o: roots(p), was: Math.round(p.buy?.ovr ?? p.log[0] ?? p.ovr), like: going(p, c) * 1.05 })).sort((a, b) => b.p.ovr - a.p.ovr), y = youthPay(w, c), save = M.reduce((s, x) => s + Math.max(0, x.like - x.p.wage), 0)
@@ -80,6 +86,7 @@ function Made() {
 function Academy() {
   useGame(); const w = W(), c = w.C[w.user], [t, T] = useState(yt), set = (v: string) => { yt = v; T(v) }
   return <><Seg v={t} set={set} o={[['team', 'The boys'], ['lg', 'League'], ['ac', 'Academies']]} />{t === 'team' ? <YouthTeam /> : t === 'lg' ? <YouthLeague /> : <>
+    <Boys />
     <Made />
     <H>Academies around the world</H><div className="two">{Object.entries(ACADS).map(([k, a]) => { const l = w.acad[k] ?? 0; return <div className="pn" key={k}><div className="row"><span className="ict"><Ic n="acad" s={24} /></span><div className="g"><b className="nm1">{a.name}</b><div className="mu sm">{a.note}</div></div></div><div className="pips" role="img" aria-label={l ? `Level ${l} of 5` : 'Not built'}>{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= l ? 'on' : ''} />)}</div>{l < 5 && <button className="btn s full" disabled={c.cash < acadCost(w, k)} onClick={() => { const e = buildAcad(w, k); toast(e || `${a.name} is now level ${w.acad[k]}`, e ? 'bad' : ''); commit() }}>{l ? 'Upgrade' : 'Open academy'} for {eur(acadCost(w, k))}</button>}</div> })}</div></>}</>
 }

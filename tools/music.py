@@ -1,6 +1,7 @@
-"""The Gaffer's music, written and played by this file alone: no samples, no outside recordings, so nothing to license.
-   python3 tools/music.py OUT_DIR        writes m1 m2 m3 (menus) and roll fan (award night) as wav
-   for f in m1 m2 m3 roll fan; do ffmpeg -y -i OUT/$f.wav -ar 32000 -codec:a libmp3lame -b:a 64k public/assets/audio/$f.mp3; done"""
+"""The award night's sounds, written and played by this file alone: no samples, no outside recordings, so nothing to license.
+   python3 tools/music.py OUT_DIR award        writes roll and fan as wav
+   for f in roll fan; do ffmpeg -y -i OUT/$f.wav -ar 32000 -codec:a libmp3lame -b:a 64k public/assets/audio/$f.mp3; done
+   Without "award" it also plays m1 m2 m3, the menu tunes the game had before its two songs."""
 import sys, wave
 import numpy as np
 SR = 32000

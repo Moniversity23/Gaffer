@@ -73,7 +73,7 @@ export function mend(w: World): number {
   }
 
   // you, your staff and everybody else
-  const m = w.me; if (m) { all(m, { age: 40, rep: 30, xp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, diff: 2, sacked: 0, start: w.yr, streak: 0, best: 0, seed: 1 }); some(m, 'cos', 0); for (const x of m.career) all(x, { yr: w.yr - 1, club: w.user, pos: 8, w: 0, d: 0, l: 0 }); for (const x of m.tro) all(x, { yr: w.yr - 1, club: w.user }) }
+  const m = w.me; if (m) { all(m, { age: 40, rep: 30, xp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, diff: 2, sacked: 0, start: w.yr, streak: 0, best: 0, seed: 1 }); some(m, 'cos', 0); if (m.coy) m.coy = m.coy.filter(x => ok(x?.yr) && ok(x?.club)); for (const x of m.career) all(x, { yr: w.yr - 1, club: w.user, pos: 8, w: 0, d: 0, l: 0 }); for (const x of m.tro) all(x, { yr: w.yr - 1, club: w.user }) }
   for (const s of [...w.staff, ...w.staffPool]) { all(s, { skill: 45, wage: 500, until: w.yr + 1 }); set(s, 'pot', s.skill); if (s.job && broken(s.job, 1).length) { s.job = null; n++ } }
   rec(w, 'know'); rec(w, 'rel'); rec(w, 'tseen'); rec(w, 'acad', 0); rec(w, 'ntr', 60); rec(w, 'coef', 10); list(w, 'short'); list(w, 'lastXI')
   for (const k in w.rec) if (!ok(w.rec[k]?.v)) { delete w.rec[k]; n++ }

@@ -7,7 +7,7 @@ import { ord } from '../world/life'
 import { dateStr, seasonName } from '../world/season'
 import type { Player, Review, World } from '../world/types'
 import { Crest, Fact, Foot, HeroShot, Face, Ic, Mini, PFace, Stat, pose } from './bits'
-import { Cup } from './Player'
+import { Cup } from './Cab'
 
 const vars = (a: string, b: string) => ({ '--h1': a, '--h2': b }) as CSSProperties
 const PAPER = ['Daily Whistle', 'Touchline', 'Sunday Terrace', 'Final Third TV']
@@ -38,7 +38,6 @@ export function PressRoom({ id }: { id: number }) {
     {a && <Foot><button className="btn go wide" onClick={next}>{last ? 'Finish' : 'Next question'}<Ic n="arr" s={20} /></button></Foot>}</div>
 }
 
-export const Crown = ({ s = 60 }: { s?: number }) => <svg width={s} height={s * 0.78} viewBox="0 0 100 78" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff1b0" /><stop offset=".45" stopColor="#ffc62e" /><stop offset="1" stopColor="#c47f0a" /></linearGradient></defs><path d="M8 22 29 40 50 10 71 40 92 22 84 60H16z" fill="url(#cg)" stroke="#8f5c05" strokeWidth="1.500" strokeLinejoin="round" /><rect x="15" y="62" width="70" height="11" rx="3" fill="url(#cg)" stroke="#8f5c05" strokeWidth="1.500" /><g fill="#fff6d2" stroke="#8f5c05"><circle cx="8" cy="19" r="5" /><circle cx="50" cy="7" r="5.500" /><circle cx="92" cy="19" r="5" /></g><g><circle cx="50" cy="67.500" r="3.200" fill="#e2434f" /><circle cx="32" cy="67.500" r="2.600" fill="#2b86ff" /><circle cx="68" cy="67.500" r="2.600" fill="#2b86ff" /></g></svg>
 const gap = (r: Review) => r.aim - r.pos
 /** the season on one page, the moment it is over */
 export function SeasonReview({ fresh }: { fresh?: boolean }) {

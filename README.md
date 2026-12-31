@@ -9,7 +9,7 @@ Every match is a real simulation: 22 players and a ball with spin, drag and boun
 - **Online:** https://moniversity23.github.io/Gaffer/ (see *Publishing* if this shows a 404)
 - **On your computer:** `npm install`, then `npm run dev`
 
-On Android, open the link in Chrome and choose *Install app*. On iPhone, use Safari's *Add to Home Screen*. The first visit downloads about 15 MB, then the game no longer needs the network.
+On Android, open the link in Chrome and choose *Install app*. On iPhone, use Safari's *Add to Home Screen*. The first visit downloads about 18 MB, then the game no longer needs the network.
 
 ## What is in it
 
@@ -57,7 +57,7 @@ npx tsx tools/calibrate.ts 20 74 74        # 20 matches, average numbers
 npx tsx tools/career.ts 5 20               # 5 seasons in charge of club 20
 npx tsx tools/money.ts own 5 busy          # where the money comes from and goes over 5 seasons
 npx tsx tools/director.ts extended 3       # 3 matches through the highlights director
-python3 tools/music.py OUT_DIR              # play the music again into wav files (needs numpy)
+python3 tools/music.py OUT_DIR award        # play the award-night sounds again into wav files (needs numpy)
 ```
 
 ## Publishing
@@ -70,5 +70,5 @@ Every push to `main` tests the game, builds it and puts the result on the `gh-pa
 - Face detail: three heads of invented people made with [Tripo AI](https://www.tripo3d.ai/), refitted to the game's own model
 - Movement: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - Commentary voices: Kokoro-82M, Apache 2.0
-- Music: written for this game in `tools/music.py`, which plays every note itself. No samples and no outside recordings, so there is nothing to license
+- Songs in the menus (`s1`, `s2`) and the front page picture: brought in by the owner of this repository. Award-night sounds (`roll`, `fan`): written for this game in `tools/music.py`, which plays every note itself
 - Typefaces: Barlow and Kaushan Script, SIL Open Font License

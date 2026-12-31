@@ -1,21 +1,30 @@
 import { clamp } from '../core/math'
-const base = () => import.meta.env.BASE_URL + 'assets/audio/', KEY = 'gaffer-music'
-export const TRACKS: [string, string][] = [['m1', 'Floodlights'], ['m2', 'Sunday League'], ['m3', 'Cup Night']]
+const base = () => import.meta.env.BASE_URL + 'assets/audio/', KEY = 'gaffer-songs', OLD = 'gaffer-music'
+/** the first one opens the game */
+export const TRACKS: [string, string][] = [['s1', 'Welcome, Gaffer'], ['s2', 'Weaving a Legacy']]
+/** a blink of silence: a phone lets a player go on by itself only after a tap has started it once */
+const HUSH = 'data:audio/wav;base64,UklGRkQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
 
 /** Music for the menus and the award night, on its own sound line so the match never carries it.
- *  One track is held at a time (about 20 MB once unpacked) and it is let go when a match starts. */
+ *  A song is played as it comes, never unpacked whole (three minutes would take 45 MB of a phone's memory), and it is let go
+ *  when a match starts. Afterwards it goes on from where it was. */
 export class Music {
   vol = 0.6; on = true; title = ''; first = true; onChange = () => {}; onFirst = () => {}
-  private c: AudioContext | null = null; private out!: GainNode; private bed!: GainNode; private src: AudioBufferSourceNode | null = null; private held = false; private hid = false; private woke = 0; private i = -1; private run = 0; private t: ReturnType<typeof setTimeout> | undefined; private nap: ReturnType<typeof setTimeout> | undefined; private small: Record<string, Promise<AudioBuffer | null>> = {}
-  constructor() { try { const s = localStorage.getItem(KEY); if (s) { const v = JSON.parse(s); this.first = false; this.on = v.on !== false; this.vol = clamp(+v.vol || 0, 0, 1) } } catch { /* the usual setting */ } }
+  private c: AudioContext | null = null; private out!: GainNode; private bed!: GainNode; private src: AudioBufferSourceNode | null = null; private el: HTMLAudioElement | null = null; private url = ''; private song = false; private at = 0; private held = false; private hid = false; private woke = 0; private i = -1; private run = 0; private t: ReturnType<typeof setTimeout> | undefined; private nap: ReturnType<typeof setTimeout> | undefined; private small: Record<string, Promise<AudioBuffer | null>> = {}
+  /** whoever had turned the old tunes off hears the songs once and can turn them off again; the volume they liked stays */
+  constructor() { try { const s = localStorage.getItem(KEY), o = s ?? localStorage.getItem(OLD); if (o) { const v = JSON.parse(o), n = clamp(+v.vol || 0, 0, 1); if (s) { this.first = false; this.on = v.on !== false; this.vol = n } else if (n) this.vol = n } } catch { /* the usual setting */ } }
   private keep() { this.first = false; try { localStorage.setItem(KEY, JSON.stringify({ on: this.on, vol: this.vol })) } catch { /* only lasts until the game is closed */ } this.onChange() }
   private get want() { return this.on && this.vol > 0 && !this.held && !this.hid }
   /** call from a tap: phones refuse to start audio otherwise */
   wake() {
     if (!this.on || this.held) return
-    if (!this.c) { const C = typeof window === 'undefined' ? undefined : window.AudioContext ?? (window as any).webkitAudioContext; if (!C) return; const c = (this.c = new C({ latencyHint: 'playback' }) as AudioContext); this.out = c.createGain(); this.out.connect(c.destination); this.bed = c.createGain(); this.bed.connect(this.out); this.woke = Date.now() }
+    if (!this.c) { const C = typeof window === 'undefined' ? undefined : window.AudioContext ?? (window as any).webkitAudioContext; if (!C) return; const c = (this.c = new C({ latencyHint: 'playback' }) as AudioContext); this.out = c.createGain(); this.out.connect(c.destination); this.bed = c.createGain(); this.bed.connect(this.out); this.woke = Date.now(); this.player(c) }
     this.sync()
   }
+  /** one player for every song, started inside the tap */
+  private player(c: AudioContext) { try { const el = new Audio(HUSH); c.createMediaElementSource(el).connect(this.bed); el.onended = () => this.over(); el.onerror = () => { if (this.song) this.over(20) }; this.el = el; el.play().catch(() => {}) } catch { this.el = null } }
+  private over(after = 2) { if (!this.song) return; this.song = false; this.at = 0; this.free(); this.title = ''; this.onChange(); if (this.want) this.next(after) }
+  private free() { if (this.url) URL.revokeObjectURL(this.url); this.url = '' }
   get awake() { return this.c?.state === 'running' }
   set(vol: number) { this.vol = clamp(vol, 0, 1); this.on = this.vol > 0; this.keep(); this.wake(); this.sync() }
   /** the first tap in the game may be this very button: then it means "play", not "stop" */
@@ -25,22 +34,33 @@ export class Music {
   hide(v: boolean) { if (v === this.hid) return; this.hid = v; this.sync() }
   private sync() {
     const c = this.c; if (!c) return; clearTimeout(this.nap)
-    if (this.want) { if (c.state !== 'running') c.resume().catch(() => {}); this.out.gain.setTargetAtTime(this.vol * this.vol * 0.9, c.currentTime, 0.12); if (!this.src && !this.t && !this.busy) this.next(0.2); return }
+    if (this.want) { if (c.state !== 'running') c.resume().catch(() => {}); this.out.gain.setTargetAtTime(this.vol * this.vol * 0.9, c.currentTime, 0.12); if (this.song) { if (this.el!.paused) this.el!.play().catch(() => {}) } else if (!this.src && !this.t && !this.busy) this.next(0.2); return }
     this.out.gain.setTargetAtTime(0, c.currentTime, this.hid ? 0.05 : 0.35)
-    this.nap = setTimeout(() => { if (this.want) return; if (!this.hid) this.drop(); c.suspend().catch(() => {}) }, this.hid ? 250 : 1600)
+    this.nap = setTimeout(() => { if (this.want) return; if (this.hid) this.el?.pause(); else this.drop(); c.suspend().catch(() => {}) }, this.hid ? 250 : 1600)
   }
   private busy = false; private st = 0
-  private drop() { this.run++; clearTimeout(this.t); this.t = undefined; this.busy = false; const s = this.src; this.src = null; if (s) { s.onended = null; try { s.stop() } catch { /* already over */ } s.disconnect() } if (this.title) { this.title = ''; this.onChange() } }
+  private drop() { this.run++; clearTimeout(this.t); this.t = undefined; this.busy = false; if (this.song) { this.song = false; this.at = this.el!.currentTime; if (this.at <= 4) { this.at = 0; this.i-- } this.el!.pause(); this.el!.src = HUSH; this.free() } const s = this.src; this.src = null; if (s) { s.onended = null; try { s.stop() } catch { /* already over */ } s.disconnect() } if (this.title) { this.title = ''; this.onChange() } }
   private next(after: number) { clearTimeout(this.t); this.t = setTimeout(() => { this.t = undefined; void this.play() }, after * 1000) }
   private async play() {
-    const c = this.c; if (!c || !this.want) return; const me = ++this.run; this.busy = true; this.i = (this.i + 1) % TRACKS.length; const [k, name] = TRACKS[this.i], b = await this.get(k, 2)
-    if (me !== this.run) return; this.busy = false; if (!b) { if (this.want) this.next(20); return } if (!this.want) return
-    const s = c.createBufferSource(); s.buffer = b; s.connect(this.bed); this.bed.gain.cancelScheduledValues(c.currentTime); this.bed.gain.value = 1; s.onended = () => { if (this.src !== s) return; this.src = null; this.title = ''; this.onChange(); this.next(5) }; s.start(); this.src = s; this.title = name; if (this.first) { this.keep(); this.onFirst() } else this.onChange()
+    const c = this.c; if (!c || !this.want) return; const me = ++this.run, back = this.at > 4, i = back ? this.i : (this.i + 1) % TRACKS.length, [k, name] = TRACKS[i], el = this.el, bed = this.bed.gain; this.busy = true
+    let ok = false, b: AudioBuffer | null = null
+    if (el) try {
+      const r = await fetch(base() + k + '.mp3'); if (!r.ok) throw new Error(k); const f = await r.blob(); if (me !== this.run) return
+      this.free(); this.url = URL.createObjectURL(new Blob([f], { type: 'audio/mpeg' })); el.src = this.url; if (back) el.currentTime = this.at - 2; bed.cancelScheduledValues(c.currentTime); bed.setValueAtTime(0, c.currentTime); await el.play(); ok = true
+    } catch { if (me === this.run) this.free() }
+    if (me !== this.run) return
+    // a phone that will not play it that way unpacks it whole, at a rate that saves its memory
+    if (!ok) { b = await this.get(k, 22050); if (me !== this.run) return }
+    this.busy = false; this.i = i; if (!ok && !b) { this.at = 0; if (this.want) this.next(20); return }
+    if (ok) { this.song = true; if (!this.want) { this.sync(); return } } else { if (!this.want) return; const s = c.createBufferSource(); s.buffer = b; s.connect(this.bed); s.onended = () => { if (this.src !== s) return; this.src = null; this.at = 0; this.title = ''; this.onChange(); this.next(2) }; s.start(); this.src = s }
+    const t0 = c.currentTime; bed.cancelScheduledValues(t0); bed.setValueAtTime(0, t0); bed.linearRampToValueAtTime(1, t0 + (back ? 1.5 : 0.05)); this.title = name
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: name, artist: 'The Gaffer', artwork: [{ src: new URL(import.meta.env.BASE_URL + 'icon-192.png', location.href).href, sizes: '192x192', type: 'image/png' }] }) } catch { /* no lock screen to write on */ }
+    if (this.first) { this.keep(); this.onFirst() } else this.onChange()
   }
-  /** unpacked at the rate it was made at, which takes a third less memory than the phone's own rate */
-  private async get(k: string, ch: number): Promise<AudioBuffer | null> { try { const d = await (await fetch(base() + k + '.mp3')).arrayBuffer(), O = window.OfflineAudioContext; let c: BaseAudioContext = this.c!; try { if (O) c = new O(ch, 1, 32000) } catch { /* this phone wants its own rate */ } return await c.decodeAudioData(d) } catch { return null } }
+  /** the short pieces are unpacked at the rate they were made at, which takes a third less memory than the phone's own rate */
+  private async get(k: string, rate = 32000): Promise<AudioBuffer | null> { try { const d = await (await fetch(base() + k + '.mp3')).arrayBuffer(), O = window.OfflineAudioContext; let c: BaseAudioContext = this.c!; try { if (O) c = new O(2, 1, rate) } catch { /* this phone wants its own rate */ } return await c.decodeAudioData(d) } catch { return null } }
   /** have the award-night sounds waiting, so they start on time */
-  ready(...k: string[]) { if (this.c && this.on) for (const x of k) this.small[x] ??= this.get(x, 2) }
+  ready(...k: string[]) { if (this.c && this.on) for (const x of k) this.small[x] ??= this.get(x) }
   /** applause, made on the spot: hundreds of small bursts of noise, thick at first and thinning out */
   clap(sec: number, v = 0.7) {
     const c = this.c; if (!c || !this.want || c.state !== 'running') return; const r = 22050, n = Math.round(r * (sec + 1.2)), b = c.createBuffer(2, n, r)

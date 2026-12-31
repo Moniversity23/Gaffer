@@ -10,7 +10,7 @@ import { dateStr, seasonName } from '../world/season'
 import { speech } from '../world/speech'
 import type { Club, Player } from '../world/types'
 import { Crest, Foot, HeroShot, Ic, kitOf, PFace, pose, sit } from './bits'
-import { Crown } from './Press'
+import { Crown } from './Cab'
 
 const vars = (a: string, b: string) => ({ '--h1': a, '--h2': b }) as CSSProperties
 const Gold = Array.from({ length: 26 }, (_, i) => ({ left: `${(i * 37 + 11) % 100}%`, animationDelay: `${((i * 53) % 24) / 10}s`, animationDuration: `${2.6 + ((i * 29) % 17) / 10}s`, background: ['#ffd75e', '#fff3c4', '#ffb811', '#f2f5fb'][i % 4] }) as CSSProperties)

@@ -83,7 +83,7 @@ export interface Foe {
   out?: number // out of work since this day, counted in days
   used?: string[] // the lines he has already tried before a match
 }
-export interface Manager { name: string; nat: string; grp: string; seed: number; age: number; rep: number; xp: number; style: string; career: { yr: number; club: number; pos: number; w: number; d: number; l: number; tr: string[] }[]; tro: { yr: number; c: string; club: number }[]; w: number; d: number; l: number; gf: number; ga: number; ach: string[]; diff: number; sacked: number; start: number; streak: number; best: number; cos?: number }
+export interface Manager { name: string; nat: string; grp: string; seed: number; age: number; rep: number; xp: number; style: string; career: { yr: number; club: number; pos: number; w: number; d: number; l: number; tr: string[] }[]; tro: { yr: number; c: string; club: number }[]; w: number; d: number; l: number; gf: number; ga: number; ach: string[]; diff: number; sacked: number; start: number; streak: number; best: number; cos?: number; coy?: { yr: number; club: number }[] }
 /** your rescue book. n: the day of the last try, last: the last day one was played to the end, run: days in a row, top: the longest row, all: every star */
 export interface Rescue { n: number; tries: number; best: number; last: number; run: number; top: number; all: number; days: number; log: { n: number; s: number }[] }
 /** what a lad has done in the youth team this season. last: his minutes in the last four games */
