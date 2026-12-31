@@ -3,7 +3,7 @@ import { FORMATIONS } from '../engine/tactics'
 import { commit, go, S, toast, useGame, W } from '../state/store'
 import { daysLeft, extraWhy, inExtra, promise, startExtra, stopExtra, WEEKS } from '../world/extra'
 import { trade } from '../world/help'
-import { known, stars } from '../world/life'
+import { hope, known } from '../world/life'
 import { endLoan, eur, nm, worth } from '../world/market'
 import { MAN, mate, order, orderOn, word } from '../world/orders'
 import { buyers, list, loanClubs, payOff, place, release, seat, sellTo, sendOn, spot, type Taker } from '../world/quick'
@@ -53,7 +53,7 @@ function Menu({ id }: { id: number }) {
       {known(w, p) < 92 && <Tile ic="scout" n="Send a scout" t={on ? 'One is watching him' : 'Know him better'} on={on} f={() => { const f = sc.find(x => !x.job) ?? sc[0]; if (on || !f) { toast(on ? 'He is being watched already' : 'You have no scouts', 'bad'); return } f.job = { grp: '', pos: '', min: 0, max: 99, pid: p.id, wk: 0 }; done(`${f.name} is on his way`) }} />}{page}{p.club >= 0 && <Tile ic="stad" n="His club" t={w.C[p.club].name} f={() => { sheet(null); go('club', p.club) }} />}</div></> }
   const c = w.C[w.user], at = spot(w, p), job = !!w.help?.team && !!mate(w), o = MAN.map(m => orderOn(w, m.k, p.id)).find(Boolean), x = inExtra(w, p), boy = p.sq === 2, guest = !!p.loan
   const start = () => { const F = FORMATIONS[c.tac.formation]; let b = 0, bv = -1e9; F.forEach((s, i) => { const q = w.P[c.xi[i]], g = eff(p, s.pos) - (q && fit(q) ? eff(q, s.pos) : 0) + eff(p, s.pos) * 0.6; if (g > bv) { bv = g; b = i } }); const off = w.P[c.xi[b]]; trade(w, b, p.id); done(off ? `${p.l} starts, in for ${off.l}` : `${p.l} starts`) }
-  return <><Head p={p} />{boy && <p className="mu sm qs">{cap(stars(w, p))}, your coaches think.</p>}
+  return <><Head p={p} />{boy && <p className="mu sm qs">{hope(w, p)}</p>}
     {!boy && (job ? <p className="mu sm qs">Your assistant picks the team. Ask him under “Instructions” if you want to see this man more.</p> : <><label className="f">Next match</label><div className="seg">{(['Starts', 'On the bench', 'Left out'] as const).map((n, i) => <button key={n} className={at === i ? 'on' : ''} disabled={i < 2 && !fit(p)} onClick={() => { if (at === i) return; if (i === 0) start(); else done(seat(w, p, i as 1 | 2)) }}>{n}</button>)}</div></>)}
     <div className="qg">
       {boy && !guest && <Tile ic="up" n="Move him up" t="To the first team" f={() => done(place(w, p, 0))} />}

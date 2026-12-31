@@ -9,7 +9,9 @@ import { outlook, WEEKS } from './books'
 import { act, autoXI, inDays, nextFx } from './game'
 import { answer } from './life'
 import { WORK } from './extra'
-import { carryOut } from './orders'
+import { inExtra } from './extra'
+import { momentView, MOMENTS } from './moments'
+import { carryOut, order, orderOn } from './orders'
 import { loadOf } from './heal'
 import { mail } from './mail'
 import { agentFee, askPrice, eur, going, interest, nm, offerTerms, plays, roots, wantWage, worth } from './market'
@@ -95,7 +97,7 @@ let memo: { k: string; v: Tip[] } = { k: '', v: [] }
 export function counsel(w: World): Tip[] {
   const c = w.C[w.user], h = mate(w); if (!c) return []
   if (!h) return [{ k: 'hire', ic: 'aide', n: 5, t: 'You have no assistant', b: 'A good one warns you about tired legs, contracts and money, and can take whole jobs off your hands.', to: { tab: 'club', sub: 'staff' } }]
-  const key = [w.seed, w.yr, w.day, w.user, w.mid, c.xi.join(), c.bench.join(), JSON.stringify(c.tac), Math.round(c.cash / 1e3), h.id, w.short.length, w.training.load, w.training.focus, JSON.stringify(w.help ?? 0), Object.keys(c.biz?.offers ?? {}).length, w.P.length, squad(w, c.id).map(p => p.sq + '' + p.until + p.list).join('')].join('|'); if (memo.k === key) return memo.v
+  const key = [w.seed, w.yr, w.day, w.user, w.mid, c.xi.join(), c.bench.join(), JSON.stringify(c.tac), Math.round(c.cash / 1e3), h.id, w.short.length, w.training.load, w.training.focus, JSON.stringify([w.help ?? 0, w.ord ?? 0, w.xt?.length ?? 0]), Object.keys(c.biz?.offers ?? {}).length, w.P.length, squad(w, c.id).map(p => p.sq + '' + p.until + p.list).join('')].join('|'); if (memo.k === key) return memo.v
   const T: Tip[] = [], S = squad(w, c.id), A = S.filter(p => p.sq !== 2 && !p.loan), f = nextFx(w), opp = f ? w.C[f.h === c.id ? f.a : f.h] : null, near = f ? f.day - w.day : 99, F = FORMATIONS[c.tac.formation], L = outlook(w, c), sk = h.skill, open = canTrade(w), wd = tradeDays(w), soon = open || -wd < 30, lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id)), games = lg?.table.find(r => r.t === c.id)?.p ?? 0
   // the team
   const X = swaps(w, sk), far = Math.max(0, Math.min(near, 9) - 3) * 5; if (f && !w.help?.team) { if (X.length >= 3) T.push({ k: 'xi', ic: 'squad', n: 88 - far, t: `${X.length} changes would make the team stronger`, b: X.slice(0, 3).map(s => `${s.on.l} ${PLACE[F[s.i].pos]}`).join(', ') + '.', act: { n: 'Make them all', k: 'best' } }); else for (const s of X.slice(0, 2)) T.push({ k: 'swap' + s.i, ic: 'swap', n: (s.why === 'out' ? 95 : 70 + s.now - s.was) - far, t: s.why === 'out' ? `You need a man ${PLACE[F[s.i].pos]}` : s.why === 'tired' ? `Rest ${s.off!.l}` : `Play ${s.on.l} ${PLACE[F[s.i].pos]}`, b: swapText(s, F[s.i].pos), who: s.on.id, act: { n: `Bring in ${s.on.l}`, k: 'swap', a: s.i, b: s.on.id } }) }
@@ -110,7 +112,7 @@ export function counsel(w: World): Tip[] {
   const ex = A.filter(p => p.until - w.yr <= 1 && p.age < 34 && (p.ovr >= c.str - 3 || (p.age <= 22 && p.pot >= c.str + 1))).sort((a, b) => worth(w, b) - worth(w, a)); if (ex.length && !w.help?.renew) { const p = ex[0], ask = wantWage(p, c), o = roots(p); T.push({ k: 'ex', ic: 'cal', n: clamp(40 + w.day / 6, 40, 86), t: ex.length > 1 ? `${p.l} and ${ex.length - 1} more can soon leave for nothing` : `${p.l} can soon leave for nothing`, b: `He would sign again for about ${eur(ask)} a week${o ? `, less than a stranger, because ${o === 'ours' ? 'he grew up here' : 'you made him'}` : ''}. Losing him would cost you ${eur(worth(w, p))}.`, who: p.id, to: { page: 'player', id: p.id } }) }
   // young players
   const kid = S.filter(p => p.sq === 2 && p.age >= 16 && p.ovr >= c.str - 7).sort((a, b) => b.ovr - a.ovr)[0]; if (kid && !w.help?.train) T.push({ k: 'kid', ic: 'acad', n: 52, t: `${kid.l} is ready for the first team`, b: `He is ${kid.age}, and close enough to the others to learn from real games. The league also pays you for playing your own boys.`, who: kid.id, act: { n: 'Move him up', k: 'up', a: kid.id } })
-  const gem = A.filter(p => p.age <= 21 && p.pot >= c.str + 4 && games > 8 && p.st.ap < games * 0.3 && !p.inj).sort((a, b) => b.pot - a.pot)[0]; if (gem) T.push({ k: 'gem', ic: 'star', n: 42, t: `${gem.l} needs games`, b: `He could become one of your best, but he has played ${gem.st.ap} of ${games}. Use him more, or lend him to a club that will.`, who: gem.id, to: { page: 'player', id: gem.id } })
+  const gem = A.filter(p => p.age <= 21 && p.pot >= c.str + 4 && games > 8 && p.st.ap < games * 0.3 && !p.inj && !p.list && !orderOn(w, 'min', p.id) && !orderOn(w, 'key', p.id) && !orderOn(w, 'out', p.id) && !inExtra(w, p)).sort((a, b) => b.pot - a.pot)[0]; if (gem) T.push({ k: 'gem', ic: 'star', n: 42, t: `${gem.l} needs games`, b: `He could become one of your best, but he has played ${gem.st.ap} of ${games}. I can see to it that he gets about half the minutes. A loan or intense training would help too.`, who: gem.id, act: { n: 'Give him minutes', k: 'minutes', a: gem.id }, to: { page: 'player', id: gem.id } })
   // the market
   if (soon) {
     const weak = weakSpot(w); if (weak) { const L2 = targets(w, weak.pos, Math.max(weak.best + 1, c.str - 3), 1), t = L2[0]; T.push({ k: 'weak', ic: 'scout', n: open ? (wd < 14 ? 68 : 54) : 30, t: `The team is short of a ${MAN[weak.pos]}`, b: t ? `${nm(t.p)}${t.p.club >= 0 ? ` of ${w.C[t.p.club].name}` : ', without a club,'} rates about ${t.p.ovr} and would cost around ${eur(t.ask)}, with ${eur(t.wage)} a week.${open || t.p.club < 0 ? '' : ` The window opens ${wd === -1 ? 'tomorrow' : `in ${-wd} days`}.`}` : `Your best rates ${weak.best}, and nobody better fits what you can pay. Look for a loan, or sell to buy.`, who: t?.p.id, to: t ? { page: 'player', id: t.p.id } : { tab: 'market', sub: 'find' } }) }
@@ -126,6 +128,7 @@ export function follow(w: World, t: Tip): string {
   const c = w.C[w.user], a = t.act; if (!a) return ''; const p = w.P[a.b ?? a.a ?? 0]
   if (a.k === 'best') { autoXI(w); return 'The strongest fit eleven is picked' } if (a.k === 'swap') { trade(w, a.a!, a.b!); return `${p.l} comes in` }
   if (a.k === 'plan') { const f = nextFx(w); if (f) planFor(w, tip(w.C[f.h === c.id ? f.a : f.h]).x(c.tac)); return 'The plan is set for this match only' } if (a.k === 'load') { const l = loadOf(w); w.training.load = Math.max(0, l - 1); return l ? 'Lighter training from today' : 'Training is as light as it gets' }
+  if (a.k === 'minutes') return order(w, 'min', p.id, 'any')
   if (a.k === 'up') { p.sq = 0; p.mor = clamp(p.mor + 20, 0, 100); return `${p.l} moves up to the first team` } if (a.k === 'list') { p.list = 1; return `${p.l} is for sale` } return ''
 }
 
@@ -140,8 +143,9 @@ export function view(w: World, m: Msg): { t: string; e: string } | null {
     return k >= 1.12 ? { t: `That is ${Math.round((k - 1) * 100)}% more than he is worth. I would take it.`, e: 'yes' } : k >= 0.92 ? { t: p.list === 1 ? 'A fair price for a man you want to sell. I would take it.' : 'A fair price. I would ask for a little more first.', e: p.list === 1 || !more ? 'yes' : 'more' } : { t: 'It is below what he is worth. I would ask for more.', e: more ? 'more' : 'no' } }
   if (a.k === 'loanbid' && p) return p.age <= 23 ? { t: 'He would play every week there and come back better. I would say yes.', e: 'yes' } : cover ? { t: 'You have cover, and they pay his wages. I would say yes.', e: 'yes' } : { t: 'You are thin in his position. I would keep him.', e: 'no' }
   if (a.k === 'raise' && p) { const f = going(p, c), k = (d.ask ?? p.wage * 1.35) / f, o = roots(p); return p.ovr >= c.str - 2 || p.pot >= c.str + 3 ? { t: k < 0.8 ? `Another man as good would cost ${eur(f)} a week${o ? ', and he is one of our own' : ''}. I would agree.` : 'It is what such players earn. I would agree.', e: 'raise' } : { t: 'He is not one of the first names on the sheet. It can wait.', e: 'later' } }
+  if (MOMENTS.includes(a.k)) return momentView(w, m)
   if (a.k === 'minutes' && p) return p.ovr >= c.str ? { t: 'He is good enough to start. Promise him games, and keep the promise.', e: 'promise' } : { t: 'Others are ahead of him. He should earn it.', e: 'earn' }
-  if (a.k === 'kid') return { t: 'Real training makes boys better. I would move him up.', e: 'up' }; if (a.k === 'leave' && p) return p.ovr >= c.str + 4 ? { t: 'Talk to him first. He is hard to replace.', e: 'stay' } : { t: 'A man who wants to go rarely plays well. I would list him.', e: 'list' }
+  if (a.k === 'kid' && p) return p.ovr >= c.str - 5 ? { t: 'He is as good as some who are with us already. I would move him up.', e: 'up' } : { t: 'He plays every youth game now, and that makes him better. With us he would sit and watch. I would wait.', e: 'wait' }; if (a.k === 'leave' && p) return p.ovr >= c.str + 4 ? { t: 'Talk to him first. He is hard to replace.', e: 'stay' } : { t: 'A man who wants to go rarely plays well. I would list him.', e: 'list' }
   if (a.k === 'row') return S().some(x => x.pers === 5) ? { t: 'We have a leader in the room. Sit them down together.', e: 'talk' } : { t: 'A small fine for both keeps the peace.', e: 'fine' }
   if (a.k === 'slump') { const av = S().reduce((s, x) => s + x.cond, 0) / Math.max(1, S().length); return av < 76 ? { t: 'They are tired more than anything. Give them two days off.', e: 'rest' } : { t: 'Their legs are fine. Talk to them.', e: 'meet' } }
   if (a.k === 'charity') return c.fans < 60 ? { t: 'The fans need a reason to smile. Everyone goes.', e: 'go' } : { t: 'Send the injured players and keep the training day.', e: 'some' }; if (a.k === 'foe') return (w.foe?.heat ?? 0) > 55 ? { t: 'He wants you to shout back, and he uses it when you do. Be polite.', e: 'kind' } : c.fans < 55 ? { t: 'The fans want to see some fire. Give it back to him.', e: 'hit' } : { t: 'Do not give him a word to work with.', e: 'none' }; if (a.k === 'press') return { t: 'Praise your players and leave him to it.', e: 'praise' }
@@ -159,7 +163,7 @@ export function helpTeam(w: World) {
 export function helpDay(w: World) {
   const h = mate(w), J = w.help, c = w.C[w.user]; if (!h || !J || !c) return; const from = h.name
   for (const m of w.msg) { if (!m.act || m.act.done) continue; const p = m.act.d?.pid ? w.P[m.act.d.pid] : null
-    if (J.mail && ['row', 'charity', 'slump', 'press', 'kid'].includes(m.act.k)) { const v = view(w, m); if (v) { const out = answer(w, m.id, v.e); if (out) { m.act.done = `${from} answered for you. ${out}`; m.read = 0 } } }
+    if (J.mail && ['row', 'charity', 'slump', 'press', 'kid', ...MOMENTS].includes(m.act.k)) { const v = view(w, m); if (v) { const out = answer(w, m.id, v.e); if (out) { m.act.done = `${from} answered for you. ${out}`; m.read = 0 } } }
     else if (J.deals && p?.list === 1 && m.act.k === 'bid' && m.act.d.fee >= worth(w, p) * 0.92) { const out = act(w, m.id, 'yes'); m.act.done = `${from} took the offer. ${out}`; m.read = 0 }
     else if (J.deals && p?.list === 2 && m.act.k === 'loanbid') { const out = act(w, m.id, 'yes'); m.act.done = `${from} said yes. ${out}`; m.read = 0 } }
   if (w.day % 7) return
