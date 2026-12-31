@@ -122,7 +122,7 @@ export function star(w: World, y: Youth): Player | null { const L = squad(w, w.u
 /** who could help the first team now, and why */
 export function ready(w: World): { p: Player; why: string }[] {
   const y = youth(w), c = w.C[w.user]; if (!y) return []
-  return squad(w, c.id, 2).filter(p => p.age >= 16 && !p.loan).map(p => { const s = y.st[p.id], f = lately(s); return { p, v: p.ovr - c.str + (s && s.form.length > 2 ? (f - 6.6) * 5 : 0), why: p.ovr >= c.str - 4 ? 'As good as your squad players already' : s && s.form.length > 2 && f >= 7.1 ? `${f.toFixed(1)} on average in his last ${s.form.length} youth games` : 'Close enough to the others to learn from real games' } }).filter(x => x.v > -7).sort((a, b) => b.v - a.v).map(({ p, why }) => ({ p, why }))
+  return squad(w, c.id, 2).filter(p => p.age >= 16 && !p.loan).map(p => { const s = y.st[p.id], f = lately(s); return { p, v: p.ovr - c.str + (s && s.form.length > 2 ? (f - 6.6) * 5 : 0), why: p.ovr >= c.str - 4 ? 'As good as your squad players already' : s && s.form.length > 2 && f >= 7.1 ? `${f.toFixed(1)} on average in his last ${s.form.length} youth games` : 'Good enough to learn from real games' } }).filter(x => x.v > -7).sort((a, b) => b.v - a.v).map(({ p, why }) => ({ p, why }))
 }
 function tell(w: World, y: Youth, g: YGame) {
   const sc = (g.pl ?? []).filter(x => x[3] && w.P[x[0]]).map(x => `${w.P[x[0]].l}${x[3] > 1 ? ` ${x[3]}` : ''}`)

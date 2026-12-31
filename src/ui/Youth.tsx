@@ -8,7 +8,7 @@ import { avg, LEAGUE, lately, nextYouth, ready, star, WAYS, youth, youthCoach, y
 import { cap, Crest, flag, H, HoldTip, Ic, Mark, More, PRow, Seg } from './bits'
 import { Table } from './Comps'
 
-const far = (w: ReturnType<typeof W>, p: Player) => cap(stars(w, p).replace(/^(the very|the|a strong|a) /, '').replace('hard to see as a professional', 'below professional').replace(' player', ''))
+const far = (w: ReturnType<typeof W>, p: Player) => cap(stars(w, p).replace(/^(the very|the|a strong|a) /, '').replace('hard to see as a professional', 'below professional').replace(' player', '').replace('useful man for this club', 'useful here'))
 /** the last few youth games of one boy, newest on the right */
 const Form = ({ s }: { s?: YStat }) => <span className="yfm" aria-label={s?.form.length ? `Last games: ${s.form.map(x => x.toFixed(1)).join(', ')}` : 'No games yet'}>{(s?.form ?? []).slice(-4).map((x, i) => <i key={i} className={x >= 7.4 ? 'a' : x >= 6.7 ? 'b' : x >= 6 ? 'c' : 'd'} style={{ height: 5 + Math.max(0, Math.min(5, x - 4.6)) * 3.6 }} />)}</span>
 /** one result, with who scored */
