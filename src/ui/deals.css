@@ -1,19 +1,19 @@
 .dl{padding:11px 12px 12px;border-top:1px solid rgba(150,185,245,.13)}
 .dl:first-child{border-top:0}
-.who{display:flex;align-items:center;gap:11px;width:100%;min-width:0;text-align:left;min-height:46px}
-.who .g{min-width:0;display:block}
-.who .g b,.who .g small{display:block}
-.who .g b{font-size:16px}
-.who .g small{color:var(--mu);font-size:13.5px;margin-top:2px}
+.dwh{display:flex;align-items:center;gap:11px;width:100%;min-width:0;text-align:left;min-height:46px}
+.dwh .g{min-width:0;display:block}
+.dwh .g b,.dwh .g small{display:block}
+.dwh .g b{font-size:16px}
+.dwh .g small{color:var(--mu);font-size:13.5px;margin-top:2px}
 .dl>p{margin:7px 0 9px;font-size:14.5px;line-height:1.42;color:#d3ddef}
 .dl>p em{font-style:normal;color:var(--mu)}
 .dl.no>p{color:var(--warn)}
-.dl.go .who,.dl.safe .who{opacity:.86}
+.dl.go .dwh,.dl.safe .dwh{opacity:.86}
 .dlb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dlb .btn{flex:1 1 auto}
 .dlb .more{margin-left:auto;flex:none}
 .li.dll{gap:8px;padding-right:6px}
-.li.dll .who{flex:1}
+.li.dll .dwh{flex:1}
 .li.dll .btn{flex:none}
 .dlp{margin:0 0 10px;font-size:14.5px;line-height:1.42}
 .pn.t>.dlp{padding:10px 13px 2px;margin:0}
@@ -27,6 +27,6 @@
 .dlx b{font-size:16px}.dlx small{color:#d9cdb6;font-size:13.5px;margin-top:2px}
 .dlx svg{color:var(--warn);flex:none}
 @media(min-width:900px){.dl{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.1fr);column-gap:18px;align-items:center}.dl>p{margin:0}.dl .dlb{grid-column:1/-1;margin-top:9px}.dlb .btn{flex:0 1 auto}}
-@media(max-width:430px){.li.dll.hm{flex-wrap:wrap;padding-right:12px;padding-bottom:11px}.li.dll.hm .who{flex:1 1 100%}.li.dll.hm .btn{flex:1 1 100%}}
+@media(max-width:430px){.li.dll.hm{flex-wrap:wrap;padding-right:12px;padding-bottom:11px}.li.dll.hm .dwh{flex:1 1 100%}.li.dll.hm .btn{flex:1 1 100%}}
 /* four buttons and the club's name on a narrow phone */
 @media(max-width:400px){.sh .top{gap:8px;padding-left:10px;padding-right:8px}.sh .top .ib{width:40px}.sh .top h2{font-size:20px}.sh .top small{white-space:nowrap}}
