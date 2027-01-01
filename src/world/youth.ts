@@ -6,8 +6,10 @@ import { nextFx } from './game'
 import { mail, news } from './mail'
 import { eur, nm } from './market'
 import { youthWage } from './books'
+import { youthEnd } from './deals'
 import { makePlayer } from './gen'
 import { at } from './ratings'
+import { vex } from './foe'
 import { eff, fit, injure, pickXI, sortTable, squad, tally } from './season'
 import { type Club, NATS, type Player, type World, type YGame, type Youth, type YStat } from './types'
 
@@ -31,24 +33,25 @@ const NEED: Pos[] = ['GK', 'CB', 'CB', 'LB', 'RB', 'CM', 'CM', 'DM', 'ST', 'LW',
 function enough(w: World) {
   const c = w.C[w.user], r = makeRng(hash(w.seed, w.yr, c.id, 621)), have = squad(w, c.id, 2).filter(p => p.age <= TOP_AGE).map(p => p.pos), miss: Pos[] = []; for (const n of NEED) { const i = have.indexOf(n); if (i >= 0) have.splice(i, 1); else miss.push(n) }
   const v = { rng: r, pid: w.pid, yr: w.yr }, out: Player[] = []
-  for (const pos of miss.slice(0, Math.max(0, NEED.length - squad(w, c.id, 2).length))) { const age = weighted(r, [16, 17, 18, 19], a => [3, 4, 3, 1][a - 16]), ovr = Math.round(clamp(local(c, age) + gauss(r) * 2.6, 34, 64)), pot = Math.round(clamp(ovr + (20 - age) * 1.9 + 2 + Math.abs(gauss(r)) * 5, ovr + 2, 86)), p = makePlayer(v, { grp: NATS[c.nat].grps[0][0], pos, ovr, age, club: c.id, rep: 10, pot, sq: 2 }); p.wage = youthWage(c); p.until = w.yr + 3; p.home = c.id; p.ac = p.lad = 1; w.P[p.id] = p; out.push(p) }
+  for (const pos of miss.slice(0, Math.max(0, NEED.length - squad(w, c.id, 2).length))) { const age = weighted(r, [16, 17, 18, 19], a => [3, 4, 3, 1][a - 16]), ovr = Math.round(clamp(local(c, age) + gauss(r) * 2.6, 34, 64)), pot = Math.round(clamp(ovr + (20 - age) * 1.9 + 2 + Math.abs(gauss(r)) * 5, ovr + 2, 86)), p = makePlayer(v, { grp: NATS[c.nat].grps[0][0], pos, ovr, age, club: c.id, rep: 10, pot, sq: 2 }); p.wage = youthWage(c); p.until = youthEnd(w, p); p.home = c.id; p.ac = p.lad = 1; w.P[p.id] = p; out.push(p) }
   w.pid = v.pid; return out
 }
-/** in the summer: local boys who are too old now, and not good enough for you, look for a club elsewhere */
-export function leavers(w: World) {
-  const c = w.C[w.user]; if (!c) return; const L = squad(w, c.id, 1).filter(p => p.lad && p.age === TOP_AGE && p.ovr < c.str - 6 && p.pot < c.str + 3); for (const p of L) { p.club = -1; p.sq = 0; p.list = 0 }
-  if (L.length) mail(w, 'youth', `${L.length} local boy${L.length > 1 ? 's' : ''} leave${L.length > 1 ? '' : 's'} the youth team`, `${L.map(p => p.l).join(', ')} ${L.length > 1 ? 'are' : 'is'} too old for it now, and not close to your first team. ${L.length > 1 ? 'They are' : 'He is'} looking for a club, and you can still sign ${L.length > 1 ? 'them' : 'him'} for nothing.`, { from: youthCoach(w)?.name })
-}
-/** the seven other clubs: the ones nearest to yours in the same country */
-function rivals(w: World) { const c = w.C[w.user], L = w.C.filter(k => k.id !== c.id).sort((a, b) => +(b.nat === c.nat) - +(a.nat === c.nat) || Math.abs(a.rep - c.rep) - Math.abs(b.rep - c.rep) || a.id - b.id); return L.slice(0, 7) }
+/** the seven other clubs: the ones nearest to yours in the same country, and the club of the coach who has it in for you */
+function rivals(w: World) { const c = w.C[w.user], L = w.C.filter(k => k.id !== c.id).sort((a, b) => +(b.nat === c.nat) - +(a.nat === c.nat) || Math.abs(a.rep - c.rep) - Math.abs(b.rep - c.rep) || a.id - b.id), F = L.findIndex(k => k.id === w.foe?.club); return F > 6 ? [...L.slice(0, 6), L[F]] : L.slice(0, 7) }
 /** who meets whom in a round: everybody plays everybody, at home and away */
 export function pairs(t: number[], rd: number): [number, number][] {
   const n = t.length, k = rd % (n - 1), L = t.slice(1), R = L.map((_, i) => L[(i + k) % (n - 1)]), all = [t[0], ...R], o: [number, number][] = []
   for (let i = 0; i < n / 2; i++) { const a = all[i], b = all[n - 1 - i]; o.push((i ? i % 2 : k % 2) === 1 !== rd >= n - 1 ? [b, a] : [a, b]) } return o
 }
 const none = (): YStat => ({ ap: 0, g: 0, as: 0, rt: 0, min: 0, mom: 0, cs: 0, form: [], last: [] })
+/** the youth team's season goes into each boy's own book. Doing it twice changes nothing. */
+export function bookYouth(w: World) {
+  const y = w.yt; if (!y) return
+  for (const k in y.st) { const p = w.P[+k], s = y.st[k]; if (p && s.ap) p.yh = [...(p.yh ?? []).filter(x => x.yr !== y.yr), { yr: y.yr, club: y.club, ap: s.ap, g: s.g, as: s.as, av: Math.round(avg(s) * 100) / 100 }].slice(-6) }
+}
 /** a new season, a new job or a career from before there was a youth league */
 function begin(w: World): Youth {
+  bookYouth(w)
   const c = w.C[w.user], r = makeRng(hash(w.seed, w.yr, c.id, 620)), t = shuffle(r, [c, ...rivals(w)]), was = w.yt, boys = enough(w)
   if (boys.length) mail(w, 'youth', was ? `${boys.length} new boy${boys.length > 1 ? 's' : ''} in the youth team` : 'Your youth team plays in a league now', `${was ? '' : `It has its own coach, and meets the under-20s of seven other clubs, about every two weeks. `}${boys.length} local boy${boys.length > 1 ? 's' : ''} fill${boys.length > 1 ? '' : 's'} the places that were free, for ${eur(youthWage(c))} a week each. ${was ? '' : 'Whoever plays well there grows faster. You find them under Squad, then Youth, and can pick from them whenever you like.'}`.trim(), { from: youthCoach(w)?.name })
   return { club: c.id, yr: w.yr, t: t.map(x => x.id), lv: t.map(x => Math.round((level(w, x) + gauss(r) * 1.5) * 10) / 10), table: t.map(x => ({ t: x.id, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 })), rd: 0, g: [], st: {}, way: was?.way ?? 'best' }
@@ -57,6 +60,7 @@ function begin(w: World): Youth {
 export function youth(w: World): Youth | null {
   if (!w.C[w.user]) return null
   if (!w.yt || w.yt.club !== w.user || w.yt.yr !== w.yr) { w.yt = begin(w); while (w.yt.rd < ROUNDS && roundDay(w.yt.rd) < w.day) round(w, w.yt, false); if (w.yt.rd === ROUNDS && FINAL < w.day) final(w, w.yt, false) }
+  if (!w.yt.far) { w.yt.far = {}; for (const g of w.yt.g) rest(w, w.yt, g) } // a career from before the other clubs' boys had names
   return w.yt
 }
 /** everyone the youth coach may use: his own boys, and anyone young enough who is not needed by the first team this week */
@@ -101,15 +105,50 @@ function game(w: World, y: Youth, h: number, a: number, live: boolean): YGame {
   const got = new Map(G.pl.map(x => [x[0], x[1]])); for (const p of squad(w, me)) if (p.age <= TOP_AGE && (y.st[p.id] || p.sq === 2)) { const s = (y.st[p.id] ??= none()); s.last = [...s.last, got.get(p.id) ?? 0].slice(-4) }
   return G
 }
-function round(w: World, y: Youth, live: boolean) { for (const [h, a] of pairs(y.t, y.rd)) { const g = game(w, y, h, a, live); y.g.push(g); tally(y.table, { h, a, hs: g.hg, as: g.ag } as never); if (live && g.pl) tell(w, y, g) } y.rd++ }
+/** the boys of another club in one game: its own young players, with lads nobody has written down beside them */
+function others(w: World, y: Youth, g: YGame, t: number) {
+  const r = makeRng(hash(w.seed, y.yr, g.rd, t, 644)), c = w.C[t], F = (y.far ??= {}), lv = y.lv[y.t.indexOf(t)], gf = g.h === t ? g.hg : g.ag, ga = g.h === t ? g.ag : g.hg, first = new Set(c.xi), res = gf > ga ? 0.3 : gf < ga ? -0.3 : 0
+  const L = squad(w, t).filter(p => p.age <= TOP_AGE && !p.loan && fit(p) && (p.sq === 2 || !first.has(p.id))).map(p => ({ p, v: p.ovr + rnd(r) * 9 })).sort((a, b) => b.v - a.v).map(x => x.p), gk = L.find(p => p.pos === 'GK'), xi: (Player | null)[] = L.filter(p => p.pos !== 'GK').slice(0, 10); while (xi.length < 10) xi.push(null); xi.push(gk ?? null)
+  const g1 = new Map<Player, number>(), a1 = new Map<Player, number>(), on = (M: Map<Player, number>, p: Player | null) => p && M.set(p, (M.get(p) ?? 0) + 1)
+  for (let k = 0; k < gf; k++) { const sc = weighted(r, xi, p => (p ? AIM[p.pos] * (at(p, 'fin') + 20) / 65 : 1.2)); on(g1, sc); if (chance(r, 0.72)) on(a1, weighted(r, xi.filter(x => x !== sc || !x), p => (p ? GIVE[p.pos] * (at(p, 'pas') + 20) / 65 : 1))) }
+  for (const p of xi) { if (!p) continue; const s = (F[p.id] ??= [t, 0, 0, 0, 0, 0]), q = g1.get(p) ?? 0, z = a1.get(p) ?? 0, back = ['GK', 'CB', 'LB', 'RB'].includes(p.pos); s[1]++; s[2] += q; s[3] += z; s[4] += Math.round(clamp(6.5 + (p.ovr - lv) * 0.045 + res + q * 1.05 + z * 0.55 + (back ? (ga ? -0.13 * (ga - 1) : 0.45) : 0) + gauss(r) * 0.5, 4, 10) * 10) / 10; if (!ga && back) s[5]++ }
+}
+const rest = (w: World, y: Youth, g: YGame) => { for (const t of [g.h, g.a]) if (t !== y.club) others(w, y, g, t) }
+/** one boy's season in the under-20 league, at your club or another */
+export interface YLine { p: Player; club: number; ap: number; g: number; as: number; av: number; cs: number; mom: number; min: number; me: boolean }
+/** everybody who has played in the league this season */
+export function lines(w: World, y: Youth): YLine[] {
+  const L: YLine[] = []; for (const k in y.st) { const p = w.P[+k], s = y.st[k]; if (p && s.ap) L.push({ p, club: y.club, ap: s.ap, g: s.g, as: s.as, av: avg(s), cs: s.cs, mom: s.mom, min: s.min, me: true }) }
+  for (const k in y.far ?? {}) { const p = w.P[+k], s = y.far![k]; if (p && s[1] && !y.st[k]?.ap) L.push({ p, club: s[0], ap: s[1], g: s[2], as: s[3], av: s[4] / s[1], cs: s[5], mom: 0, min: 0, me: false }) } return L
+}
+/** the four youth awards: the name on the trophy, what it is for, who leads, and his number */
+export const YAWARDS: { k: string; n: string; t: string; own?: 1; f: (x: YLine) => number; say: (x: YLine) => string }[] = [
+  { k: 'best', n: 'Youth Team Player of the Season', t: 'The best of your own boys', own: 1, f: x => x.av + x.g * 0.03, say: x => `${x.av.toFixed(2)} average in ${x.ap} games` },
+  { k: 'goal', n: 'Under-20 Top Scorer', t: 'Most goals in the league', f: x => x.g + x.as * 0.01 - x.ap * 0.0001, say: x => `${x.g} goal${x.g === 1 ? '' : 's'} in ${x.ap} games` },
+  { k: 'pass', n: 'Under-20 Most Assists', t: 'The best provider in the league', f: x => x.as + x.g * 0.01 - x.ap * 0.0001, say: x => `${x.as} assist${x.as === 1 ? '' : 's'} in ${x.ap} games` },
+  { k: 'keep', n: 'Under-20 Best Goalkeeper', t: 'Most games without a goal against', f: x => (x.p.pos === 'GK' ? x.cs + x.av * 0.01 : -1), say: x => `${x.cs} clean sheet${x.cs === 1 ? '' : 's'} in ${x.ap} games` },
+]
+/** who would win each of them today */
+export function leading(w: World, y: Youth): { a: (typeof YAWARDS)[number]; x: YLine | null }[] {
+  const L = lines(w, y); return YAWARDS.map(a => { const R = L.filter(x => (a.own ? x.me && x.ap >= Math.max(1, y.rd * 0.35) : a.f(x) >= 0.99)).sort((p, q) => a.f(q) - a.f(p) || p.p.id - q.p.id); return { a, x: R[0] ?? null } })
+}
+/** the evening after the final: four small trophies, in the same record books as the big ones */
+function prizes(w: World, y: Youth) {
+  const L = leading(w, y).filter(z => z.x) as { a: (typeof YAWARDS)[number]; x: YLine }[]; if (!L.length) return
+  for (const { a, x } of [...L].reverse()) { w.awards.unshift({ yr: y.yr, t: a.n, pid: x.p.id, club: x.club, x: a.say(x) }); x.p.mor = clamp(x.p.mor + 8, 0, 100) }
+  const own = L.filter(z => z.x.me), best = own[0] ?? L[0], n = own.length, say = ({ a, x }: { a: (typeof YAWARDS)[number]; x: YLine }) => `${a.n}: ${nm(x.p)}${x.me ? '' : ` of ${w.C[x.club]?.name}`}, ${a.say(x)}.`
+  mail(w, 'youth', n > 1 ? `The youth awards: ${n} of ${L.length} stay with us` : 'The youth awards', `After the last game the league gave out its prizes, with lemonade and a great deal of noise. ${L.map(say).join(' ')}`, { who: best.x.p.id, from: youthCoach(w)?.name })
+  news(w, `Youth awards: ${L.map(z => z.x.p.l).filter((x, i, a) => a.indexOf(x) === i).join(', ')}`, 'award', w.user, best.x.p.id)
+}
+function round(w: World, y: Youth, live: boolean) { for (const [h, a] of pairs(y.t, y.rd)) { const g = game(w, y, h, a, live); y.g.push(g); rest(w, y, g); tally(y.table, { h, a, hs: g.hg, as: g.ag } as never); if (live && g.pl) tell(w, y, g) } y.rd++ }
 /** the first two meet once more, and the winner is the champion */
 function final(w: World, y: Youth, live: boolean) {
-  const [a, b] = sortTable(y.table), g = game(w, y, a.t, b.t, live); y.g.push(g); y.rd++; y.win = g.hg > g.ag ? g.h : g.a; const c = w.C[w.user], pos = youthPos(w, y), won = y.win === c.id
+  const [a, b] = sortTable(y.table), g = game(w, y, a.t, b.t, live); y.g.push(g); rest(w, y, g); y.rd++; y.win = g.hg > g.ag ? g.h : g.a; const c = w.C[w.user], pos = youthPos(w, y), won = y.win === c.id
   w.yts = [...(w.yts ?? []).filter(x => x.yr !== y.yr || x.club !== c.id), { yr: y.yr, club: c.id, pos: won ? 1 : pos, win: won ? 1 : 0 } as const].slice(-30); if (!live) return
   if (g.pl) tell(w, y, g)
   const kids = lads(w), up = (n: number) => kids.forEach(p => { p.mor = clamp(p.mor + n, 0, 100) }), who = star(w, y), S = who && y.st[who.id], line = who && S ? `${nm(who)} was the player of their season: ${S.g ? `${S.g} goal${S.g > 1 ? 's' : ''} in ` : ''}${S.ap} game${S.ap > 1 ? 's' : ''}, ${(S.rt / S.ap).toFixed(1)} on average.` : ''
   if (won) { up(12); c.fans = clamp(c.fans + 2, 0, 100); c.board = clamp(c.board + 2, 0, 100) } else if (g.pl) up(-3)
-  mail(w, 'youth', won ? 'The youth team are champions' : g.pl ? 'The youth team lose the final' : `The youth team finish ${ord(pos)}`, `${g.pl ? `${w.C[g.h].name} ${g.hg}-${g.ag} ${w.C[g.a].name} in the ${LEAGUE} final. ` : `${w.C[y.win].name} are the champions of the ${LEAGUE}. `}${won ? 'The whole town is talking about them. ' : ''}${line}`.trim(), { who: who?.id ?? -1, from: youthCoach(w)?.name })
+  mail(w, 'youth', won ? 'The youth team are champions' : g.pl ? 'The youth team lose the final' : `The youth team finish ${ord(pos)}`, `${g.pl ? `${w.C[g.h].name} ${g.hg}-${g.ag} ${w.C[g.a].name} in the ${LEAGUE} final. ` : `${w.C[y.win].name} are the champions of the ${LEAGUE}. `}${won ? 'The whole town is talking about them. ' : ''}${line}`.trim(), { who: who?.id ?? -1, from: youthCoach(w)?.name }); prizes(w, y)
 }
 const ord = (n: number) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th')
 export const youthPos = (w: World, y: Youth) => sortTable(y.table).findIndex(r => r.t === w.user) + 1
@@ -125,6 +164,7 @@ export function ready(w: World): { p: Player; why: string }[] {
   return squad(w, c.id, 2).filter(p => p.age >= 16 && !p.loan).map(p => { const s = y.st[p.id], f = lately(s); return { p, v: p.ovr - c.str + (s && s.form.length > 2 ? (f - 6.6) * 5 : 0), why: p.ovr >= c.str - 4 ? 'As good as your squad players already' : s && s.form.length > 2 && f >= 7.1 ? `${f.toFixed(1)} on average in his last ${s.form.length} youth games` : 'Good enough to learn from real games' } }).filter(x => x.v > -7).sort((a, b) => b.v - a.v).map(({ p, why }) => ({ p, why }))
 }
 function tell(w: World, y: Youth, g: YGame) {
+  const us = g.h === w.user, d = us ? g.hg - g.ag : g.ag - g.hg, n = `${Math.max(g.hg, g.ag)}-${Math.min(g.hg, g.ag)}`; if (w.foe && w.foe.club === (us ? g.a : g.h) && d) vex(w, d > 0 ? 2 : -1, d > 0 ? `Your youth team beat his, ${n}` : `His youth team beat yours, ${n}`)
   const sc = (g.pl ?? []).filter(x => x[3] && w.P[x[0]]).map(x => `${w.P[x[0]].l}${x[3] > 1 ? ` ${x[3]}` : ''}`)
   news(w, `Youth team: ${w.C[g.h].name} ${g.hg}-${g.ag} ${w.C[g.a].name}${sc.length ? ` (${sc.join(', ')})` : ''}`, 'youth', w.user, g.mom ?? -1)
   // every few rounds the coach writes: how it goes, who is flying, and whom he would send up

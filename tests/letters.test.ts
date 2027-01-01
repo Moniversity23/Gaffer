@@ -17,7 +17,7 @@ describe('letters you never answer', () => {
     const w = career(0); w.day = 310; const m = ask(w, 'row'), n = ask(w, 'row'); n.act!.done = 'You shook hands.'; w.yr++; w.day = 1; expect(YEAR).toBeGreaterThan(310); lapse(w); expect(m.act!.done).toBeTruthy(); expect(n.act!.done).toBe('You shook hands.')
   })
   it('never pile up over a season nobody reads the post', () => {
-    const w = career(0, 7); let most = 0, seen = 0; for (let i = 0; i < 9 && w.day < 300; i++) { until(w, x => x.day >= 33 * (i + 1), win); const o = w.msg.filter(m => m.act && !m.act.done && !['crown', 'night'].includes(m.act.k)); most = Math.max(most, o.length); for (const m of o) expect((w.yr - m.yr) * YEAR + w.day - m.day).toBeLessThan(21); seen = w.msg.filter(m => m.act).length }
+    const w = career(0, 7); let most = 0, seen = 0; for (let i = 0; i < 9 && w.day < 300; i++) { until(w, x => x.day >= 33 * (i + 1), win); const o = w.msg.filter(m => m.act && !m.act.done && !['crown', 'night', 'deals'].includes(m.act.k)); most = Math.max(most, o.length); for (const m of o) expect((w.yr - m.yr) * YEAR + w.day - m.day).toBeLessThan(21); expect(w.msg.filter(m => m.act?.k === 'deals' && !m.act.done).length).toBeLessThan(2); seen = w.msg.filter(m => m.act).length }
     expect(most).toBeLessThan(7); expect(seen).toBeGreaterThan(0); expect(typeof advance(w)).toBe('string')
   }, 60000)
 })

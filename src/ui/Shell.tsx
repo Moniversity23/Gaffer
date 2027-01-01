@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { go, S, setTab, toast, useGame, W } from '../state/store'
 import { hh, onNow } from '../world/deadline'
+import { waiting } from '../world/deals'
 import { today } from '../world/game'
 import { eur } from '../world/market'
 import { dateStr, tradeDays, canTrade } from '../world/season'
@@ -10,12 +11,12 @@ import { SUBS } from './subs'
 
 const lgName = () => { const w = W(); return w.comps.find(x => x.k === 'league' && x.teams.includes(w.user))?.name ?? '' }
 /** letters nobody has opened, and the ones that wait for a yes or no */
-export const post = () => { const m = W().msg; return { mail: m.filter(x => !x.read).length, ask: m.filter(x => x.act && !x.act.done).length } }
+export const post = () => { const m = W().msg; return { mail: m.filter(x => !x.read).length, ask: m.filter(x => x.act && !x.act.done).length, end: waiting(W()) } }
 const Dot = ({ n }: { n: number }) => (n > 0 ? <span className="bdg">{n > 9 ? '9+' : n}</span> : null)
 export function Level({ wide }: { wide?: boolean }) { const l = level(W().me.xp); return <button className="lv" onClick={() => setTab('club', 'car')} aria-label={`Manager level ${l.n}, ${l.xp} of ${l.need} experience`}><span className="sh"><Ic n="shield" s={wide ? 38 : 30} /></span><span className="g"><b>LV. {l.n}</b><span className="xp"><em>XP</em> {l.xp.toLocaleString()} / {l.need.toLocaleString()}</span><i className="xb"><i style={{ width: (l.xp / l.need) * 100 + '%' }} /></i></span></button> }
 /** one balance for everything: tap it to see where it comes from and where it goes */
 export const Money = () => { const c = W().C[W().user], d = c.fin.wk[c.fin.wk.length - 1]?.[1] ?? 0; return <button className="mny" onClick={() => setTab('club', 'fin')} aria-label={`Balance ${eur(c.cash)}`}><span className="gold"><Ic n="coin" s={25} /></span><span><b className={c.cash < 0 ? 'bad' : ''}>{eur(c.cash)}</b><small>{Math.abs(d) >= 1 ? <>Balance <em className={d < 0 ? 'bad' : 'good'}>{d < 0 ? '−' : '+'}{eur(Math.abs(d))}</em></> : 'Balance'}</small></span></button> }
-export const Bells = () => { const p = post(); return <><button className="ib" aria-label={`Inbox, ${p.mail} unread`} onClick={() => go('inbox')}><Ic n="mail" s={25} /><Dot n={p.mail} /></button><button className="ib" aria-label={`${p.ask} waiting for your answer`} onClick={() => go('inbox', undefined, 'act')}><Ic n="bell" s={24} /><Dot n={p.ask} /></button></> }
+export const Bells = () => { const p = post(); return <><button className="ib" aria-label={`Inbox, ${p.mail} unread`} onClick={() => go('inbox')}><Ic n="mail" s={25} /><Dot n={p.mail} /></button><button className="ib" aria-label={`${p.ask} waiting for your answer`} onClick={() => go('inbox', undefined, 'act')}><Ic n="bell" s={24} /><Dot n={p.ask} /></button><button className="ib" aria-label={`Contracts, ${p.end} waiting for a word from you`} onClick={() => go('deals')}><Ic n="pen" s={23} /><Dot n={p.end} /></button></> }
 const clubMenu = () => { const w = W(), c = w.C[w.user], X = ({ n, t, f }: { n: string; t: string; f: () => void }) => <button className="li" onClick={() => { sheet(null); f() }}><Ic n={n} /><span className="g b">{t}</span></button>; sheet(<Sheet close={() => sheet(null)}><div className="row" style={{ marginBottom: 12 }}><Crest c={c} s={48} /><div className="g"><h2>{c.name}</h2><div className="mu sm">{lgName()}</div></div></div><div className="pn t"><X n="club" t="Club page" f={() => setTab('club', 'info')} /><X n="cal" t="Fixtures and results" f={() => go('fx')} /><X n="world" t="Your career and trophies" f={() => setTab('club', 'car')} /><X n="swap" t="Save, load or start another career" f={() => go('set')} /></div></Sheet>) }
 export const ClubBtn = () => { const w = W(), c = w.C[w.user]; return <button className="cb" onClick={clubMenu} aria-label={`${c.name}, club menu`}><Crest c={c} s={44} /><span className="g"><b className="el">{c.name}</b><small className="el">{lgName()}</small></span><Ic n="chev" s={20} /></button> }
 

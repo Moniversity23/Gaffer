@@ -6,6 +6,7 @@ import { asked, bestSub } from '../engine/coach'
 import type { Tactics } from '../engine/types'
 import { CAMPS, campBar, campCost, campFit } from './biz'
 import { outlook, WEEKS } from './books'
+import { comeHome, ending, GROWN, hand, homeWage, lost, moveUp } from './deals'
 import { act, autoXI, inDays, nextFx } from './game'
 import { answer } from './life'
 import { WORK } from './extra'
@@ -14,7 +15,7 @@ import { momentView, MOMENTS } from './moments'
 import { carryOut, order, orderOn } from './orders'
 import { loadOf } from './heal'
 import { mail } from './mail'
-import { agentFee, askPrice, eur, going, interest, nm, offerTerms, plays, roots, wantWage, worth } from './market'
+import { agentFee, askPrice, endLoan, eur, going, interest, nm, plays, roots, wantWage, worth } from './market'
 import { odds, tip } from './progress'
 import { eff, fit, money, squad, tradeDays, canTrade } from './season'
 import type { Msg, Player, Staff, World } from './types'
@@ -23,7 +24,7 @@ export type Job = 'team' | 'train' | 'renew' | 'deals' | 'mail'
 export const JOBS: [Job, string, string][] = [
   ['team', 'Pick the team', 'The best fit eleven before every match. You can still change it.'],
   ['train', 'Look after the young players', 'Training that suits each one, and those who are ready move up to the first team.'],
-  ['renew', 'Renew contracts', 'Players worth keeping get a new deal at a fair wage before they can leave for nothing.'],
+  ['renew', 'Look after the contracts', 'First team, youth team and men on loan: whoever is worth keeping gets a new deal at a fair wage in good time. You hear about the others before they go.'],
   ['deals', 'Sell the players you list', 'A good offer for a man on your transfer list is accepted at once.'],
   ['mail', 'Answer the small letters', 'Rows, school visits and the like. The big decisions still come to you.'],
 ]
@@ -82,6 +83,11 @@ export function weakSpot(w: World): { pos: Player['pos']; best: number } | null 
   const c = w.C[w.user], S = squad(w, c.id).filter(p => p.sq !== 2), need = new Map<Player['pos'], number>(); for (const s of FORMATIONS[c.tac.formation]) need.set(s.pos, (need.get(s.pos) ?? 0) + 1)
   let b: { pos: Player['pos']; best: number } | null = null, g = 2; for (const [pos, n] of need) { const L = S.filter(p => p.pos === pos || p.alt.includes(pos)).sort((x, y) => y.ovr - x.ovr), v = L[n - 1]?.ovr ?? 40, d = c.str + 1 - v + (L.length <= n ? 1.5 : 0); if (d > g) { g = d; b = { pos, best: v } } } return b
 }
+/** before you buy, look at home: a boy from the youth team, a man out on loan, or one who grew up here and has no club now */
+export function homeMan(w: World, pos: Player['pos'], best: number): { p: Player; k: 'up' | 'back' | 'home' } | null {
+  const L = [...squad(w, w.user, 2).filter(p => !p.loan && p.age >= 16 && p.ovr > best - 2).map(p => ({ p, k: 'up' as const })), ...(canTrade(w) ? w.P.filter(p => p?.loan?.from === w.user && p.ovr > best).map(p => ({ p, k: 'back' as const })) : []), ...lost(w).filter(p => p.ovr > best).map(p => ({ p, k: 'home' as const }))].filter(x => plays(x.p, pos) && !x.p.inj)
+  return L.sort((a, b) => b.p.ovr - a.p.ovr)[0] ?? null
+}
 /** men you can pay for who would come and who are better than what you have */
 export function targets(w: World, pos: Player['pos'], min: number, n = 3): { p: Player; ask: number; wage: number }[] {
   const c = w.C[w.user], L = outlook(w, c), room = Math.max(0, Math.min(c.cash * 0.85, L.end > 0 ? c.cash : c.cash * 0.5))
@@ -97,7 +103,7 @@ let memo: { k: string; v: Tip[] } = { k: '', v: [] }
 export function counsel(w: World): Tip[] {
   const c = w.C[w.user], h = mate(w); if (!c) return []
   if (!h) return [{ k: 'hire', ic: 'aide', n: 5, t: 'You have no assistant', b: 'A good one warns you about tired legs, contracts and money, and can take whole jobs off your hands.', to: { tab: 'club', sub: 'staff' } }]
-  const key = [w.seed, w.yr, w.day, w.user, w.mid, c.xi.join(), c.bench.join(), JSON.stringify(c.tac), Math.round(c.cash / 1e3), h.id, w.short.length, w.training.load, w.training.focus, JSON.stringify([w.help ?? 0, w.ord ?? 0, w.xt?.length ?? 0]), Object.keys(c.biz?.offers ?? {}).length, w.P.length, squad(w, c.id).map(p => p.sq + '' + p.until + p.list).join('')].join('|'); if (memo.k === key) return memo.v
+  const key = [w.seed, w.yr, w.day, w.user, w.mid, c.xi.join(), c.bench.join(), JSON.stringify(c.tac), Math.round(c.cash / 1e3), h.id, w.short.length, w.training.load, w.training.focus, JSON.stringify([w.help ?? 0, w.ord ?? 0, w.xt?.length ?? 0, w.dl?.hand.length ?? 0, w.dl?.go.length ?? 0, Object.keys(w.dl?.no ?? {}).length]), Object.keys(c.biz?.offers ?? {}).length, w.P.length, squad(w, c.id).map(p => p.sq + '' + p.until + p.list).join('')].join('|'); if (memo.k === key) return memo.v
   const T: Tip[] = [], S = squad(w, c.id), A = S.filter(p => p.sq !== 2 && !p.loan), f = nextFx(w), opp = f ? w.C[f.h === c.id ? f.a : f.h] : null, near = f ? f.day - w.day : 99, F = FORMATIONS[c.tac.formation], L = outlook(w, c), sk = h.skill, open = canTrade(w), wd = tradeDays(w), soon = open || -wd < 30, lg = w.comps.find(x => x.k === 'league' && x.teams.includes(c.id)), games = lg?.table.find(r => r.t === c.id)?.p ?? 0
   // the team
   const X = swaps(w, sk), far = Math.max(0, Math.min(near, 9) - 3) * 5; if (f && !w.help?.team) { if (X.length >= 3) T.push({ k: 'xi', ic: 'squad', n: 88 - far, t: `${X.length} changes would make the team stronger`, b: X.slice(0, 3).map(s => `${s.on.l} ${PLACE[F[s.i].pos]}`).join(', ') + '.', act: { n: 'Make them all', k: 'best' } }); else for (const s of X.slice(0, 2)) T.push({ k: 'swap' + s.i, ic: 'swap', n: (s.why === 'out' ? 95 : 70 + s.now - s.was) - far, t: s.why === 'out' ? `You need a man ${PLACE[F[s.i].pos]}` : s.why === 'tired' ? `Rest ${s.off!.l}` : `Play ${s.on.l} ${PLACE[F[s.i].pos]}`, b: swapText(s, F[s.i].pos), who: s.on.id, act: { n: `Bring in ${s.on.l}`, k: 'swap', a: s.i, b: s.on.id } }) }
@@ -109,13 +115,17 @@ export function counsel(w: World): Tip[] {
   const off = Object.keys(c.biz?.offers ?? {}).filter(k => c.biz!.offers[k as 'shirt']?.L.length).length; if (off) T.push({ k: 'deal', ic: 'gift', n: 66, t: off > 1 ? `${off} sponsor places are open` : 'A sponsor place is open', b: 'Companies are waiting for your answer, and every week without one costs you money.', to: { tab: 'club', sub: 'biz' } })
   else if (c.biz && !c.biz.camps.some(x => x.to > abs(w))) { const k = Object.keys(CAMPS).filter(k => !campBar(w, k) && campCost(w, c, k) < Math.max(L.safe, c.cash * 0.1) * 0.25).map(k => ({ k, q: campFit(w, k) })).sort((a, b) => b.q - a.q)[0]; if (k && k.q >= 1.05) T.push({ k: 'camp', ic: 'star', n: 34 + k.q * 8, t: `Good moment for a campaign: ${CAMPS[k.k].name.toLowerCase()}`, b: `${CAMPS[k.k].what} It costs ${eur(campCost(w, c, k.k))}, under Club, Business.`, to: { tab: 'club', sub: 'biz' } }) }
   // contracts
-  const ex = A.filter(p => p.until - w.yr <= 1 && p.age < 34 && (p.ovr >= c.str - 3 || (p.age <= 22 && p.pot >= c.str + 1))).sort((a, b) => worth(w, b) - worth(w, a)); if (ex.length && !w.help?.renew) { const p = ex[0], ask = wantWage(p, c), o = roots(p); T.push({ k: 'ex', ic: 'cal', n: clamp(40 + w.day / 6, 40, 86), t: ex.length > 1 ? `${p.l} and ${ex.length - 1} more can soon leave for nothing` : `${p.l} can soon leave for nothing`, b: `He would sign again for about ${eur(ask)} a week${o ? `, less than a stranger, because ${o === 'ours' ? 'he grew up here' : 'you made him'}` : ''}. Losing him would cost you ${eur(worth(w, p))}.`, who: p.id, to: { page: 'player', id: p.id } }) }
+  const due = ending(w).filter(r => r.st === 'open' || r.st === 'no'), ex = due.map(r => r.p); if (ex.length) { const p = ex[0], ask = wantWage(p, c), o = roots(p), y = due.filter(r => r.k === 'youth').length, l = due.filter(r => r.k === 'loan').length, them = due.some(r => r.st === 'no') || !!w.help?.renew
+    const kind = [y ? `${y} of them ${y > 1 ? 'are boys who turn' : 'is a boy who turns'} ${GROWN}` : '', l ? `${l} ${l > 1 ? 'are' : 'is'} out on loan` : ''].filter(Boolean).join(', and ')
+    T.push({ k: 'ex', ic: 'pen', n: clamp(40 + w.day / 5 + (them ? 8 : 0), 40, 96), t: ex.length > 1 ? `${ex.length} contracts end this summer` : `${p.l} can leave for nothing this summer`, b: ex.length > 1 ? `${ex.slice(0, 2).map(x => x.l).join(ex.length > 2 ? ', ' : ' and ')}${ex.length > 2 ? ` and ${ex.length - 2} more` : ''} can then leave for nothing.${kind ? ` ${kind}.` : ''}` : due[0].k === 'youth' ? due[0].why : `He would sign again for about ${eur(ask)} a week${o ? `, less than a stranger, because ${o === 'ours' ? 'he grew up here' : 'you made him'}` : ''}. Losing him would cost you ${eur(worth(w, p))}.`, who: p.id, act: them ? undefined : { n: ex.length > 1 ? 'You talk to them' : 'You talk to him', k: 'hand' }, to: { page: 'deals' } }) }
   // young players
   const kid = S.filter(p => p.sq === 2 && p.age >= 16 && p.ovr >= c.str - 7).sort((a, b) => b.ovr - a.ovr)[0]; if (kid && !w.help?.train) T.push({ k: 'kid', ic: 'acad', n: 52, t: `${kid.l} is ready for the first team`, b: `He is ${kid.age}, and close enough to the others to learn from real games. The league also pays you for playing your own boys.`, who: kid.id, act: { n: 'Move him up', k: 'up', a: kid.id } })
   const gem = A.filter(p => p.age <= 21 && p.pot >= c.str + 4 && games > 8 && p.st.ap < games * 0.3 && !p.inj && !p.list && !orderOn(w, 'min', p.id) && !orderOn(w, 'key', p.id) && !orderOn(w, 'out', p.id) && !inExtra(w, p)).sort((a, b) => b.pot - a.pot)[0]; if (gem) T.push({ k: 'gem', ic: 'star', n: 42, t: `${gem.l} needs games`, b: `He could become one of your best, but he has played ${gem.st.ap} of ${games}. I can see to it that he gets about half the minutes. A loan or intense training would help too.`, who: gem.id, act: { n: 'Give him minutes', k: 'minutes', a: gem.id }, to: { page: 'player', id: gem.id } })
   // the market
+  const weak = weakSpot(w), own = weak && homeMan(w, weak.pos, weak.best); if (weak && own) T.push({ k: 'weak', ic: 'scout', n: 60, t: `The team is short of a ${MAN[weak.pos]}`, b: `${nm(own.p)} rates ${own.p.ovr}, and your best there rates ${weak.best}. ${own.k === 'up' ? `He is ${own.p.age} and plays in your youth team.` : own.k === 'back' ? `He is yours, on loan at ${w.C[own.p.club].name}.` : `He grew up here and has no club now. He would come home for ${eur(homeWage(w, own.p))} a week, with no fee.`} Look at him before you buy.`, who: own.p.id, act: { n: own.k === 'up' ? 'Move him up' : own.k === 'back' ? 'Call him back' : 'Bring him home', k: own.k, a: own.p.id }, to: { page: 'player', id: own.p.id } })
+  if (own) { const i = T.findIndex(t => t.k === 'kid' && t.who === own.p.id); if (i >= 0) T.splice(i, 1) }
   if (soon) {
-    const weak = weakSpot(w); if (weak) { const L2 = targets(w, weak.pos, Math.max(weak.best + 1, c.str - 3), 1), t = L2[0]; T.push({ k: 'weak', ic: 'scout', n: open ? (wd < 14 ? 68 : 54) : 30, t: `The team is short of a ${MAN[weak.pos]}`, b: t ? `${nm(t.p)}${t.p.club >= 0 ? ` of ${w.C[t.p.club].name}` : ', without a club,'} rates about ${t.p.ovr} and would cost around ${eur(t.ask)}, with ${eur(t.wage)} a week.${open || t.p.club < 0 ? '' : ` The window opens ${wd === -1 ? 'tomorrow' : `in ${-wd} days`}.`}` : `Your best rates ${weak.best}, and nobody better fits what you can pay. Look for a loan, or sell to buy.`, who: t?.p.id, to: t ? { page: 'player', id: t.p.id } : { tab: 'market', sub: 'find' } }) }
+    if (weak && !own) { const L2 = targets(w, weak.pos, Math.max(weak.best + 1, c.str - 3), 1), t = L2[0]; T.push({ k: 'weak', ic: 'scout', n: open ? (wd < 14 ? 68 : 54) : 30, t: `The team is short of a ${MAN[weak.pos]}`, b: t ? `${nm(t.p)}${t.p.club >= 0 ? ` of ${w.C[t.p.club].name}` : ', without a club,'} rates about ${t.p.ovr} and would cost around ${eur(t.ask)}, with ${eur(t.wage)} a week.${open || t.p.club < 0 ? '' : ` The window opens ${wd === -1 ? 'tomorrow' : `in ${-wd} days`}.`}` : `Your best rates ${weak.best}, and nobody better fits what you can pay. Look for a loan, or sell to buy.`, who: t?.p.id, to: t ? { page: 'player', id: t.p.id } : { tab: 'market', sub: 'find' } }) }
     const idle = A.filter(p => p.age > 22 && !p.list && p.ovr < c.str - 1 && games > 9 && p.st.ap < games * 0.25 && p.inj <= 0 && A.filter(q => q.pos === p.pos || q.alt.includes(p.pos)).length > 3).sort((a, b) => b.wage - a.wage)[0]; if (idle && A.length > 21) T.push({ k: 'idle', ic: 'coin', n: 36, t: `${idle.l} hardly plays`, b: `He costs ${eur(idle.wage)} a week and has played ${idle.st.ap} of ${games}. A sale would bring about ${eur(worth(w, idle))}.`, who: idle.id, act: { n: 'Put him up for sale', k: 'list', a: idle.id } })
   }
   const sad = A.filter(p => p.ovr >= c.str && p.mor < 38).sort((a, b) => b.ovr - a.ovr)[0]; if (sad) T.push({ k: 'sad', ic: 'mail', n: 50, t: `${sad.l} is unhappy`, b: `${sad.want === 'leave' ? 'He wants to leave.' : 'Games, a new deal or a few wins would help.'} If it goes on, he will ask to go.`, who: sad.id, to: { page: 'player', id: sad.id } })
@@ -129,7 +139,8 @@ export function follow(w: World, t: Tip): string {
   if (a.k === 'best') { autoXI(w); return 'The strongest fit eleven is picked' } if (a.k === 'swap') { trade(w, a.a!, a.b!); return `${p.l} comes in` }
   if (a.k === 'plan') { const f = nextFx(w); if (f) planFor(w, tip(w.C[f.h === c.id ? f.a : f.h]).x(c.tac)); return 'The plan is set for this match only' } if (a.k === 'load') { const l = loadOf(w); w.training.load = Math.max(0, l - 1); return l ? 'Lighter training from today' : 'Training is as light as it gets' }
   if (a.k === 'minutes') return order(w, 'min', p.id, 'any')
-  if (a.k === 'up') { p.sq = 0; p.mor = clamp(p.mor + 20, 0, 100); return `${p.l} moves up to the first team` } if (a.k === 'list') { p.list = 1; return `${p.l} is for sale` } return ''
+  if (a.k === 'hand') { const L = ending(w).filter(r => r.st === 'open').map(r => r.p.id); hand(w, L); return `${mate(w)!.name} talks to ${L.length > 1 ? `${L.length} men` : 'him'} and writes to you` } if (a.k === 'back') { endLoan(w, p); return `${p.l} is back from his loan` } if (a.k === 'home') return comeHome(w, p)
+  if (a.k === 'up') { const x = moveUp(w, p); p.mor = clamp(p.mor + 20, 0, 100); return `${p.l} moves up to the first team. ${x}`.trim() } if (a.k === 'list') { p.list = 1; return `${p.l} is for sale` } return ''
 }
 
 // ───────── what he thinks of a letter ─────────
@@ -167,9 +178,7 @@ export function helpDay(w: World) {
     else if (J.deals && p?.list === 1 && m.act.k === 'bid' && m.act.d.fee >= worth(w, p) * 0.92) { const out = act(w, m.id, 'yes'); m.act.done = `${from} took the offer. ${out}`; m.read = 0 }
     else if (J.deals && p?.list === 2 && m.act.k === 'loanbid') { const out = act(w, m.id, 'yes'); m.act.done = `${from} said yes. ${out}`; m.read = 0 } }
   if (w.day % 7) return
-  if (J.train) { for (const p of squad(w, c.id)) if (p.age < 23 && !p.tr) p.tr = WORK[p.pos] ?? ''; const up = squad(w, c.id, 2).filter(p => p.age >= 16 && p.ovr >= c.str - 6); for (const p of up.slice(0, 1)) { p.sq = 0; p.mor = clamp(p.mor + 20, 0, 100); mail(w, 'grow', `${p.l} moves up to the first team`, `${from} thinks he is ready. He is ${p.age} and one of your own.`, { who: p.id, from }) } }
-  if (J.renew) { const L = outlook(w, c); if (c.cash > 0 && L.end > 0) { const p = squad(w, c.id).filter(p => !p.loan && p.until - w.yr <= 1 && p.age < 33 && p.want !== 'leave' && !p.list && (p.ovr >= c.str - 4 || (p.age <= 22 && p.pot >= c.str + 1)) && abs(w) - (w.tseen['h' + p.id] ?? -99) > 27).sort((a, b) => worth(w, b) - worth(w, a))[0]
-    if (p) { w.tseen['h' + p.id] = abs(w); const ww = wantWage(p, c) * (1.2 - h.skill * 0.0015), u = ww > 3000 ? 50 : 5, wage = Math.ceil(ww / u) * u, yrs = p.age > 31 ? 1 : p.age > 28 ? 2 : 4, role = p.ovr >= c.str + 2 ? 2 : p.ovr >= c.str - 4 ? 1 : 0, was = p.wage, fee = agentFee(p, wage, 0); if (L.end - (wage - was) * L.left - fee > 0 && c.cash > fee) { const r = offerTerms(w, p, { wage, yrs, clause: 0, bonus: 0, role }, true); if (r.ok) { money(w, c, 'Agents and bonuses', -fee); p.wage = wage; p.until = w.yr + yrs; p.role = role; p.mor = Math.min(100, p.mor + 12); mail(w, 'contract', `${p.l} signs until ${p.until}`, `${from} agreed ${eur(wage)} a week with ${nm(p)}, who earned ${eur(was)} before. The agent took ${eur(fee)}.`, { who: p.id, from }) } } } } }
+  if (J.train) { for (const p of squad(w, c.id)) if (p.age < 23 && !p.tr) p.tr = WORK[p.pos] ?? ''; const up = squad(w, c.id, 2).filter(p => p.age >= 16 && p.ovr >= c.str - 6); for (const p of up.slice(0, 1)) { const t = moveUp(w, p); p.mor = clamp(p.mor + 20, 0, 100); mail(w, 'grow', `${p.l} moves up to the first team`, `${from} thinks he is ready. He is ${p.age} and one of your own. ${t}`.trim(), { who: p.id, from }) } }
 }
 
 // ───────── during a match ─────────

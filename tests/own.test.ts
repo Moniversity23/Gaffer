@@ -38,7 +38,7 @@ describe('a club of your own', () => {
   }, 60000)
   it('survives two lean years without going broke or being hounded out', () => { const w = start(24), id = w.user; let low = 1e12; const draw = (): [number, number] => [1, 1], y = () => { low = Math.min(low, w.C[id].cash) }; expect(season(w, draw, y)).toBe(true); expect(season(w, draw, y)).toBe(true); expect(low).toBeGreaterThan(0); expect(w.C[id].tier).toBe(2); expect(squad(w, id).length).toBeGreaterThanOrEqual(16) }, 60000)
   it('is never left without a team when every contract runs out', () => {
-    const w = start(26), id = w.user; for (const p of squad(w, id)) p.until = w.yr + 1; w.yr++; contracts(w); const S = squad(w, id)
+    const w = start(26), id = w.user; for (const p of squad(w, id)) p.until = w.yr + 1; w.yr++; contracts(w); const all = squad(w, id), S = all.filter(p => p.sq !== 2); expect(all.filter(p => p.sq === 2).every(p => p.age < 20 && p.until > w.yr)).toBe(true)
     expect(S.length).toBe(18); expect(S.some(p => p.pos === 'GK')).toBe(true); expect(S.every(p => p.until === w.yr + 1)).toBe(true); expect(w.msg.some(m => m.title.includes('one more year'))).toBe(true)
   })
   it('can always start a match, even with hardly anybody left', () => {

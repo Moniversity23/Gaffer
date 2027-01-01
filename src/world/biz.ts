@@ -84,8 +84,10 @@ export const CAMPS: Record<string, Camp> = {
 export const campCost = (w: World, c: Club, k: string) => { const x = CAMPS[k].cost; return x ? nice(size(w, c) * x + 500) : 0 }
 export const tourPay = (w: World, c: Club) => nice(size(w, c) * 0.9 * (0.6 + 0.4 * (c.biz?.pull ?? 1)))
 export const derbyDay = (w: World) => w.fx.filter(f => !f.done && (f.h === w.user || f.a === w.user) && (f.h === w.C[w.user].rival || f.a === w.C[w.user].rival) && w.comps[f.c].k !== 'friendly').sort((a, b) => a.day - b.day)[0]
+/** what a trophy of his own adds to a face on a poster, for a year after he won it */
+export const fame = (w: World, p: Player) => Math.max(0, ...w.awards.filter(a => a.pid === p.id && a.yr >= w.yr - 1).map(a => (a.t === 'Golden Crown' ? 4 : a.t === 'Young Player of the Year' ? 3 : /^(Youth|Under-20)/.test(a.t) ? 0 : 1.5)))
 /** the face for a campaign: the best known man in the squad, with a soft spot for your own */
-export const poster = (w: World, own = false): Player | null => squad(w, w.user).filter(p => p.sq !== 2 && !p.loan && (!own || p.ac || p.home === w.user)).sort((a, b) => b.ovr + (b.caps ? 2 : 0) + (b.ac ? 2 : 0) - a.ovr - (a.caps ? 2 : 0) - (a.ac ? 2 : 0))[0] ?? null
+export const poster = (w: World, own = false): Player | null => squad(w, w.user).filter(p => p.sq !== 2 && !p.loan && (!own || p.ac || p.home === w.user)).sort((a, b) => b.ovr + (b.caps ? 2 : 0) + (b.ac ? 2 : 0) + fame(w, b) - a.ovr - (a.caps ? 2 : 0) - (a.ac ? 2 : 0) - fame(w, a))[0] ?? null
 /** why it cannot start today, or nothing */
 export function campBar(w: World, k: string): string {
   const c = w.C[w.user], b = c.biz!; if (b.camps.some(x => x.k === k)) return 'Running now'; if (b.camps.length >= 2) return 'Two at a time is the most your people can run'
@@ -97,7 +99,7 @@ export function campBar(w: World, k: string): string {
 export function campFit(w: World, k: string): number {
   const c = w.C[w.user], b = c.biz!, f = c.form.slice(-5), win = f.length ? (f.filter(x => x === 'W').length - f.filter(x => x === 'L').length) / f.length : 0, star = poster(w), stale = b.last[k] && abs(w) - b.last[k] < 280 ? 0.55 : 1; let q = 1
   if (k === 'local') q = 1.45 - c.fans / 140 + Math.min(0.2, c.cap / 2e5); if (k === 'launch') q = 0.7 + clamp(((star?.ovr ?? 50) - c.str) * 0.06, 0, 0.6) + (w.day < 70 ? 0.25 : 0) + (star?.ac ? 0.1 : 0); if (k === 'film') q = 1 + win * 0.7; if (k === 'tour') q = 0.75 + clamp(((star?.ovr ?? 50) - c.str) * 0.05, 0, 0.5) + (c.rep > 70 ? 0.15 : 0)
-  if (k === 'family') q = 1.5 - c.fans / 125; if (k === 'derby') q = 0.95 + win * 0.35; if (k === 'heroes') { const n = squad(w, c.id, 0).filter(p => (p.ac || p.home === c.id) && p.st.ap >= Math.max(1, (w.day / 7 - 5) * 0.45)).length; q = 0.6 + Math.min(5, n) * 0.18 }
+  if (k === 'family') q = 1.5 - c.fans / 125; if (k === 'derby') q = 0.95 + win * 0.35; if (k === 'heroes') { const n = squad(w, c.id, 0).filter(p => (p.ac || p.home === c.id) && p.st.ap >= Math.max(1, (w.day / 7 - 5) * 0.45)).length; q = 0.6 + Math.min(5, n) * 0.18 + (w.yts?.some(t => t.win && t.club === c.id && t.yr >= w.yr - 1) ? 0.15 : 0) + (star && poster(w, true) === star && fame(w, star) > 2 ? 0.15 : 0) }
   return clamp(q * stale, 0.3, 1.8)
 }
 export const fitWord = (q: number) => (q >= 1.25 ? 'Great moment' : q >= 0.85 ? 'Good moment' : 'Poor moment')
@@ -133,7 +135,7 @@ export const youthPay = (w: World, c: Club, S: Player[] = squad(w, c.id)) => { c
 /** the end of a season: promises are paid, contracts that ran out are gone, and next season's tickets go on sale */
 export function bizSeason(w: World, pos: number) {
   const c = w.C[w.user], b = c?.biz; if (!b) return; for (const d of b.deals) if (d.k === 'finish') { if (pos <= d.t) { money(w, c, 'Sponsor bonuses', d.x); mail(w, 'sponsor', `${d.n} pay ${eur(d.x)}`, `You finished in the top ${d.t}, as they hoped, so the bonus is in the bank.`, { from: 'Commercial office' }) } }
-  b.pull = clamp(b.pull + clamp((c.aim - pos) * 0.012, -0.06, 0.08) + w.me.tro.filter(t => t.yr === w.yr).length * 0.04, 0.6, 1.6); const y = youthPay(w, c); if (y.pay > 1000 && y.n > 0) { money(w, c, 'Youth bonus', y.pay); mail(w, 'youth', `${eur(y.pay)} for playing young players`, `The league pays clubs that trust their own boys and players under 21. Yours played ${y.n} full games' worth this season.`, {}) }
+  b.pull = clamp(b.pull + clamp((c.aim - pos) * 0.012, -0.06, 0.08) + w.me.tro.filter(t => t.yr === w.yr).length * 0.04 + (w.yts?.some(t => t.win && t.club === c.id && t.yr === w.yr) ? 0.02 : 0), 0.6, 1.6); const y = youthPay(w, c); if (y.pay > 1000 && y.n > 0) { money(w, c, 'Youth bonus', y.pay); mail(w, 'youth', `${eur(y.pay)} for playing young players`, `The league pays clubs that trust their own boys and players under 21. Yours played ${y.n} full games' worth this season.`, {}) }
 }
 export function bizNew(w: World) { const c = w.C[w.user], b = c?.biz; if (!b) return; delete b.pass; b.deals = b.deals.filter(d => d.until >= w.yr); b.offers = {}; for (const x of b.camps) x.to = Math.min(x.to, abs(w)); openTalks(w) }
 /** a new job: the shirt is free to sell, the other places are taken for a season or two, and the shop is as big as the club */

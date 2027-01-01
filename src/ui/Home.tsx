@@ -7,10 +7,12 @@ import { aims, inForm, level, odds, points, tip } from '../world/progress'
 import { compLabel, dateStr, sortTable, squad } from '../world/season'
 import type { Msg, Player } from '../world/types'
 import { Bar, Crest, Face, Form, HeroShot, Ic, kitOf, Mini, PFace, PRow, Seg, sheet, Sheet } from './bits'
+import { Contracts, DealsBox } from './Deals'
 import { FoeCard, FoeFace } from './Foe'
 import { hh, onNow, waiting } from '../world/deadline'
 import { Opinion, Tips } from './Help'
 import { mate } from '../world/help'
+import { race } from '../world/press'
 import { RescueCard } from './Rescue'
 import { Level, Money, Tiles } from './Shell'
 
@@ -20,14 +22,15 @@ export function MsgView({ m }: { m: Msg }) {
     <p style={{ margin: '0 0 14px', fontSize: 16, lineHeight: 1.5 }}>{m.body}</p>
     {m.act?.done && <p className="ac b" style={{ margin: '0 0 14px' }}>{m.act.done}</p>}
     <Opinion m={m} />
-    <div className="col">{m.act && !m.act.done && m.act.opts.map(o => <button key={o.e} className={'btn ' + (o === m.act!.opts[0] ? 'p' : '')} onClick={() => { if (o.e === 'press' || o.e === 'show') { sheet(null); go(o.e === 'press' ? 'room' : 'night', m.id); return } const r = act(w, m.id, o.e); if (r) toast(r); commit(); if (m.act?.done) sheet(null) }}>{o.t}</button>)}
-      {m.act?.done && m.act.k === 'night' && w.gala?.out && w.gala.yr === m.yr && w.yr === m.yr && <button className="btn" onClick={() => { sheet(null); go('night', m.id) }}>See the votes</button>}
+    <div className="col">{m.act && !m.act.done && m.act.opts.map(o => <button key={o.e} className={'btn ' + (o === m.act!.opts[0] ? 'p' : '')} onClick={() => { if (o.e === 'open' && m.act!.k === 'deals') { sheet(null); go('deals'); return } if (o.e === 'press' || o.e === 'show') { sheet(null); go(o.e === 'press' ? 'room' : 'night', m.id); return } const r = act(w, m.id, o.e); if (r) toast(r); commit(); if (m.act?.done) sheet(null) }}>{o.t}</button>)}
+      {m.act?.done && m.act.k === 'night' && race(w, m.act.d.y ? 1 : 0)?.out && race(w, m.act.d.y ? 1 : 0)!.yr === m.yr && w.yr === m.yr && <button className="btn" onClick={() => { sheet(null); go('night', m.id) }}>See the votes</button>}
+      {m.k === 'youth' && m.act?.k !== 'deals' && <button className="btn o" onClick={() => { sheet(null); S.sub = { ...S.sub, youth: /awards/.test(m.title) ? 'st' : 'team' }; commit(); setTab('squad', 'acad') }}>{/awards/.test(m.title) ? 'Open the youth stats' : 'Open the youth team'}</button>}
       {p && p.club !== -2 && <button className="btn o" onClick={() => { sheet(null); go('player', p.id) }}>View {p.l}</button>}{m.k === 'foe' && w.foe && <button className="btn o" onClick={() => { sheet(null); go('foe') }}>You and {w.foe.name}</button>}</div></div>
 }
 export const openMsg = (m: Msg) => sheet(<Sheet close={() => { sheet(null); commit() }}><MsgView m={m} /></Sheet>)
 const MRow = ({ m }: { m: Msg }) => { const w = W(), p = m.who > 0 ? w.P[m.who] : null, c = m.club >= 0 ? w.C[m.club] : null; return <button className="li" onClick={() => openMsg(m)}>{p ? <PFace p={p} /> : <span style={{ width: 40, display: 'grid', placeItems: 'center', flex: 'none' }}><Crest c={c ?? w.C[w.user]} s={32} /></span>}<div className="g"><div className={'el ' + (m.read ? '' : 'b')}>{m.title}</div><div className="mu sm el">{m.act && !m.act.done ? <span className="ac">Needs your answer</span> : m.act?.done || m.body}</div></div><span className="dm xs nw">{dateStr(m.day, m.yr)}</span>{!m.read && <i style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--ac)', flex: 'none' }} />}</button> }
 
-export function Inbox() { useGame(); const w = W(), [t, T] = useState(S.stack[S.stack.length - 1]?.tab ?? 'all'), L = w.msg.filter(m => t === 'all' || (t === 'act' ? m.act && !m.act.done : t === 'scout' ? ['scout', 'youth'].includes(m.k) : ['bid', 'transfer', 'contract', 'job'].includes(m.k))); return <><Seg v={t} set={T} o={[['all', 'All'], ['act', 'To answer'], ['scout', 'Scouts'], ['deal', 'Transfers']]} /><div className="pn t">{L.slice(0, 60).map(m => <MRow key={m.id} m={m} />)}{!L.length && <p className="mu ct" style={{ padding: 22 }}>Nothing here right now.</p>}</div></> }
+export function Inbox() { useGame(); const w = W(), [t, T] = useState(S.stack[S.stack.length - 1]?.tab ?? 'all'), L = w.msg.filter(m => t === 'all' || (t === 'act' ? m.act && !m.act.done : t === 'scout' ? ['scout', 'youth'].includes(m.k) : ['bid', 'transfer', 'contract', 'job'].includes(m.k))); return <><Seg v={t} set={T} o={[['all', 'All'], ['act', 'To answer'], ['scout', 'Scouts'], ['deal', 'Transfers'], ['con', 'Contracts']]} />{t === 'con' ? <Contracts /> : <div className="pn t">{L.slice(0, 60).map(m => <MRow key={m.id} m={m} />)}{!L.length && <p className="mu ct" style={{ padding: 22 }}>Nothing here right now.</p>}</div>}</> }
 
 
 type N = { day: number; yr: number; t: string; k: string; c: number; p: number }
@@ -67,6 +70,7 @@ export function Home({ play }: { play: () => void }) {
     <div className="top3"><div className="stage"><h1 className="slog"><span>Dream Big.</span><span className="y">Manage Better.</span><svg viewBox="0 0 300 16" aria-hidden="true"><path d="M4 11C90 3 190 2 296 5M60 14c60-5 130-7 190-6" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" /></svg></h1><div className="men3">{hero[1] && <HeroShot p={hero[1]} cls="l" />}{hero[2] && <HeroShot p={hero[2]} cls="r" />}{hero[0] && <HeroShot p={hero[0]} cls="m" />}</div></div><NextMatch play={play} /></div>
     {onNow(w) && <button className="pn row ddb" onClick={() => go('dead')}><span className="num">{hh(w.dd!.h)}</span><span className="g"><b>It is deadline day</b><small>{waiting(w) ? `${waiting(w)} waiting for your answer` : 'The window shuts at 23:00'}</small></span><Ic n="arr" s={20} /></button>}
     <RescueCard />
+    <DealsBox />
     {act0.length > 0 && <Box t="Waiting for you" c="t askb" more="Open inbox" on={() => go('inbox')}>{act0.slice(0, 3).map(x => <MRow key={x.id} m={x} />)}</Box>}
     <Box t={mate(w) ? `${mate(w)!.name}, your assistant` : 'Your assistant'} c="asb" more={mate(w) ? 'Instructions' : 'Find one'} on={() => (mate(w) ? go('ask') : setTab('club', 'staff'))}><Tips n={3} /></Box>
     {w.foe && <Box t="Your rival" c="fob"><FoeCard /></Box>}

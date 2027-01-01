@@ -3,6 +3,7 @@ import { healAges } from '../world/age'
 import { startBiz } from '../world/biz'
 import { flows } from '../world/books'
 import { makeStaff } from '../world/gen'
+import { youthTerms } from '../world/deals'
 import { healAll, mend, sick } from '../world/heal'
 import { healBuild } from '../world/life'
 import { mail } from '../world/mail'
@@ -72,7 +73,7 @@ function oneBalance(w: World & { C: (Club & { budget?: number; wageCap?: number;
 }
 /** each step takes a save from version n to n+1, so any old career can be opened */
 const STEPS: Record<number, (w: any) => void> = { 0: w => { w.sold ??= []; w.tseen ??= {}; w.rel ??= {}; w.past ??= [] }, 1: oneBalance }
-export function migrate(w: any): World { let v = w.v ?? 0; if (v > VERSION) throw new Error('This career was saved by a newer version of the game. Update first.'); const P: any[] = []; for (const p of w.P) if (p) P[p.id] = p; w.P = P; while (v < VERSION) { STEPS[v]?.(w); v++ } w.v = VERSION; healAll(w); healBuild(w); healAges(w); newShapes(w); once(w); coachYears(w); return w as World }
+export function migrate(w: any): World { let v = w.v ?? 0; if (v > VERSION) throw new Error('This career was saved by a newer version of the game. Update first.'); const P: any[] = []; for (const p of w.P) if (p) P[p.id] = p; w.P = P; while (v < VERSION) { STEPS[v]?.(w); v++ } w.v = VERSION; healAll(w); healBuild(w); healAges(w); newShapes(w); once(w); coachYears(w); if (!w.terms) { w.terms = 1; youthTerms(w) } return w as World }
 /** a cup final you played yourself used to be written down twice: keep one of each */
 function once(w: World) { const one = <T extends { yr: number; c: string; club?: number }>(L: T[]) => L.filter((x, i) => L.findIndex(y => y.yr === x.yr && y.c === x.c && y.club === x.club) === i); w.me.tro = one(w.me.tro); for (const c of w.C) c.hon = one(c.hon); for (const x of w.me.career) x.tr = [...new Set(x.tr)]; w.hof = greats(w.hof) }
 /** a great player who had stopped was put into the Hall of Fame again every summer: keep the first time, and every crown */

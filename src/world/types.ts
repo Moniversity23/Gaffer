@@ -1,4 +1,5 @@
 import type { RngState } from '../core/rng'
+import type { Deals } from './deals'
 import type { Pos, Tactics } from '../engine/types'
 import type { Kit } from '../render/human'
 
@@ -13,11 +14,13 @@ export interface Player {
   mor: number; cond: number; sharp: number; inj: number; injN: string; susp: number; form: number[]
   st: PSeason; hist: SeasonLine[]; caps: number; cg: number; pers: number
   club: number; sq: 0 | 1 | 2 // first team, reserves, youth
-  loan: { from: number; until: number; opt: number; share: number } | null
+  loan: { from: number; until: number; opt: number; share: number; sq?: 0 | 1 | 2 } | null // `sq`: the squad he comes back to
   list: 0 | 1 | 2 // transfer-listed, loan-listed
   tr: string; want: string; role: number; joined: number; paid: number; home: number // home-grown club
   ac?: 1 // came through your academy
   lad?: 1 // a local boy who fills the youth team. He leaves at 20 unless you want him
+  cu?: 1 // he has been asked up to your first team
+  yh?: { yr: number; club: number; ap: number; g: number; as: number; av: number }[] // his seasons in your youth team
   buy?: Buy // how he came to your club, kept while he is there
   trait: number[]; log: number[] // overall at each season's end and month
 }
@@ -57,13 +60,13 @@ export interface Msg { id: number; day: number; yr: number; k: string; title: st
 export interface MsgAct { k: string; opts: { t: string; e: string }[]; d: any; done: string }
 /** one question at a press conference. Each answer says what it does, so the page can show it and nothing is hidden. */
 export type Fx = [k: 'fans' | 'board' | 'mood' | 'kids' | 'rep' | 'man' | 'rel' | 'them', v: number, id?: number]
-export interface Ask { by: string; of: string; q: string; who: number; vote?: 1; a: { t: string; r: string; h: string; fx: Fx[]; who?: number }[] }
+export interface Ask { by: string; of: string; q: string; who: number; vote?: 1; /** about a contract that ends */ deal?: 1; a: { t: string; r: string; h: string; fx: Fx[]; who?: number }[] }
 /** a press conference: the letter that called it (or -1), the question you are at, and the answers so far */
-export interface Room { m: number; t: string; i: number; L: Ask[]; got: number[] }
+export interface Room { m: number; t: string; i: number; L: Ask[]; got: number[]; /** about the young player’s night */ y?: 1; /** after a ceremony */ n?: 1 }
 /** the race for the world's best player: five names, their votes, yours, and the winner once the night has come */
 export interface Gala { yr: number; L: { id: number; pts: number; club: number }[]; vote: number; push: number; win: number; out?: 1; said?: 1; say?: string[]; x?: string }
 /** a season on one page, written the day it ends */
-export interface Review { yr: number; club: number; tier: number; pos: number; aim: number; was: number; w: number; d: number; l: number; gf: number; ga: number; tro: string[]; move: '' | 'up' | 'down'; goals: [number, number]; best: [number, number]; win: string; cash: [number, number]; coach: string; coachClub: number; mine: 0 | 1; crown: number }
+export interface Review { yr: number; club: number; tier: number; pos: number; aim: number; was: number; w: number; d: number; l: number; gf: number; ga: number; tro: string[]; move: '' | 'up' | 'down'; goals: [number, number]; best: [number, number]; win: string; cash: [number, number]; coach: string; coachClub: number; mine: 0 | 1; crown: number; young?: number; kids?: { pos: number; win: 0 | 1; best: number; say: string; aw: string[]; up: number } }
 export interface Bid { id: number; pid: number; from: number; to: number; fee: number; kind: 'buy' | 'loan'; opt: number; sellOn: number; day: number; st: 'open' | 'agreed' | 'rejected' | 'lost' | 'done'; round: number; rivals: number[] }
 /** the last day of a transfer window, played by the hour */
 export interface Dead {
@@ -91,7 +94,7 @@ export interface YStat { ap: number; g: number; as: number; rt: number; min: num
 /** one game of the under-20 league. pl: who played for us, with minutes, rating, goals and assists; fill: boys on trial who made up the numbers */
 export interface YGame { rd: number; day: number; h: number; a: number; hg: number; ag: number; pl?: [number, number, number, number, number][]; mom?: number; fill?: number }
 /** the youth team's season. rd: rounds played; way: whom the coach picks; win: the champions */
-export interface Youth { club: number; yr: number; t: number[]; lv: number[]; table: Row[]; rd: number; g: YGame[]; st: Record<number, YStat>; way: 'win' | 'all' | 'best'; win?: number }
+export interface Youth { club: number; yr: number; t: number[]; lv: number[]; table: Row[]; rd: number; g: YGame[]; st: Record<number, YStat>; way: 'win' | 'all' | 'best'; win?: number; /** the boys of the other clubs: club, games, goals, assists, marks added up, clean sheets */ far?: Record<number, number[]> }
 /** a man in intense training. left: weeks to go, from: his skills when he began, r: his exact rating then */
 export interface Extra { pid: number; left: number; from: number[]; r: number }
 /** something you have asked of your assistant. pid: about one man, 0 for the team; v: how, or how much; the rest is where things stood when you asked: games played, his games, minutes and rating */
@@ -110,12 +113,14 @@ export interface World {
   habit?: Tactics[]; once?: { was: Partial<Tactics>; now: Partial<Tactics> } // how you set up in your last games, and a plan meant for one match only
   dd?: Dead | null; foe?: Foe | null; foes?: { name: string; h: [number, number, number]; yr: number; how: string }[] // a transfer window's last day, your enemy, and the old ones
   yt?: Youth; yts?: { yr: number; club: number; pos: number; win: 0 | 1 }[] // your youth team's season, and how the earlier ones ended
+  dl?: Deals // contracts that end this season, and what you decided about them
+  terms?: 1 // youth deals last until a boy turns 20
   xt?: Extra[]; xr?: Record<number, number> // intense training: who is in it, and the day from which a man may go again
   ord?: Order[]; did?: { d: number; t: string[]; was: number[]; now: number[] } // what you asked your assistant to do, and what he changed for the match of day d (the eleven before and after)
   shapes?: 1 // the other coaches know the versions of a shape
   ages?: 1 // everybody gets older on the first day of a season, and missed birthdays have been made up
   res?: Rescue // the rescue of the day
-  gala?: Gala; room?: Room | null; spoke?: number; rev?: Review // the award race, an open press conference, the last match you spoke about, last season on one page
+  gala?: Gala; /** the same race for the best player of 21 or younger */ young?: Gala; room?: Room | null; spoke?: number; rev?: Review // the award race, an open press conference, the last match you spoke about, last season on one page
 }
 export const NATS: Record<Nat, { name: string; flag: string; grps: [string, number][]; lv: [number, number]; tv: number; l1: string; l2: string; cup: string }> = {
   ENG: { name: 'England', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', grps: [['eng', 46], ['fra', 8], ['spa', 7], ['por', 7], ['nga', 4], ['waf', 5], ['nld', 5], ['ger', 3], ['nor', 4], ['ita', 2], ['sla', 3], ['jpn', 2], ['kor', 1], ['ara', 2]], lv: [77, 67], tv: 1, l1: 'Premier Division', l2: 'Championship Division', cup: 'English Crown Cup' },
@@ -138,4 +143,6 @@ export const GRP_NAME: Record<string, string> = { eng: 'British Isles', spa: 'Sp
 export const TRAITS = ['Clinical finisher', 'Speedster', 'Playmaker', 'Dead-ball specialist', 'Aerial threat', 'Ball winner', 'Long-shot taker', 'Engine', 'Flair', 'Shot stopper', 'Sweeper keeper', 'Rock at the back', 'Big-game player', 'Injury prone', 'Leader of men'] as const
 export const newSeason = (): PSeason => ({ ap: 0, g: 0, as: 0, yc: 0, rc: 0, cs: 0, rt: 0, mom: 0, min: 0 })
 /** the places in a full squad, first team and cover */
+/** beds in the youth house: boys may stay until they are 20, so the youth team can hold this many */
+export const YROOM = 30
 export const SQUAD: Pos[] = ['GK', 'GK', 'GK', 'CB', 'CB', 'CB', 'CB', 'LB', 'LB', 'RB', 'RB', 'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM', 'LW', 'LW', 'RW', 'RW', 'ST', 'ST', 'ST']

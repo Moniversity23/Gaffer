@@ -5,7 +5,7 @@ import { Match } from '../engine/match'
 import type { MatchSetup, MatchState, MEvent } from '../engine/types'
 import { clubStr, newCareer, setupMatch } from './game'
 import { makeWorld } from './gen'
-import { NATS, type Fixture, type Rescue, type World } from './types'
+import { NATS, type Fixture, type Rescue, type World, YROOM } from './types'
 import { prospect } from './life'
 import { mail } from './mail'
 import { squad } from './season'
@@ -111,7 +111,7 @@ export function settle(w: World, n: number, stars: number, score = ''): Paid {
   let gift: Paid['gift'] = null
   if (fresh && b.run % WEEK === 0) {
     const c = w.C[w.user]
-    if (c && !w.over && squad(w, c.id, 2).length < 24) { const p = prospect(w, c.id, NATS[c.nat].grps[0][0], pick(w.rng, ['ST', 'LW', 'RW', 'AM', 'CM', 'CB'] as const), Math.min(5, (w.acad.home ?? 1) + 2), 16); gift = { id: p.id, name: `${p.f} ${p.l}` }; mail(w, 'youth', `${p.f} ${p.l} wants to play for you`, `He is 16, and he has watched your rescues ${b.run} days in a row. He asked your youth coach for a trial, and the coach did not let him go home. He has joined your youth team.`, { who: p.id }) }
+    if (c && !w.over && squad(w, c.id, 2).length < YROOM) { const p = prospect(w, c.id, NATS[c.nat].grps[0][0], pick(w.rng, ['ST', 'LW', 'RW', 'AM', 'CM', 'CB'] as const), Math.min(5, (w.acad.home ?? 1) + 2), 16); gift = { id: p.id, name: `${p.f} ${p.l}` }; mail(w, 'youth', `${p.f} ${p.l} wants to play for you`, `He is 16, and he has watched your rescues ${b.run} days in a row. He asked your youth coach for a trial, and the coach did not let him go home. He has joined your youth team.`, { who: p.id }) }
     else w.me.xp += 200
   }
   return { n, stars, was, xp, run: b.run, fresh, gift, score, left: canTry(b) ? TRIES - b.tries : 0 }

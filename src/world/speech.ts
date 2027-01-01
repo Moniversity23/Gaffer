@@ -1,7 +1,7 @@
 import { hash } from '../core/rng'
 import { ord, position } from './life'
 import { nm } from './market'
-import { CROWN } from './press'
+import { prize, type Race, race } from './press'
 import { type Player, type World } from './types'
 
 // What the best player in the world says with the crown in his hands. It is about his own season and his own life: goals or clean sheets, trophies, how close the vote was, who brought him up.
@@ -52,8 +52,8 @@ function thanks(w: World, p: Player): string[] {
   return L
 }
 /** a word for the others on the chairs */
-function rivals(w: World, p: Player): string[] {
-  const g = w.gala!, two = w.P[g.L[1]?.id], gap = g.L[0].pts - (g.L[1]?.pts ?? 0); if (!two) return []
+function rivals(w: World, p: Player, y: Race): string[] {
+  const g = race(w, y)!, two = w.P[g.L[1]?.id], gap = g.L[0].pts - (g.L[1]?.pts ?? 0); if (!two) return []
   if (two.club === p.club) return [`${two.l}, we sit next to each other every morning. Next year you may have this seat.`, `Half of this is yours, ${two.l}. You can have it at weekends.`, `${two.l} came second, and I know who passes to whom at our club. Thank you, my friend.`]
   if (gap <= 40) return [`${two.l}, it was as close as it can be. You would have been a fine winner too.`, `${n$(gap, 'point')}! ${two.l}, I will buy you dinner.`, `${two.l}, I was sure that they would read out your name.`]
   return [`${nm(two)}, playing against you makes me better. Please stop for a while.`, `To the other four on these chairs: you pushed me all season. Thank you.`, `${two.l}, see you on the pitch. I expect you to be angry.`]
@@ -66,9 +66,22 @@ function bye(w: World, p: Player, times: number): string[] {
   return ['Tomorrow at nine I am back on the training ground. Good night!', 'This is for every child who kicks a ball against a wall tonight. Keep going.', 'Now I would like to go and dance. Thank you, and good night!', `I want this feeling again. See you next year.`]
 }
 
+/** how a young winner opens, again by the man he is */
+const FIRST: string[][] = [
+  ['Good evening. I have never made a speech, so I asked my old teacher to read this first.', 'Thank you. I will frame this, and then I will train.', 'Good evening. I know how far it is from here to the top. I have counted the steps.'],
+  ['This is a beautiful star. There is also a crown, next week. I have seen it.', 'I told everybody at school. Nobody believed me. Good evening, everybody at school!', 'Young player of the year. One day I want to win it without the first word.'],
+  ['I still live ten minutes from the training ground, and I like it there.', 'The kit man gave me my first boots. This is for him.', 'I see my old team-mates at the back. Lads, we did this together.'],
+  ['They said that I was too small, too wild and too loud. I am still loud!', 'I was sent home from training twice when I was fifteen. Thank you for letting me back in.', 'I am not going to cry. I am NOT going to cry.'],
+  ['Is there food after this? Good. Hello, everybody.', 'I thought that they had sent the letter to the wrong house.', 'Nice star. My little sister wants it for her room.'],
+  ['There are ten boys who played beside me in the under-twelves. I carry this for all of them.', 'I am the youngest in our dressing room, and they listen to me all the same. Thank you for that.', 'One star, and a whole team behind it. You cannot see them from here, but I can.'],
+  ['Two years ago I was on nobody’s list. Hello.', 'I ran to training when there was no bus. I would do it again.', 'Somebody wrote that I would not make it. I kept the newspaper.'],
+  ['My mother ironed this shirt three times. Please look at the shirt.', 'They told me to thank everybody, so: everybody, thank you.', 'I practised this walk in our corridor. I fell over twice.'],
+]
+const LATER = (p: Player) => [`I am ${p.age}. I will see you here again.`, 'Mum, you can stop crying now. Good night, everybody!', 'I still have to be home by midnight. Thank you, and good night!', 'This is where it starts. Thank you!', 'To every boy and girl on a bench tonight: keep your boots on. Good night!', 'Next time I come for the crown. Good night!']
 /** the speech of the man who has just won, five short lines. The same evening always gives the same words. */
-export function speech(w: World): string[] {
-  const g = w.gala; if (!g?.win) return []; const p = w.P[g.win]; if (!p) return []
-  const times = 1 + w.awards.filter(a => a.t === CROWN && a.pid === p.id && a.yr < g.yr).length, say = (k: number, L: string[]) => L.length ? L[(hash(w.seed, k) % 97 + g.yr) % L.length] : ''
-  return [say(1, times > 2 ? MANY(times) : times === 2 ? AGAIN : HELLO[p.pers] ?? HELLO[0]), say(2, season(w, p)), say(3, hash(w.seed, g.yr, 9) % 3 ? team(w, p) : rivals(w, p)), say(4, thanks(w, p)), say(5, bye(w, p, times))].filter(Boolean)
+export function speech(w: World, y: Race = 0): string[] {
+  const g = race(w, y); if (!g?.win) return []; const p = w.P[g.win]; if (!p) return []
+  const times = 1 + w.awards.filter(a => a.t === prize(y) && a.pid === p.id && a.yr < g.yr).length, say = (k: number, L: string[]) => L.length ? L[(hash(w.seed, k + y * 50) % 97 + g.yr) % L.length] : ''
+  const L = [say(1, times > 2 ? MANY(times) : times === 2 ? AGAIN : (y ? FIRST : HELLO)[p.pers] ?? HELLO[0]), say(2, season(w, p)), say(3, hash(w.seed, g.yr, 9 + y) % 3 ? team(w, p) : rivals(w, p, y)), say(4, thanks(w, p)), say(5, y ? LATER(p) : bye(w, p, times))].filter(Boolean)
+  return y ? L.map((x, i) => (i && i < 4 ? x.replace(/\bcrowns\b/g, 'stars').replace(/\bcrown\b/g, 'star') : x)) : L // the young ones win a silver star
 }

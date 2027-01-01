@@ -1,5 +1,6 @@
 import { vex } from './foe'
 import { clamp } from '../core/math'
+import { partings } from './deals'
 import { chance, gauss, int, pick, range, rnd, shuffle } from '../core/rng'
 import type { Pos } from '../engine/types'
 import { BASES, FORMATIONS, keyOf, letterOf, suits } from '../engine/tactics'
@@ -44,7 +45,8 @@ export const going = (p: Player, to: Club) => fairWage(p.ovr + Math.max(0, p.pot
 const tidy = (v: number) => Math.round(v / 50) * 50
 /** the weekly wage he has in mind. A boy you raised or a talent you found asks his own club for less, and never leaps from pocket money to a star's pay in one go. */
 export function wantWage(p: Player, to: Club): number {
-  const f = going(p, to); if (p.club !== to.id) return tidy(Math.max(f * 1.05, p.club >= 0 ? p.wage * 1.08 : f * 0.8))
+  // a man who grew up at a club comes back to it for a little less
+  const f = going(p, to), back = p.home === to.id ? 0.86 : 1; if (p.club !== to.id) return tidy(Math.max(f * 1.05 * back, p.club >= 0 ? p.wage * (back < 1 ? 1 : 1.08) : f * 0.8 * back))
   const o = roots(p), b = f * 1.05 * bond(p); return tidy(o ? Math.max(p.wage * 1.05, Math.min(b, Math.max(p.wage * 2.5, f * 0.32))) : Math.max(p.wage * (p.age > 31 ? 0.8 : 1.05), b))
 }
 
@@ -67,15 +69,17 @@ export function movePlayer(w: World, p: Player, to: number, fee: number, wage: n
   if (F && fee) { money(w, F, 'Transfers in', fee); for (const s of w.sold.filter(s => s.pid === p.id && s.to === from)) { const cut = Math.round((fee * s.pct) / 100); money(w, F, 'Transfers out', -cut); money(w, w.C[s.from], 'Transfers in', cut); if (s.from === w.user) mail(w, 'transfer', `Sell-on clause pays ${eur(cut)}`, `${nm(p)} has moved from ${F.name} to ${C.name} for ${eur(fee)}. Your ${s.pct}% clause earns the club ${eur(cut)}.`, { who: p.id }) } w.sold = w.sold.filter(s => s.pid !== p.id) }
   if (fee) money(w, C, 'Transfers out', -fee)
   if (to === w.user && w.foe) { if (w.foe.club === from && F) vex(w, 7, `You bought ${p.l} from his team`); else if (w.bids.some(b => b.pid === p.id && b.to === to && b.rivals.includes(w.foe!.club))) vex(w, 5, `You signed ${p.l}, and he wanted him too`) } else if (from === w.user && w.foe?.club === to) vex(w, -3, `He bought ${p.l} from you`)
+  // a boy you raised who signs for somebody else pays you back a little: his new club owes you for the years you trained him
+  if (from < 0 && to !== w.user && p.home === w.user && p.age <= 23 && w.C[w.user]) { const pay = Math.min(C.cash * 0.1, nice(Math.max(2000, p.val * 0.15))); if (pay >= 1000) { money(w, C, 'Transfers out', -pay); money(w, w.C[w.user], 'Transfers in', pay); mail(w, 'transfer', `${eur(pay)} for raising ${p.l}`, `${nm(p)} has found a club: ${C.name}. They owe you ${eur(pay)} for the years you trained him.`, { who: p.id, club: to }) } }
   if (o.sellOn && from >= 0) w.sold.push({ pid: p.id, from, to, pct: o.sellOn })
   p.club = to; p.sq = 0; p.wage = wage; p.until = w.yr + yrs; p.clause = o.clause ?? 0; p.list = 0; p.want = ''; p.loan = null; p.joined = w.yr; p.paid = fee; p.mor = clamp(p.mor + 10, 40, 95); p.sharp = Math.min(p.sharp, 70); p.role = 0
-  p.val = value(p.ovr, p.age, p.pot, p.until - w.yr); delete p.buy; delete p.ac; if (to === w.user) stir(C, p, 1); if (from === w.user && F) stir(F, p, -0.5); if (to === w.user) p.buy = { v: p.val, paid: fee, yr: w.yr, ovr: p.ovr, age: p.age, ap: from === to ? 0 : p.st.ap }
+  p.val = value(p.ovr, p.age, p.pot, p.until - w.yr); delete p.buy; delete p.ac; if (p.home === to && to === w.user) p.ac = 1; if (to === w.user) stir(C, p, 1); if (from === w.user && F) stir(F, p, -0.5); if (to === w.user) p.buy = { v: p.val, paid: fee, yr: w.yr, ovr: p.ovr, age: p.age, ap: from === to ? 0 : p.st.ap }
   for (const c of [F, C]) if (c) c.xi = c.xi.map(i => (i === p.id ? 0 : i))
   if (fee > 3.5e7 || (to === w.user || from === w.user) || (F && F.nat === w.C[w.user]?.nat && fee > 1.2e7)) news(w, `${nm(p)} joins ${C.name}${F ? ` from ${F.name}` : ''}${fee ? ` for ${eur(fee)}` : ' on a free transfer'}`, 'transfer', to, p.id)
   if (fee && (!w.rec.fee || fee > w.rec.fee.v)) w.rec.fee = { v: fee, t: `${nm(p)} → ${C.name} (${eur(fee)})` }
 }
-export function loanOut(w: World, p: Player, to: number, weeks: number, share: number, opt = 0) { p.loan = { from: p.club, until: w.day + weeks * 7, opt, share }; p.club = to; p.sq = 0; p.list = 0; news(w, `${nm(p)} joins ${w.C[to].name} on loan from ${w.C[p.loan.from].name}`, 'transfer', to, p.id) }
-export function endLoan(w: World, p: Player) { if (!p.loan) return; const o = p.loan; p.club = o.from; p.loan = null; p.sq = p.age < 19 ? 2 : 0; if (o.from === w.user) mail(w, 'transfer', `${p.l} is back from his loan`, `${nm(p)} returns after ${p.st.ap} appearances and ${p.st.g} goals this season. His coaches rate him ${p.ovr} now.`, { who: p.id }) }
+export function loanOut(w: World, p: Player, to: number, weeks: number, share: number, opt = 0) { p.loan = { from: p.club, until: w.day + weeks * 7, opt, share, sq: p.sq }; p.club = to; p.sq = 0; p.list = 0; news(w, `${nm(p)} joins ${w.C[to].name} on loan from ${w.C[p.loan.from].name}`, 'transfer', to, p.id) }
+export function endLoan(w: World, p: Player) { if (!p.loan) return; const o = p.loan; p.club = o.from; p.loan = null; p.sq = (o.sq ?? (p.age < 19 ? 2 : 0)) === 2 && p.age < 20 ? 2 : o.sq === 1 ? 1 : 0; if (o.from === w.user) mail(w, 'transfer', `${p.l} is back from his loan`, `${nm(p)} returns after ${p.st.ap} appearances and ${p.st.g} goals this season. His coaches rate him ${p.ovr} now.`, { who: p.id }) }
 
 // ───────── you, at the table ─────────
 /** make or raise an offer. The club answers there and then, the way a phone call goes. */
@@ -96,7 +100,8 @@ export function makeBid(w: World, p: Player, fee: number, o: { kind?: 'buy' | 'l
 }
 export interface Terms { wage: number; yrs: number; clause: number; bonus: number; role: number }
 /** the agent takes his part of a fee. A man without a club has no fee, so he asks for a signing-on payment instead: about a seventh of what he would be worth under contract. */
-export const agentFee = (p: Player, wage: number, fee: number) => nice(Math.max(wage * 6, p.club < 0 ? value(p.ovr, p.age, p.pot, 3) * 0.14 : fee * 0.045) * (p.pers === 1 ? 1.4 : 1))
+/** a boy you raised has no agent yet, so he costs nothing but his wage */
+export const agentFee = (p: Player, wage: number, fee: number) => p.ac && p.age <= 21 ? 0 : nice(Math.max(wage * 6, p.club < 0 ? value(p.ovr, p.age, p.pot, 3) * 0.14 : fee * 0.045) * (p.pers === 1 ? 1.4 : 1))
 /** a wage as an agent says it: rounded up to what `eur` shows, so the figure he names is a figure he takes */
 const up = (n: number) => { const q = n >= 1e6 ? 1e5 : n > 9900 ? 1e3 : n >= 1e3 ? 100 : 50; return Math.ceil(n / q) * q }
 /** personal terms, for signings and renewals alike */
@@ -183,7 +188,7 @@ export function aiMarket(w: World) {
 }
 /** a letter with an offer for one of your players. `x` is said on top of the usual words. */
 export function bidLetter(w: World, p: Player, t: Club, fee: number, max: number, x = '') {
-  mail(w, 'bid', `${t.name} bid ${eur(fee)} for ${p.l}`, `${x}Clubs would usually pay about ${eur(worth(w, p))} for ${nm(p)}. ${p.want === 'leave' ? 'He has already told you he wants to go. ' : ''}${importance(w, p) > 0.6 ? 'He is a key man and hard to replace.' : 'You have cover in his position.'}`, { who: p.id, club: t.id, act: { k: 'bid', d: { pid: p.id, to: t.id, fee, max, n: 0 }, done: '', opts: [{ t: `Accept ${eur(fee)}`, e: 'yes' }, { t: 'Ask for 20% more', e: 'more' }, { t: 'Reject', e: 'no' }] } })
+  mail(w, 'bid', `${t.name} bid ${eur(fee)} for ${p.l}`, `${x}Clubs would usually pay about ${eur(worth(w, p))} for ${nm(p)}. ${p.want === 'leave' ? 'He has already told you he wants to go. ' : ''}${importance(w, p) > 0.6 ? 'He is a key man and hard to replace.' : 'You have cover in his position.'}${p.until <= w.yr + 1 && p.age >= 19 ? ' His contract ends this summer, so without a new one he could then leave for nothing.' : ''}`, { who: p.id, club: t.id, act: { k: 'bid', d: { pid: p.id, to: t.id, fee, max, n: 0 }, done: '', opts: [{ t: `Accept ${eur(fee)}`, e: 'yes' }, { t: 'Ask for 20% more', e: 'more' }, { t: 'Reject', e: 'no' }] } })
 }
 function offload(w: World, c: Club, mine: Player[]) { const x = mine.filter(p => p.sq !== 2 && !p.loan).sort((a, b) => a.ovr + (a.pot - a.ovr) * 0.4 - b.ovr - (b.pot - b.ovr) * 0.4)[0]; if (!x) return; const to = w.C.filter(k => k.id !== c.id && k.id !== w.user && Math.abs(50 + (k.rep - 4) / 2.45 - x.ovr) < 4 && purse(w, k) > x.val * 0.6); if (to.length) movePlayer(w, x, pick(w.rng, to).id, nice(x.val * 0.7), x.wage, 2) }
 /** how many of a side play at each place */
@@ -209,7 +214,7 @@ function incoming(w: World, R: Player[][]) {
 }
 /** too few men left to play a season: the best of those who may go get one more year, so a club is never left without a team */
 function stopgap(w: World) {
-  const c = w.C[w.user], all = w.P.filter(p => p && p.club === c?.id && !p.loan), L = all.filter(p => p.until <= w.yr && p.want !== 'leave' && p.age < 36).sort((a, b) => b.ovr - a.ovr), S = all.filter(p => p.until > w.yr), got: Player[] = [], take = (p?: Player) => { if (!p) return; L.splice(L.indexOf(p), 1); S.push(p); got.push(p); p.until = w.yr + 1; p.wage = Math.max(p.wage, Math.round(wantWage(p, c) / 5) * 5) }
+  const c = w.C[w.user], all = w.P.filter(p => p && p.club === c?.id && !p.loan && p.sq !== 2), L = all.filter(p => p.until <= w.yr && p.want !== 'leave' && p.age < 36).sort((a, b) => b.ovr - a.ovr), S = all.filter(p => p.until > w.yr), got: Player[] = [], take = (p?: Player) => { if (!p) return; L.splice(L.indexOf(p), 1); S.push(p); got.push(p); p.until = w.yr + 1; p.wage = Math.max(p.wage, Math.round(wantWage(p, c) / 5) * 5) }
   if (!S.some(p => p.pos === 'GK') || (S.length < 18 && S.filter(p => p.pos === 'GK').length < 2)) take(L.find(p => p.pos === 'GK')); while (S.length < 18 && L.length) take(L[0])
   if (got.length) mail(w, 'contract', got.length > 1 ? `${got.length} men stay one more year` : `${got[0].l} stays one more year`, `Their contracts were over, and without them you would not have a full squad. The club gave ${got.map(p => p.l).join(', ')} one more year. Find new men or longer deals before next summer.`)
 }
@@ -224,8 +229,9 @@ export function contracts(w: World) {
     if (p.club !== w.user && p.want && chance(w.rng, 0.6)) p.want = ''
     if (spare.has(p)) { p.club = -1; p.list = 0; p.want = ''; return }
     if (p.until <= w.yr) {
-      if (p.club === w.user) { mail(w, 'contract', `${p.l} has left on a free`, `${nm(p)}'s contract ended and was not renewed.`, { who: p.id }); p.club = -1; p.want = ''; p.list = 0; return }
+      if (p.club === w.user) return // your own men: see partings()
       const c = w.C[p.club], keep = p.age < 35 && (p.ovr > c.str - 7 || (p.sq === 2 && p.pot > c.str - 4)) && chance(w.rng, gem(c, p) ? 0.97 : 0.86); if (keep) { p.until = w.yr + int(w.rng, 1, p.age > 30 ? 2 : 4); p.wage = fairWage(p.ovr, p.age, c.rep) } else { p.club = -1; p.list = 0; p.want = '' }
     } else if (p.club !== w.user && p.until - w.yr === 1 && p.ovr > w.C[p.club].str - 4 && chance(w.rng, 0.62)) { p.until += int(w.rng, 2, 4); p.wage = Math.max(p.wage, fairWage(p.ovr, p.age, w.C[p.club].rep)) }
   })
+  partings(w)
 }

@@ -5,6 +5,7 @@ import type { MatchPlayer, MatchSetup, MatchTeam, Pos, Tactics } from '../engine
 import { clash, makePlayer, makeStaff, makeWorld } from './gen'
 import { mail, news } from './mail'
 import { aiMarket, contracts, endLoan, eur, loanOut, movePlayer, nice, nm, wantWage } from './market'
+import { dealsDay, youthTerms } from './deals'
 import { deadlineDay, morning, onNow, openDay, run } from './deadline'
 import { foeAfter, foeDay, foeOut, foeSeason, foeSummer, keen } from './foe'
 import { helpDay, helpTeam, planOver, usualPlan } from './help'
@@ -16,8 +17,8 @@ import { nameOf, outlook } from './books'
 import { does } from './build'
 import { inExtra, TIRED } from './extra'
 import { ordersSeason, ordersWeek, pickFor, wishes } from './orders'
-import { leavers, youth, youthDay } from './youth'
-import { CROWN, crownNight, line, LISTED, merit, NIGHT, seenNight, shortlist, skip } from './press'
+import { bookYouth, youth, youthDay } from './youth'
+import { CROWN, crownNight, line, LISTED, LISTED_Y, may, merit, NIGHT, NIGHT_Y, promise, seenNight, shortlist, skip, YOUNG } from './press'
 import { review } from './review'
 import { older, yearLetter } from './age'
 import { loadOf, mend, ok, sick } from './heal'
@@ -42,7 +43,7 @@ export function newCareer(o: NewCareer, pre?: World): World {
 }
 export const clubStr = (w: World, c: Club) => { const l = squad(w, c.id, 0).sort((a, b) => b.ovr - a.ovr).slice(0, 14); return l.reduce((s, p) => s + p.ovr, 0) / Math.max(1, l.length) }
 function joinClub(w: World, c: Club, first: boolean) {
-  const r = w.rng; w.user = c.id; w.over = 0; w.offers = []; w.bids = []
+  const r = w.rng; w.user = c.id; w.over = 0; w.offers = []; w.bids = []; w.terms = 1; youthTerms(w)
   w.staff = (c.own ? (['assistant', 'coach', 'scout', 'youth'] as const) : (['assistant', 'coach', 'coach', 'scout', 'scout', 'physio', 'analyst', 'youth'] as const)).map((k, i) => makeStaff(r, w.mid++ + i, k, 28 + c.rep * 0.5, c.nat, w.yr)); pool(w)
   w.acad = first ? { home: clamp(Math.round(c.fac.youth / 3), 1, 4), waf: 0, sam: 0, eur: 0, eas: 0 } : { ...w.acad, home: Math.max(1, Math.round(c.fac.youth / 3)) }
   c.board = 62; c.tac = { ...c.tac, formation: c.tac.formation }; const s = pickXI(squad(w, c.id), c.tac.formation); c.xi = s.xi; c.bench = s.bench
@@ -101,8 +102,8 @@ function daily(w: World) {
   if (w.day === 238) intake(w)
   lapse(w)
   if (w.room && w.room.m <= 0) w.room = null // a room you walked out of is empty the next day
-  if (w.day === LISTED) shortlist(w); if (w.day === NIGHT) crownNight(w)
-  if (w.day === 150) { const ex = squad(w, w.user).filter(p => p.until <= w.yr + 1 && !p.loan && p.until - w.yr <= 1).slice(0, 8); if (ex.length) mail(w, 'contract', `${ex.length} contracts running down`, `${ex.map(p => p.l).join(', ')} can leave for nothing when their deals end. Open their profiles to talk terms.`, {}) }
+  if (w.day === LISTED_Y) shortlist(w, 1); if (w.day === LISTED) shortlist(w); if (w.day === NIGHT_Y) crownNight(w, 1); if (w.day === NIGHT) crownNight(w)
+  dealsDay(w)
   foeDay(w); youthDay(w); if (w.day % 7 === 0) ordersWeek(w); helpDay(w)
   w.bids = w.bids.filter(b => b.st === 'open' || (w.day >= b.day && w.day - b.day < 20))
 }
@@ -138,7 +139,10 @@ export function setupMatch(w: World, f: Fixture): MatchSetup {
   const mk = (id: number, home: boolean): MatchTeam => {
     const c = w.C[id], me = id === w.user, s = me ? { xi: c.xi, bench: c.bench } : pickXI(R[id], c.tac.formation), N = nums(R[id]); let tac: Tactics = { ...c.tac }
     const up = keen(w, id), L = me ? 0 : Math.min(5, c.mgr.lvl + (up ? 1 : 0)); if (!me && (L >= 3 || up)) tac = prepare(w, c, tac, id === f.h, up ? 5 : L)
-    const pl = [...s.xi, ...s.bench].map(i => w.P[i]).filter(Boolean), cap = pl.slice(0, 11).reduce((b, p, i) => (at(p, 'lea') + p.age > at(pl[b], 'lea') + pl[b].age ? i : b), 0)
+    const pl = [...s.xi, ...s.bench].map(i => w.P[i]).filter(Boolean)
+    // a club with hardly anybody left sends out whoever it has, hurt or banned, so that the match can be played
+    if (pl.length < 11) for (const p of [...R[id]].sort((a, b) => +(a.inj > 0) - +(b.inj > 0) || b.ovr - a.ovr)) if (pl.length < 11 && !pl.includes(p)) pl.push(p)
+    const cap = pl.slice(0, 11).reduce((b, p, i) => (at(p, 'lea') + p.age > at(pl[b], 'lea') + pl[b].age ? i : b), 0)
     const ix = (id: number | undefined) => { const i = id ? pl.findIndex(p => p.id === id) : -1; return i >= 0 && i < 11 ? i : undefined }, tk = me ? c.tk : undefined
     const T: MatchTeam = { name: c.name, players: pl.map(p => mp(p, N.get(p.id) ?? 99)), tactics: tac, ai: L, home, captain: ix(tk?.cap) ?? cap, penTaker: ix(tk?.pen), fkTaker: ix(tk?.fk), cornerTaker: ix(tk?.cor) }; if (me && w.ord?.length) T.wish = wishes(w, T); return T
   }
@@ -169,6 +173,10 @@ export function finishMatch(w: World, f: Fixture, m: Match): Report {
       if (x.inj) { injure(w, p); if (p.club === w.user) mail(w, 'medical', `${p.l}: ${p.injN.toLowerCase()}`, `The scan is back. He will be out for about ${Math.ceil(p.inj / 7)} week${p.inj > 7 ? 's' : ''}.`, { who: p.id }) }
     }
   }
+  // a boy of the youth team in the squad for a real match: that is his first call-up
+  if (!friendly) for (const t of m.set.teams) for (const x of t.players) { const p = w.P[x.id]; if (p?.club === w.user && p.sq === 2) p.cu = 1 }
+  // one of your own plays his very first game: the stands, the board and the boys behind him like to see that
+  if (!friendly) for (const i of Object.keys(rt).map(Number)) { const p = w.P[i], my = w.C[w.user]; if (p?.club !== w.user || p.home !== w.user || p.st.ap !== 1 || p.hist.some(h => h.club === w.user && h.ap > 0)) continue; my.fans = clamp(my.fans + 1, 0, 100); my.board = clamp(my.board + 0.5, 0, 100); p.mor = clamp(p.mor + 6, 0, 100); for (const q of squad(w, w.user)) if (q.sq === 2) q.mor = clamp(q.mor + 2, 0, 100); news(w, `${nm(p)}, ${p.age} and one of their own, plays his first game for ${my.name}`, 'record', w.user, p.id) }
   if (mvp >= 0) w.P[mvp].st.mom++
   for (const t of [f.h, f.a]) for (const p of squad(w, t)) if (p.susp > 0) p.susp--
   const g0 = w.C[f.h].cash; book(w, f); const gate = f.n ? 0 : w.C[f.h].cash - g0, me = w.me, mine = f.h === w.user ? f.hs - f.as : f.as - f.hs, opp = w.C[f.h === w.user ? f.a : f.h], my = w.C[w.user], ko = f.ko && mine === 0 ? (winner(f) === w.user ? 1 : -1) : 0
@@ -183,7 +191,7 @@ export function finishMatch(w: World, f: Fixture, m: Match): Report {
   news(w, `${w.C[f.h].name} ${f.hs}-${f.as} ${w.C[f.a].name}${f.ph || f.pa ? ` (${f.ph}-${f.pa} pens)` : ''}`, 'result', w.user); if (sick(w)) mend(w); return { f, gate, mvp, rt, ach: achieve(w) }
 }
 
-export const ACH: Record<string, [string, string]> = { win1: ['Off the mark', 'Win your first match'], win50: ['Fifty up', 'Win 50 matches'], win200: ['Double century', 'Win 200 matches'], str8: ['Unstoppable', 'Win 8 in a row'], league: ['Champions', 'Win a league title'], cup: ['Cup kings', 'Win a domestic cup'], world: ['Top of the world', 'Win the World Champions Cup'], treble: ['Treble winners', 'Win three trophies in one season'], rags: ['Rise from nothing', 'Win promotion to a top division'], acad: ['Our own', 'Field five home-grown players in a season squad with 20+ appearances'], wonder: ['Wonderkid factory', 'Develop an academy player to 80+'], bank: ['Rich list', 'Have €250M in the bank'], naija: ['Pride of Naija', 'Win the World Champions Cup with a Nigerian club'], globe: ['Globetrotter', 'Win the league in three countries'], crown: ['Crown maker', 'Coach the winner of the Golden Crown'], youth: ['The next generation', 'Win the Under-20 League with your youth team'], coach: ['Coach of the season', 'Be voted the best coach in your league'], invinc: ['Invincibles', 'Finish a league season unbeaten'], legend: ['Legend', 'Reach a reputation of 95'], foe: ['Under his skin', 'Beat a rival coach five times'], peace: ['Bigger than that', 'End a feud with a rival coach in peace'], late: ['Before the clock stops', 'Sign a player in the last three hours of deadline day'], res3: ['Fire put out', 'Take three stars in a rescue of the day'], res7: ['Never off duty', 'Play the rescue of the day seven days in a row'], res50: ['Who do you call?', 'Collect 50 rescue stars'] }
+export const ACH: Record<string, [string, string]> = { win1: ['Off the mark', 'Win your first match'], win50: ['Fifty up', 'Win 50 matches'], win200: ['Double century', 'Win 200 matches'], str8: ['Unstoppable', 'Win 8 in a row'], league: ['Champions', 'Win a league title'], cup: ['Cup kings', 'Win a domestic cup'], world: ['Top of the world', 'Win the World Champions Cup'], treble: ['Treble winners', 'Win three trophies in one season'], rags: ['Rise from nothing', 'Win promotion to a top division'], acad: ['Our own', 'Field five home-grown players in a season squad with 20+ appearances'], wonder: ['Wonderkid factory', 'Develop an academy player to 80+'], bank: ['Rich list', 'Have €250M in the bank'], naija: ['Pride of Naija', 'Win the World Champions Cup with a Nigerian club'], globe: ['Globetrotter', 'Win the league in three countries'], crown: ['Crown maker', 'Coach the winner of the Golden Crown'], gem: ['Diamond polisher', 'Coach the Young Player of the Year'], youth: ['The next generation', 'Win the Under-20 League with your youth team'], coach: ['Coach of the season', 'Be voted the best coach in your league'], invinc: ['Invincibles', 'Finish a league season unbeaten'], legend: ['Legend', 'Reach a reputation of 95'], foe: ['Under his skin', 'Beat a rival coach five times'], peace: ['Bigger than that', 'End a feud with a rival coach in peace'], late: ['Before the clock stops', 'Sign a player in the last three hours of deadline day'], res3: ['Fire put out', 'Take three stars in a rescue of the day'], res7: ['Never off duty', 'Play the rescue of the day seven days in a row'], res50: ['Who do you call?', 'Collect 50 rescue stars'] }
 export function achieve(w: World): string[] {
   const m = w.me, c = w.C[w.user], out: string[] = [], A = (k: string, ok: boolean) => { if (ok && !m.ach.includes(k)) { m.ach.push(k); m.xp += 150; out.push(k) } }, ty = m.tro.filter(t => t.yr === w.yr).length
   A('win1', m.w >= 1); A('win50', m.w >= 50); A('win200', m.w >= 200); A('str8', m.best >= 8); A('league', m.tro.some(t => Object.values(NATS).some(n => n.l1 === t.c))); A('cup', m.tro.some(t => Object.values(NATS).some(n => n.cup === t.c))); A('world', m.tro.some(t => t.c === 'World Champions Cup')); A('treble', ty >= 3); A('bank', !!c && c.cash > 2.5e8); A('naija', m.tro.some(t => t.c === 'World Champions Cup' && w.C[t.club].nat === 'NGA')); A('globe', new Set(m.tro.filter(t => Object.values(NATS).some(n => n.l1 === t.c)).map(t => w.C[t.club].nat)).size >= 3); A('legend', m.rep >= 95); A('youth', (w.yts ?? []).some(x => x.win)); A('foe', (w.foe?.h[0] ?? 0) >= 5 || (w.foes ?? []).some(f => f.h[0] >= 5)); A('peace', (w.foes ?? []).length > 0); A('res3', !!w.res?.log.some(l => l.s >= 3)); A('res7', (w.res?.top ?? 0) >= 7); A('res50', (w.res?.all ?? 0) >= 50); A('late', !!w.dd?.men.some(m => m.st === 'in' && m.h >= 20))
@@ -199,8 +207,8 @@ export function endSeason(w: World) {
   // awards
   const best = (f: (p: Player) => number, q: (p: Player) => boolean = () => true) => { let b: Player | null = null, v = -1; w.P.forEach(p => { if (p && p.club >= 0 && q(p)) { const x = f(p); if (x > v) { v = x; b = p } } }); return b as Player | null }
   const avg = (p: Player) => (p.st.ap ? p.st.rt / p.st.ap : 0), aw = (t: string, p: Player | null, x: string) => { if (p) { w.awards.unshift({ yr: w.yr, t, pid: p.id, club: p.club, x }); if (p.club === w.user) mail(w, 'award', `${p.l} wins ${t}`, `${nm(p)}: ${x}.`, { who: p.id }) } }
-  const done = w.gala?.yr === w.yr && w.gala.win > 0; seenNight(w); const pl = done ? w.P[w.gala!.win] : best(merit, p => p.st.ap >= 22); if (!done && pl) { aw(CROWN, pl, line(pl)); w.hof.unshift({ n: nm(pl), t: `${CROWN} ${seasonName(w.yr)}`, yr: w.yr, pid: pl.id }) }
-  const gb = best(p => p.st.g + p.st.as * 0.01, p => p.st.ap > 5 && p.club >= 0 && w.C[p.club].tier === 1); aw('Golden Boot', gb, gb ? `${gb.st.g} goals` : ''); const yp = best(p => avg(p) * 8 + p.ovr * 0.4 + p.st.g * 0.2, p => p.age <= 21 && p.st.ap >= 14); aw('Young Player of the Year', yp, yp ? `${yp.age} years old, ${yp.st.ap} appearances` : '')
+  const done = w.gala?.yr === w.yr && w.gala.win > 0, met = w.young?.yr === w.yr && w.young.win > 0; seenNight(w); const pl = done ? w.P[w.gala!.win] : best(merit, p => p.st.ap >= 22); if (!done && pl) { aw(CROWN, pl, line(pl)); w.hof.unshift({ n: nm(pl), t: `${CROWN} ${seasonName(w.yr)}`, yr: w.yr, pid: pl.id }) }
+  const gb = best(p => p.st.g + p.st.as * 0.01, p => p.st.ap > 5 && p.club >= 0 && w.C[p.club].tier === 1); aw('Golden Boot', gb, gb ? `${gb.st.g} goals` : ''); const yp = met ? w.P[w.young!.win] : best(promise, p => may(p, 1)); if (!met) aw(YOUNG, yp, yp ? `${yp.age} years old, ${line(yp)}` : '')
   const cp = best(p => avg(p) * 10 + p.st.g * 0.2, p => p.club === w.user && p.st.ap >= 12); aw(`${u.name} Player of the Season`, cp, cp ? `${cp.st.ap} appearances, ${avg(cp).toFixed(2)} average` : '')
   if (gb && (!w.rec.goals || gb.st.g > w.rec.goals.v)) w.rec.goals = { v: gb.st.g, t: `${nm(gb)}, ${gb.st.g} goals (${seasonName(w.yr)})` }
   bizSeason(w, pos); const kids = youthPay(w, u).n
@@ -210,7 +218,7 @@ export function endSeason(w: World) {
   if (up.includes(w.user) && !w.me.ach.includes('rags')) w.me.ach.push('rags')
   foeSeason(w, order); const o = natOrder(w), fin = o.map(n => { const l = order[n + 1].filter(t => !dn.includes(t)), cup = w.comps.find(c => c.k === 'cup' && c.nat === n)!.winner; if (cup >= 0 && !l.slice(0, 5).includes(cup) && l.includes(cup)) { l.splice(l.indexOf(cup), 1); l.splice(4, 0, cup) } return l })
   const m = w.me, dW = m.w - m.career.reduce((s, x) => s + x.w, 0), dD = m.d - m.career.reduce((s, x) => s + x.d, 0), dL = m.l - m.career.reduce((s, x) => s + x.l, 0)
-  w.rev = review(w, { pos, order: order[u.nat + u.tier], W: dW, D: dD, L: dL, move: up.includes(u.id) ? 'up' : dn.includes(u.id) ? 'down' : '', crown: pl?.id ?? 0 })
+  w.rev = review(w, { pos, order: order[u.nat + u.tier], W: dW, D: dD, L: dL, move: up.includes(u.id) ? 'up' : dn.includes(u.id) ? 'down' : '', crown: pl?.id ?? 0, young: yp?.id ?? 0 })
   // seasons go into the record book
   w.P.forEach(p => { if (!p) return; if (p.st.ap) p.hist.push({ yr: w.yr, club: p.club, ap: p.st.ap, g: p.st.g, as: p.st.as, av: Math.round(avg(p) * 100) / 100, ovr: p.ovr }); if (p.hist.length > 16) p.hist.shift(); if (p.loan) endLoan(w, p) })
   m.career.push({ yr: w.yr, club: w.user, pos, w: dW, d: dD, l: dL, tr: m.tro.filter(t => t.yr === w.yr).map(t => t.c) })
@@ -226,7 +234,7 @@ export function endSeason(w: World) {
   if (u.tier !== prev) mail(w, 'board', u.tier === 1 ? 'Promoted!' : 'Relegated', u.tier === 1 ? `${u.name} are going up. The town has not slept.` : `${u.name} go down. The board expects an immediate return.`, { from: 'Chairman' })
   for (const n in w.coef) w.coef[n] = w.coef[n] * 0.8 + (w.coef[n] > 70 ? 14 : 9)
   // new year
-  w.yr++; w.day = 0; older(w); contracts(w); retire(w); w.P.forEach(p => { if (p) { p.cond = 100; p.susp = 0; p.sharp = Math.min(p.sharp, 58); p.form = []; if (p.sq === 2 && p.age > 19) p.sq = p.club === w.user ? 1 : 0 } }); leavers(w)
+  bookYouth(w); w.yr++; w.day = 0; older(w); contracts(w); retire(w); w.P.forEach(p => { if (p) { p.cond = 100; p.susp = 0; p.sharp = Math.min(p.sharp, 58); p.form = []; if (p.sq === 2 && p.age > 19) p.sq = p.club === w.user ? 1 : 0 } })
   for (const c of w.C) { c.str = clubStr(w, c); if (c.id !== w.user) c.ticket = usual(c) }
   const q = qualify(w, fin); newSeasonComps(w, q); carryBuild(w); pool(w); foeSummer(w); w.summer = 1; achieve(w); if (!w.over) fixXI(w)
   ordersSeason(w); yearLetter(w); bizNew(w); const lk = outlook(w, u)
@@ -236,12 +244,12 @@ export function endSeason(w: World) {
 function trophyLeague(w: World, c: Comp, t: number) { const cash = w.C[t].cash; trophy(w, t, c); w.C[t].cash = cash; const s = w.C[t].fin.season; s['Prize money'] = (s['Prize money'] ?? 0) - c.prize }
 /** old players stop; clubs and academies replace them so the world never runs dry */
 function retire(w: World) {
-  const r = w.rng, n = w.C.map(() => 0)
+  const r = w.rng, n = w.C.map(() => 0), raised = (p: Player) => p.home === w.user && p.age < 24 // a boy you raised can still come home
   w.P.forEach(p => { if (!p) return; const go = p.age >= 34 && chance(r, (p.age - 33) * 0.2 + (p.club < 0 ? 0.35 : 0) + (p.pos === 'GK' ? -0.22 : 0)) || (p.club < 0 && p.age > 29 && chance(r, 0.4)); if (p.club === -2) return; /* a man stops only once */ if (go) { if (p.club === w.user) mail(w, 'contract', `${p.l} retires`, `${nm(p)} hangs up his boots at ${p.age} after ${p.hist.reduce((s, h) => s + h.ap, 0)} appearances and ${p.hist.reduce((s, h) => s + h.g, 0)} goals.`, { who: p.id }); const g = p.hist.reduce((s, h) => s + h.g, 0); if (p.ovr >= 80 || g > 150 || p.caps > 80) w.hof.unshift({ n: nm(p), t: `${p.hist.reduce((s, h) => s + h.ap, 0)} apps, ${g} goals, ${p.caps} caps`, yr: w.yr, pid: p.id }); p.club = -2; p.st.ap = 0 } else if (p.club >= 0) n[p.club]++ })
   // men no club wants for good go and do something else, the weakest first
-  w.P.filter(p => p && p.club === -1).sort((a, b) => b.ovr + Math.max(0, b.pot - b.ovr) * 0.4 - a.ovr - Math.max(0, a.pot - a.ovr) * 0.4).slice(320).forEach(p => (p.club = -2))
+  w.P.filter(p => p && p.club === -1 && !raised(p)).sort((a, b) => b.ovr + Math.max(0, b.pot - b.ovr) * 0.4 - a.ovr - Math.max(0, a.pot - a.ovr) * 0.4).slice(320).forEach(p => (p.club = -2))
   // forget men nobody can meet again, unless they played for you or made the hall of fame
-  const keep = new Set([...w.hof.map(h => h.pid), ...w.awards.map(a => a.pid)]); w.P.forEach((p, i) => { if (p && (p.club === -2 || (p.club === -1 && p.age < 20 && p.pot < 62)) && !keep.has(p.id) && !p.hist.some(h => h.club === w.user)) delete w.P[i] })
+  const keep = new Set([...w.hof.map(h => h.pid), ...w.awards.map(a => a.pid)]); w.P.forEach((p, i) => { if (p && (p.club === -2 || (p.club === -1 && p.age < 20 && p.pot < 62 && !raised(p))) && !keep.has(p.id) && !p.hist.some(h => h.club === w.user)) delete w.P[i] })
   for (const c of w.C) { if (c.id === w.user) continue; const info = NATS[c.nat], g = info.grps[0][0]; const k = Math.max(0, 27 - n[c.id]); for (let i = 0; i < Math.min(8, Math.max(3, k)); i++) { const p = prospect(w, c.id, chance(r, 0.76) ? g : pick(r, info.grps)[0], pick(r, ['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'AM', 'LW', 'RW', 'ST', 'ST'] as const), clamp(c.rep / 16, 1, 6), int(r, 16, 18)); p.sq = c.str < 63 ? 0 : 2 } for (const p of squad(w, c.id, 2)) if (p.ovr > c.str - 11 || p.age > 18) p.sq = 0 }
   for (let i = 0; i < 40; i++) { const g = pick(r, ['nga', 'waf', 'por', 'spa', 'sla', 'fra', 'eng', 'ita', 'ger']); const p = makePlayer(w, { grp: g, pos: pick(r, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as const), ovr: 54 + rnd(r) * 12, age: int(r, 19, 31), club: -1, rep: 12 }); w.P[p.id] = p }
 }
@@ -256,7 +264,7 @@ export function act(w: World, id: number, e: string): string {
   if (k === 'deal') return signDeal(w, d.s, Number(e))
   return answer(w, id, e)
 }
-export function changeJob(w: World, to: number) { if (w.dd && !w.dd.end) { w.dd.bids = []; w.dd.men = [] } if (w.foe?.club === to) foeOut(w, true); const old = w.C[w.user]; if (old) { delete old.biz; old.red = 0; for (const p of w.P) if (p?.buy) delete p.buy; for (const m of w.msg) if (m.act && !m.act.done && m.act.k !== 'job') m.act.done = 'That is for the next manager.';  old.mgr = { ...old.mgr, name: pick(w.rng, ['Carlos', 'Erik', 'Samson', 'Laurent', 'Jorge']) + ' ' + pick(w.rng, ['Mendes', 'Lindqvist', 'Achebe', 'Moreau', 'Rossi']), lvl: 3, since: w.yr } } const c = w.C[to]; c.mgr = { name: w.me.name, lvl: 0, rep: w.me.rep, since: w.yr, seed: w.me.seed, grp: w.me.grp }; joinClub(w, c, false) }
+export function changeJob(w: World, to: number) { w.habit = []; delete w.once; delete w.did; if (w.dd && !w.dd.end) { w.dd.bids = []; w.dd.men = [] } if (w.foe?.club === to) foeOut(w, true); const old = w.C[w.user]; if (old) { delete old.biz; old.red = 0; for (const p of w.P) if (p?.buy) delete p.buy; for (const m of w.msg) if (m.act && !m.act.done && m.act.k !== 'job') m.act.done = 'That is for the next manager.';  old.mgr = { ...old.mgr, name: pick(w.rng, ['Carlos', 'Erik', 'Samson', 'Laurent', 'Jorge']) + ' ' + pick(w.rng, ['Mendes', 'Lindqvist', 'Achebe', 'Moreau', 'Rossi']), lvl: 3, since: w.yr } } const c = w.C[to]; c.mgr = { name: w.me.name, lvl: 0, rep: w.me.rep, since: w.yr, seed: w.me.seed, grp: w.me.grp }; joinClub(w, c, false) }
 /** clubs that would take you after a dismissal */
 export function vacancies(w: World): Club[] { const t = w.me.rep; return w.C.filter(c => c.id !== w.user && c.rep < t + 14 && c.rep > t - 26).sort((a, b) => ((a.id * 7919 + w.day * 31 + w.yr) % 101) - ((b.id * 7919 + w.day * 31 + w.yr) % 101)).slice(0, 5).sort((a, b) => b.rep - a.rep) }
 export const table = (w: World, c: Comp) => sortTable(c.table)

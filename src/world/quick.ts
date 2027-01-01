@@ -1,6 +1,7 @@
 import { clamp } from '../core/math'
 import { hash, makeRng, range, shuffle } from '../core/rng'
 import { level, purse } from './books'
+import { moveUp } from './deals'
 import { stopExtra } from './extra'
 import { fixXI } from './game'
 import { boyFloor, eur, interest, loanFit, loanOut, movePlayer, nice, nm, STAND, standing, wantWage, worth } from './market'
@@ -45,10 +46,10 @@ export function sellTo(w: World, p: Player, x: Taker): string {
 /** up to the first team, or back to the boys */
 export function place(w: World, p: Player, sq: 0 | 1 | 2): string {
   if (p.club !== w.user || p.sq === sq) return ''
-  const c = w.C[w.user], up = sq === 0; p.sq = sq
+  const c = w.C[w.user], up = sq === 0, t = p.sq === 2 && sq < 2 ? moveUp(w, p) : ''; p.sq = sq
   if (up) { p.mor = clamp(p.mor + 5, 0, 100); if (p.age < 20 && !p.st.ap && !p.hist.some(h => h.ap)) news(w, `${nm(p)}, ${p.age}, moves up to the first team`, 'club', c.id, p.id) }
   else { c.xi = c.xi.map(i => (i === p.id ? 0 : i)); c.bench = c.bench.filter(i => i !== p.id); if (p.age > 18) p.mor = clamp(p.mor - 4, 0, 100) }
-  fixXI(w); return up ? `${p.l} trains with the first team now` : sq === 2 ? `${p.l} plays for the youth team now` : `${p.l} is with the reserves now`
+  fixXI(w); return up ? `${p.l} trains with the first team now. ${t}`.trim() : sq === 2 ? `${p.l} plays for the youth team now` : `${p.l} is with the reserves now. ${t}`.trim()
 }
 /** the lists other clubs read. Being put up for sale hurts a little, once */
 export function list(w: World, p: Player, v: 0 | 1 | 2): string { if (v === 1 && p.list !== 1 && !p.want) p.mor = Math.max(0, p.mor - 6); p.list = v; return v === 1 ? `${p.l} is for sale. Clubs will call${canTrade(w) ? '' : ' once the window opens'}` : v === 2 ? `${p.l} is up for loan. Clubs will call${canTrade(w) ? '' : ' once the window opens'}` : `${p.l} is off the list` }
