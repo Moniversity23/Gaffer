@@ -123,10 +123,10 @@ export function lines(w: World, y: Youth): YLine[] {
 }
 /** the four youth awards: the name on the trophy, what it is for, who leads, and his number */
 export const YAWARDS: { k: string; n: string; t: string; own?: 1; f: (x: YLine) => number; say: (x: YLine) => string }[] = [
-  { k: 'best', n: 'Youth Team Player of the Season', t: 'The best of your own boys', own: 1, f: x => x.av + x.g * 0.03, say: x => `${x.av.toFixed(2)} average in ${x.ap} games` },
-  { k: 'goal', n: 'Under-20 Top Scorer', t: 'Most goals in the league', f: x => x.g + x.as * 0.01 - x.ap * 0.0001, say: x => `${x.g} goal${x.g === 1 ? '' : 's'} in ${x.ap} games` },
-  { k: 'pass', n: 'Under-20 Most Assists', t: 'The best provider in the league', f: x => x.as + x.g * 0.01 - x.ap * 0.0001, say: x => `${x.as} assist${x.as === 1 ? '' : 's'} in ${x.ap} games` },
-  { k: 'keep', n: 'Under-20 Best Goalkeeper', t: 'Most games without a goal against', f: x => (x.p.pos === 'GK' ? x.cs + x.av * 0.01 : -1), say: x => `${x.cs} clean sheet${x.cs === 1 ? '' : 's'} in ${x.ap} games` },
+  { k: 'best', n: 'Youth Team Player of the Season', t: 'The best of your own boys', own: 1, f: x => x.av + x.g * 0.03, say: x => `${x.av.toFixed(2)} average in ${x.ap} game${x.ap === 1 ? '' : 's'}` },
+  { k: 'goal', n: 'Under-20 Top Scorer', t: 'Most goals in the league', f: x => x.g + x.as * 0.01 - x.ap * 0.0001, say: x => `${x.g} goal${x.g === 1 ? '' : 's'} in ${x.ap} game${x.ap === 1 ? '' : 's'}` },
+  { k: 'pass', n: 'Under-20 Most Assists', t: 'The best provider in the league', f: x => x.as + x.g * 0.01 - x.ap * 0.0001, say: x => `${x.as} assist${x.as === 1 ? '' : 's'} in ${x.ap} game${x.ap === 1 ? '' : 's'}` },
+  { k: 'keep', n: 'Under-20 Best Goalkeeper', t: 'Most games without a goal against', f: x => (x.p.pos === 'GK' ? x.cs + x.av * 0.01 : -1), say: x => `${x.cs} clean sheet${x.cs === 1 ? '' : 's'} in ${x.ap} game${x.ap === 1 ? '' : 's'}` },
 ]
 /** who would win each of them today */
 export function leading(w: World, y: Youth): { a: (typeof YAWARDS)[number]; x: YLine | null }[] {
