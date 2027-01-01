@@ -16,7 +16,7 @@ import './deals.css'
 export const paper = (p: Player) => sheet(<Sheet close={() => sheet(null)}><Terms p={p} fee={0} sellOn={0} renew /></Sheet>)
 const where = (p: Player) => (p.club < 0 ? 'No club' : p.loan ? `On loan at ${W().C[p.club].name}` : p.sq === 2 ? 'Youth team' : p.sq === 1 ? 'Reserves' : 'First team')
 const did = (p: Player) => { const w = W(), y = p.sq === 2 && !p.loan && w.yt?.club === w.user && w.yt.yr === w.yr ? w.yt.st[p.id] : undefined, ap = y?.ap ?? p.st.ap, r = y?.ap ? avg(y) : p.st.ap ? p.st.rt / p.st.ap : 0; const o = [...p.hist, ...(p.yh ?? [])].filter(h => h.yr === w.yr - 1).reduce((a, h) => a + h.ap, 0); return ap ? `${ap} game${ap === 1 ? '' : 's'}, ${r.toFixed(1)}` : o ? `${o} game${o === 1 ? '' : 's'} last season` : 'no games yet' }
-const Who = ({ p, r }: { p: Player; r?: ReactNode }) => <button className="dwh" onClick={() => go('player', p.id)}><PFace p={p} /><span className="g"><b className="el">{p.f[0]}. {p.l}</b><small className="el">{flag(p.nat)} {p.age} · {where(p)} · {did(p)}</small></span><PosTag p={p.pos} />{r ?? <Ovr p={p} />}</button>
+const Who = ({ p, r }: { p: Player; r?: ReactNode }) => <button className="dlwho" onClick={() => go('player', p.id)}><PFace p={p} /><span className="g"><b className="el">{p.f[0]}. {p.l}</b><small className="el">{flag(p.nat)} {p.age} · {where(p)} · {did(p)}</small></span><PosTag p={p.pos} />{r ?? <Ovr p={p} />}</button>
 
 /** a man whose deal ends this season, with everything you can do about it under his name */
 function Man({ r }: { r: Row }) {
